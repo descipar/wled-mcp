@@ -5,6 +5,21 @@ early: a minor release may contain breaking changes and then carries migration n
 this file. Fixes are made for the latest release only. See
 [versioning](docs/contract/versioning.md) and the [support policy](README.md#support).
 
+## Unreleased
+
+### Added
+
+- **Start without an inventory file (#307, part 1).** `wled-mcp --controller-address <host[:port]>`
+  (or `WLED_MCP_CONTROLLER_ADDRESS`) serves one operator-fixed controller (an IPv4 address or DNS name over
+  HTTP) with no inventory file; a bare `wled-mcp` serves an empty inventory and prints one advisory on
+  stderr. Without a file, `--data-dir` may be omitted and a per-user default directory is created. The
+  address cannot be combined with `--config` (exit 2). `wled_list_devices` entries gain `origin` and
+  `wled_get_service_status` gains `service.inventory_source` and `access.devices[].origin`; without a file
+  `wled_set_discovery_ranges` and `wled_add_device` answer `STORAGE_FAILED` with `data.reason`
+  `no_inventory_file`. All additions are optional fields or new options; a start with `--config` and
+  `--data-dir` is unchanged. Session-only enrollment is planned as a second part. See
+  [address-start](docs/contract/address-start.md).
+
 ## 0.5.0 - M9: lean tool surface
 
 The fixed token cost of the served tool list shrinks, and a deployment chooses which tools it serves.

@@ -8,6 +8,7 @@ import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -205,9 +206,14 @@ class InventoryConfig(StrictModel):
         return devices
 
 
+InventorySource = Literal["file", "address", "none"]
+
+
 @dataclass(frozen=True)
 class StartupConfig:
-    config_path: Path
+    # None: the server started without an inventory file (``inventory_source`` address or
+    # none, ISSUE-307-DEC-001); nothing can then be written back to a file.
+    config_path: Path | None
     data_dir: Path
     devices: tuple[Device, ...] = ()
     http: HTTPSettings = HTTPSettings()
@@ -219,6 +225,11 @@ class StartupConfig:
     # Stored ``[discovery].ranges`` (validated against the shared hard caps); the live
     # value is ``Resources.discovery_ranges``.
     discovery_ranges: tuple[str, ...] = ()
+    # Where the inventory came from: the TOML file, one startup address, or nothing.
+    inventory_source: InventorySource = "file"
+    # True when ``data_dir`` is the per-user default of a start without a file and still has
+    # to be created (``address_start.ensure_data_dir``, after all other validation).
+    create_data_dir: bool = False
 
 
 def parse_tool_groups_option(value: str) -> list[str]:

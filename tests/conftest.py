@@ -40,6 +40,18 @@ def no_real_enrollment_read(monkeypatch):
     monkeypatch.setattr(enroll_tools, "fetch_info", refusing_fetch)
 
 
+@pytest.fixture(autouse=True)
+def isolated_user_directories(tmp_path_factory, monkeypatch):
+    """A start without an inventory file creates a per-user default data directory
+    (docs/contract/address-start.md, ADDR-07): no test, in process or through the installed
+    console (which inherits this environment), may create it in the real home."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+
+
 @pytest.fixture
 def anyio_backend():
     """Run every anyio test on asyncio only (shared by all test modules)."""

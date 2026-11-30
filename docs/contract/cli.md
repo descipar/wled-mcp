@@ -11,6 +11,17 @@ engine (#199; see [discovery.md](discovery.md) and DEC-035, which supersedes ISS
 - Without a subcommand the console serves MCP: `wled-mcp --config <abs> --data-dir <abs> [--transport ...]` (or the
   `WLED_MCP_CONFIG`/`WLED_MCP_DATA_DIR` environment variables). An invalid configuration stops startup with exit 2 and
   `Startup configuration error: ...` on stderr.
+- Three start forms (#307, [address-start](address-start.md)): the file above; one operator-fixed controller
+  `--controller-address <host[:port]>` (or `WLED_MCP_CONTROLLER_ADDRESS`; an IPv4 address or DNS name over HTTP; the
+  option wins; fixed for the process lifetime; no network access at startup); and a bare `wled-mcp` (no file, no
+  address: an empty inventory, with one fixed stderr advisory). `--config` (or its variable) together with the address
+  is a usage error (exit 2, fixed message, no file touched). An invalid address exits 2 naming the option or variable
+  and never echoing the value.
+- Without a file, `--data-dir` may be omitted: the serving process then creates and uses a per-user default directory
+  (Linux `$XDG_DATA_HOME/wled-mcp` if absolute, else `~/.local/share/wled-mcp`; macOS
+  `~/Library/Application Support/wled-mcp`; Windows `%LOCALAPPDATA%\wled-mcp`), after every other startup check
+  passed. An explicit `--data-dir` stays absolute and already existing; with `--config` it stays required. A directory
+  that cannot be determined or created is exit 2 asking for `--data-dir`.
 - Startup (OPS-04): when `<data-dir>/backups` (or its nearest existing parent) is not writable for the service user, the
   server prints one advisory line on stderr and still starts. Writes that take a snapshot fail closed with
   `BACKUP_FAILED`.
@@ -35,16 +46,19 @@ engine (#199; see [discovery.md](discovery.md) and DEC-035, which supersedes ISS
 - Every subcommand takes `--format text|json` (default `text`, no terminal detection). JSON output is one object with
   `"schema_version": 1`, `"command"` (for example `"config validate"`) and `"ok"`. Fields are only added within schema
   version 1 ([versioning](versioning.md#schema-evolution)).
-- `--config` and `--data-dir` (or the same environment variables) must be absolute. There is no platform-default lookup.
+- `--config` and `--data-dir` (or the same environment variables) must be absolute. The only platform-default lookup is
+  the data directory of a serve start without a file (above); the subcommands never use it.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success; warnings are allowed |
 | 1 | The command ran and found a problem or refused (invalid configuration, failed check, existing target, no discovery candidates) |
-| 2 | Usage error: unknown or contradictory options, missing required value |
+| 2 | Usage error: unknown or contradictory options (including `--config` with `--controller-address`), an invalid controller address, missing required value |
 | 3 | Internal failure; stderr names the command only, without traceback or values |
 
-No subcommand writes to a device, sends a POST to a device, changes lights or creates the data directory. No output
+No subcommand writes to a device, sends a POST to a device, changes lights or creates the data directory. The
+`config`, `doctor` and `discover` subcommands are unchanged by the startup address: they take no address option and
+ignore `WLED_MCP_CONTROLLER_ADDRESS`. No output
 contains a credential, a token-file path or a URL credential.
 
 ## `config init`

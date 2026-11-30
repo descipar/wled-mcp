@@ -147,6 +147,9 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-04.
   limits. HTTPX2 reuses the SDK's locked graph. Limits: [INVENTORY-CLIENT.md](../INVENTORY-CLIENT.md);
   tests T01/T02/T15. Extends issue-3's temporary empty-inventory staging within #4 only.
 - No human confirmation of each numeric limit is claimed.
+- History note (#307, ISSUE-307-DEC-001): "configured targets" now means an inventory entry, the one
+  operator-fixed startup address or a client-confirmed `wled_add_device` call; the decision is not
+  superseded and no tool takes a per-call host ([address-start](../contract/address-start.md)).
 
 ### ISSUE-4-DEC-003 — Deadline, uncertain writes and reconciliation
 

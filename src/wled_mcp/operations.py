@@ -1326,7 +1326,12 @@ def _enrich_segments_outcome(outcome: Outcome, plan: SegmentsPlan | None) -> Out
 def build_operations(resources: Resources) -> tuple[Operation, ...]:
     async def list_devices(arguments: dict[str, Any]) -> Outcome:
         entries: list[JsonValue] = [
-            {"id": device.id, "name": device.name, "probe_status": "untested"}
+            {
+                "id": device.id,
+                "name": device.name,
+                "origin": resources.origin(device.id),
+                "probe_status": "untested",
+            }
             for device in resources.inventory
         ]
         if arguments["probe"]:
@@ -1349,12 +1354,14 @@ def build_operations(resources: Resources) -> tuple[Operation, ...]:
                         entries[index] = {
                             "id": device.id,
                             "name": device.name,
+                            "origin": resources.origin(device.id),
                             "probe_status": "reachable",
                         }
                     except ClientFailure as failure:
                         entries[index] = {
                             "id": device.id,
                             "name": device.name,
+                            "origin": resources.origin(device.id),
                             "probe_status": "failed",
                             "error": failure.error.model_dump(mode="json"),
                         }

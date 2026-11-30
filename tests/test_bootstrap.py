@@ -117,8 +117,10 @@ def test_console_names_rejected_device_entry_without_values(startup):
     assert set(data.iterdir()) == {config}
 
 
+# A bare start (no arguments) now serves an empty inventory (#307, ADDR-01); it is covered
+# in tests/test_address_start.py.
 @pytest.mark.parametrize(
-    "args", [[], ["--unknown", "synthetic-secret"], ["--transport", "synthetic-secret"]]
+    "args", [["--unknown", "synthetic-secret"], ["--transport", "synthetic-secret"]]
 )
 def test_cli_rejects_unsupported_arguments_without_stdout(args, tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("WLED_MCP_")}

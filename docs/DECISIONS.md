@@ -725,6 +725,8 @@ delegated decision (not a human decision). Details are in the linked files.
 - M9 (design): [ISSUE-237-DEC-001](decisions/m7-m8.md) (accepted, delegated decision of the main
   session under the owner's delegation, 2026-11-27: design C, per-endpoint tool sets over HTTP, is
   the target design; implementation not scheduled in M9, a spike comes first).
+- Backlog: [ISSUE-307-DEC-001](decisions/m7-m8.md) (start without an inventory file; owner decision,
+  2026-11-30) and [ISSUE-307-DEC-002](decisions/m7-m8.md) (its design details, owner-confirmed).
 
 ## Still unresolved
 

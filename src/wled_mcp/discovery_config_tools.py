@@ -20,7 +20,11 @@ from wled_mcp.config import ConfigurationError, validate_document
 from wled_mcp.discovery_caps import CAPS, MAX_RANGES, check_ranges
 from wled_mcp.inventory_writer import InventoryWriteError, WriteResult
 from wled_mcp.models import DomainError, Outcome
-from wled_mcp.resources import Resources
+from wled_mcp.resources import (
+    NO_INVENTORY_FILE_MESSAGE,
+    NO_INVENTORY_FILE_RECONCILIATION,
+    Resources,
+)
 from wled_mcp.server import Operation
 from wled_mcp.setup import set_discovery_ranges
 
@@ -122,6 +126,17 @@ def build_discovery_config_operations(resources: Resources) -> tuple[Operation, 
     async def set_ranges(arguments: dict[str, Any]) -> Outcome:
         requested: list[str] = list(arguments["ranges"])
         dry_run: bool = arguments["dry_run"]
+        if not resources.has_inventory_file:  # ADDR-15: nothing to store the ranges in
+            return _outcome(
+                False,
+                dry_run=dry_run,
+                data={"reason": "no_inventory_file"},
+                error=DomainError(
+                    code="STORAGE_FAILED",
+                    message=NO_INVENTORY_FILE_MESSAGE,
+                    reconciliation=NO_INVENTORY_FILE_RECONCILIATION,
+                ),
+            )
         rejected = check_ranges(requested)
         if rejected:
             return _outcome(

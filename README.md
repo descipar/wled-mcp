@@ -21,7 +21,7 @@ on WLED 16.0.1. No support is promised
 ## What it does
 
 - Self-hosted: no cloud service, account, MQTT broker or public endpoint. Controllers are a named
-  inventory in a TOML file; nothing is discovered unless you ask.
+  inventory in a TOML file (a startup address instead is not yet released); nothing is discovered unless you ask.
 - Discovery and enrollment (M8): `wled_discover_devices`,
   `wled_set_discovery_ranges` and `wled_add_device` find and add controllers on request; the writes
   touch only the inventory file ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/discovery.md)).
@@ -65,8 +65,8 @@ WLED feature coverage: 60 % of the planned scope, 48 % of WLED overall ([method 
   data directory. Restores, imports, supplied-state stores (`wled_store_preset`) and
   playlist saves change the live output before they store, and the previous lighting is not
   restored.
-- **No hidden reach.** No discovery unless explicitly requested, within hard caps (RFC 1918, at most a /24);
-  no arbitrary endpoints or hosts (bar `wled_add_device`, M8), no silent preset overwrite.
+- **No hidden reach.** No discovery unless requested, within hard caps (RFC 1918, at most a /24). Controllers are
+  inventory entries, the unreleased startup address or a confirmed `wled_add_device`, never a call parameter.
 - **Authorization.** The MCP host authorizes people; annotations are hints only. HTTP
   requires its own token and Host/Origin allowlists even behind a hub: hub authentication
   alone does not protect direct access. Keep it off the internet; see the
@@ -103,6 +103,8 @@ Windows is experimental
 
    Ask the agent to list your WLED devices (`wled_list_devices`). Every write tool accepts
    `dry_run=true` to preview a change without touching the lights.
+
+Not yet released, next release: `--controller-address <controller-address>` replaces `--config` and `--data-dir` ([quickstart](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md#quickstart-address-only-start-stdio)).
 
 More devices, the [inventory format](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md#inventory), the Git-tag route, a
 checksum-verified wheel, the MCPHub Registry install note and the HTTP service are in the
