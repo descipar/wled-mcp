@@ -28,7 +28,11 @@ from wled_mcp.discovery_caps import HOST_TIMEOUT, address_allowed
 from wled_mcp.discovery_engine import HttpTransport, InfoResult
 from wled_mcp.inventory_writer import InventoryWriteError, WriteResult
 from wled_mcp.models import Application, DomainError, ErrorCode, Outcome
-from wled_mcp.resources import Resources
+from wled_mcp.resources import (
+    NO_INVENTORY_FILE_MESSAGE,
+    NO_INVENTORY_FILE_RECONCILIATION,
+    Resources,
+)
 from wled_mcp.server import Operation
 
 NAME = "wled_add_device"
@@ -323,6 +327,14 @@ _FETCH_FAILURES: dict[str, tuple[ErrorCode, str, str]] = {
 def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
     async def add_device(arguments: dict[str, Any]) -> Outcome:
         dry_run: bool = arguments["dry_run"]
+        if not resources.has_inventory_file:  # ADDR-15: refused before any read
+            return _failure(
+                "STORAGE_FAILED",
+                NO_INVENTORY_FILE_MESSAGE,
+                NO_INVENTORY_FILE_RECONCILIATION,
+                dry_run=dry_run,
+                data={"reason": "no_inventory_file"},
+            )
         try:
             address, port, base_url = parse_base_url(arguments["base_url"])
         except _Rejected as rejected:

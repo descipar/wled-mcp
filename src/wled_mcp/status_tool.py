@@ -47,6 +47,7 @@ def service_status(resources: Resources) -> dict[str, JsonValue]:
         access_devices.append(
             {
                 "device_id": device.id,
+                "origin": resources.origin(device.id),
                 "max_class": None if cap is None else cap.value,
                 "effective_class": policy.ceiling(device.id).value,
             }
@@ -56,6 +57,7 @@ def service_status(resources: Resources) -> dict[str, JsonValue]:
             "name": "wled-mcp",
             "version": __version__,
             "transport": monitor.transport,
+            "inventory_source": resources.config.inventory_source,
             "uptime_seconds": monitor.uptime_seconds(),
         },
         "access": {

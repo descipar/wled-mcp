@@ -17,7 +17,7 @@ from wled_mcp.catalogs import CatalogCache, Clock
 from wled_mcp.client import ClientFailure, Deadline, Endpoint, WLEDClient
 from wled_mcp.config import Device, InventoryConfig, StartupConfig
 from wled_mcp.diagnostics import LastControlStore, ServiceMonitor
-from wled_mcp.inventory_writer import InventoryWriter
+from wled_mcp.inventory_writer import InventoryWriteError, InventoryWriter
 from wled_mcp.models import DomainError, Outcome
 from wled_mcp.signal_manager import SignalManager
 
@@ -127,6 +127,16 @@ class OperationContext:
         return await self.client.read(self.device, endpoint, self.deadline)
 
 
+NO_INVENTORY_FILE_MESSAGE = (
+    "This server runs without an inventory file, so there is nothing to write to; "
+    "nothing was changed."
+)
+NO_INVENTORY_FILE_RECONCILIATION = (
+    "Nothing was changed. Start the server with --config to keep an inventory file "
+    "(`wled-mcp config init` creates one)."
+)
+
+
 @dataclass(frozen=True)
 class _InventoryView:
     """One immutable inventory snapshot (replaced whole on reload)."""
@@ -153,6 +163,10 @@ class Resources:
             tuple(config.discovery_ranges),
         )
         self._writer: InventoryWriter | None = None
+        # Entries that came from the startup address (not from a file); fixed for the process.
+        self._startup_ids = frozenset(
+            device.id for device in config.devices if config.inventory_source == "address"
+        )
         # Profile and per-device ceilings (issue #20); the write engines enforce them (G3).
         self.access: AccessPolicy = config.access
         # Last observed outcome per device and call counters (issue #20, TD-20-11); fed by
@@ -201,8 +215,24 @@ class Resources:
         """The stored discovery ranges now in effect (immutable snapshot, replaced by reload)."""
         return self._view.ranges
 
+    def origin(self, device_id: str) -> Literal["file", "startup"]:
+        """Where an inventory entry came from; a status label only (ADDR-14)."""
+        return "startup" if device_id in self._startup_ids else "file"
+
+    @property
+    def has_inventory_file(self) -> bool:
+        return self.config.config_path is not None
+
     def inventory_writer(self) -> InventoryWriter:
-        """The one inventory writer of this process (its baseline advances per own write)."""
+        """The one inventory writer of this process (its baseline advances per own write).
+
+        Raises ``InventoryWriteError`` (``STORAGE_FAILED``, ``no_inventory_file``) when the
+        server runs without an inventory file (ADDR-15).
+        """
+        if self.config.config_path is None:
+            raise InventoryWriteError(
+                "STORAGE_FAILED", NO_INVENTORY_FILE_MESSAGE, {"reason": "no_inventory_file"}
+            )
         if self._writer is None:
             self._writer = InventoryWriter(
                 self.config.config_path,

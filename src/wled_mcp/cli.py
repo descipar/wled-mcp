@@ -17,7 +17,13 @@ import anyio
 
 from wled_mcp import __version__, discovery, doctor, setup
 from wled_mcp.access import PROFILE_NAMES
-from wled_mcp.config import ConfigurationError, StartupConfig, load_config
+from wled_mcp.address_start import (
+    ADDRESS_ENV,
+    BARE_ADVISORY,
+    ensure_data_dir,
+    load_startup,
+)
+from wled_mcp.config import ConfigurationError, StartupConfig
 from wled_mcp.diagnostics import LogSettings, configure_logging, load_log_settings
 from wled_mcp.http_config import TOKEN_ENV, HTTPServiceSettings, load_http_settings
 from wled_mcp.operations import build_operations
@@ -94,7 +100,20 @@ def build_parser() -> SafeParser:
     parser = SafeParser(description="WLED MCP inventory service.", allow_abbrev=False)
     parser.add_argument("--version", action="version", version=f"wled-mcp {__version__}")
     parser.add_argument("--config", help="Absolute TOML configuration path (WLED_MCP_CONFIG).")
-    parser.add_argument("--data-dir", help="Absolute existing data directory (WLED_MCP_DATA_DIR).")
+    parser.add_argument(
+        "--controller-address",
+        help=(
+            "One controller host[:port] (IPv4 address or DNS name, HTTP), fixed for the process "
+            f"lifetime ({ADDRESS_ENV}); cannot be combined with --config."
+        ),
+    )
+    parser.add_argument(
+        "--data-dir",
+        help=(
+            "Absolute existing data directory (WLED_MCP_DATA_DIR); without --config and "
+            "--controller-address a per-user default directory is created when omitted."
+        ),
+    )
     parser.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
     parser.add_argument(
         "--profile",
@@ -173,8 +192,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     log_settings = LogSettings()
     try:
         log_settings = load_log_settings(os.environ)
-        config = load_config(
-            args.config, args.data_dir, profile=args.profile, tool_groups=args.tool_groups
+        config = load_startup(
+            args.config,
+            args.data_dir,
+            args.controller_address,
+            profile=args.profile,
+            tool_groups=args.tool_groups,
         )
         if args.transport == "streamable-http":
             settings = load_http_settings(
@@ -187,10 +210,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif http_given:
             raise ConfigurationError("HTTP options require --transport streamable-http.")
+        # Last: a failed start creates nothing (the per-user default directory of ADDR-07).
+        config = ensure_data_dir(config)
     except ConfigurationError as exc:
         print(f"Startup configuration error: {exc}", file=sys.stderr)
         return 2
     configure_logging(log_settings)
+    if config.inventory_source == "none":
+        print(BARE_ADVISORY, file=sys.stderr)
     writable = setup.backups_writable(config.data_dir)
     if not writable:
         # OPS-04 (TD-16-7): advisory only; tool-level BACKUP_FAILED stays fail-closed.
