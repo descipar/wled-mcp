@@ -21,7 +21,8 @@ this file. Fixes are made for the latest release only. See
   directory that other users can access is used as it is and flagged by one stderr advisory. See
   [address-start](docs/contract/address-start.md).
 - **Session-only enrollment (#307).** `wled_add_device` gains the optional `persist` (default `true`, so the
-  existing call is byte-identical). `persist=false` adds a controller for the process lifetime only: one
+  existing call is unchanged; only a file that already holds 256 entries is now refused up front with
+  `VALIDATION_ERROR` / `inventory_limit` instead of `INVENTORY_RELOAD_FAILED`). `persist=false` adds a controller for the process lifetime only: one
   verifying `GET /json/info` of an RFC 1918 IPv4 address, no file written, no reload, ID `wled-<12 hex digits of
   the MAC>`, at most 16 session entries (256 entries in total), duplicates refused across file, startup and session
   entries, one count-only stderr line per enrollment; profile `full` and group `discovery` only, like the tool.

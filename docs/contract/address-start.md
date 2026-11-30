@@ -109,7 +109,8 @@ existing.
   Without `device_id` the ID is `wled-<12 hex digits of the MAC>` (D4); the controller's name does not enter it, so a
   different controller never inherits another's snapshots after a restart and the same controller (any address) gets
   the same ID again. The ID therefore contains the MAC digits and is shown wherever IDs are; it is the one place a MAC
-  appears in results, errors and the call log.
+  appears in errors and the call log (a successful call also returns the exact entry, `mac` included, as for any
+  enrollment).
 - **Union checks.** Duplicate ID, normalized address or MAC (DISC-08) are refused across the file entries, the startup
   entry and the session entries, in the order `id`, `base_url`, `mac`, with `INVENTORY_CONFLICT`, `data.conflict` and
   `data.known_device_id`; an ID or address conflict is found before any read, a MAC conflict after it. The check is
