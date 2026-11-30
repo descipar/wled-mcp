@@ -54,7 +54,7 @@ If the README try-it version is not on PyPI yet, replace `wled-mcp==<version>` w
 
 ## Quickstart: address-only start (stdio)
 
-**Not yet released:** this start is on `main` and ships with the next release; version 0.5.0 and earlier do not have `--controller-address` (use an [inventory file](#inventory) with them), and replacing `<version>` with an older release fails with a usage error. To try it earlier, install from `main` as described under [Installing without a release directory](#installing-without-a-release-directory) (`main` can change at any time).
+**Not yet released:** this start is on `main` and ships with the next release; released versions do not have `--controller-address` until the release that carries #307 (use an [inventory file](#inventory) with them), and replacing `<version>` with an older release fails with a usage error. To try it earlier, install from `main` as described under [Installing without a release directory](#installing-without-a-release-directory) (`main` can change at any time).
 
 The shortest path needs no inventory file and no data directory: the server serves one controller whose address you give. It suits one controller and a first try; use an [inventory file](#inventory) for several controllers, device ceilings or stored discovery ranges ([contract](contract/address-start.md)).
 
