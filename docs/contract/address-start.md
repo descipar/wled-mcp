@@ -42,7 +42,7 @@ it is refused like `wled_set_discovery_ranges` (see ADDR-15).
 | ADDR-13 | At most 16 session entries and at most 256 entries in total. The cap violation is `VALIDATION_ERROR` with `data.reason` `session_limit`. No in-process removal exists. A restart drops all session entries. | proposed | 2 |
 | ADDR-14 | `wled_list_devices` entries gain `origin` (`file`, `startup` or `session`). `wled_get_service_status` gains `service.inventory_source` (`file`, `address` or `none`) and `access.devices[].origin`. Neither field contains an address or URL. Session and startup entries count as inventory for discovery: candidates matching them are `known`, and proposed ranges include their /24 but are never probed. | proposed | 1 (startup), 2 (session) |
 | ADDR-15 | Without a file, `wled_add_device persist=true` and `wled_set_discovery_ranges` fail with `STORAGE_FAILED` and `data.reason` `no_inventory_file`. The refusal comes before any network read, and nothing is created. | proposed | 1 (`wled_set_discovery_ranges`, and `wled_add_device` until Part 2), 2 (`persist=true`) |
-| ADDR-16 | Unchanged safety invariants: no host or URL parameter on any device tool, the DISC-05 hard caps, no device write at startup or enrollment, no secrets or addresses on stderr, stdout reserved for stdio MCP. | confirmed | 1 and 2 |
+| ADDR-16 | Unchanged safety invariants: no host or URL parameter on any device tool, the DISC-05 hard caps, no device write at startup or enrollment, no secrets on stderr, stdout reserved for stdio MCP. Errors and the `origin` and `inventory_source` fields never echo an address, but the startup ID `wled-<host slug>` (ADDR-04) is derived from the host, so the host appears in it wherever the ID does: tool results, the `device_id` of every call-log line on stderr and the data paths (`backups/<id>/`, groups, scenes). | confirmed | 1 and 2 |
 
 ## Start forms
 
@@ -98,7 +98,7 @@ existing.
   environment, no credentials. A DNS name is resolved by the HTTP client per request without pinning, so rebinding of an
   operator-owned name is the same as for a file entry.
 - **No echo, no startup access.** Errors name the option or variable only. Startup resolves no name and sends no
-  request. The status and list fields (`origin`, `inventory_source`) contain no address.
+  request. The status and list fields `origin` and `inventory_source` contain no address, but the startup ID is derived from the host (D4), so the host is visible in results, call logs and data paths wherever the ID is; do not treat the ID as private.
 - **Known limits (ISSUE-307-DEC-002).** A startup entry is identified by its address: an IP address reassigned to
   another controller inherits the old ID's data (snapshots, groups, scenes). A controller reachable under two names (a
   DNS-named entry and the same controller enrolled by IP address later) is caught only when the earlier entry stores a
@@ -123,7 +123,7 @@ device. Part 1 evidence is in `tests/test_address_start.py`.
 | ADDR-T07 to ADDR-T14 | Session enrollment, gating, duplicates, promotion, reload, snapshots, concurrency. | 09 to 13 | 2 |
 | ADDR-T12 (no-file half) | Without a file `wled_set_discovery_ranges` (and, until Part 2, `wled_add_device`) gives `STORAGE_FAILED` `no_inventory_file`; the verification read is not made and no file is created. | 15 | 1 |
 | ADDR-T15 | Discovery interplay: a startup entry makes matching candidates `known` and its /24 is proposed but never probed; without a file and without ranges discovery runs mDNS only. (Session half with Part 2.) | 14 | 1 |
-| ADDR-T16 | `inventory_source` and `origin` are present in the list and the status and contain no address. (Session half with Part 2.) | 14 | 1 |
+| ADDR-T16 | `inventory_source` and `origin` are present in the list and the status and contain no address of their own (the startup ID derives from the host and appears wherever IDs do). (Session half with Part 2.) | 14 | 1 |
 | ADDR-T17 | Regression: existing file starts behave as before (the existing suite, `test_readme`, docs checks). The byte-identical `persist`-omitted check follows with Part 2. | 09, README | 1 |
 
 Related: [discovery](discovery.md), [cli](cli.md), [profiles](profiles.md), [diagnostics](diagnostics.md),

@@ -54,6 +54,8 @@ If the README try-it version is not on PyPI yet, replace `wled-mcp==<version>` w
 
 ## Quickstart: address-only start (stdio)
 
+**Not yet released:** this start is on `main` and ships with the next release; version 0.5.0 and earlier do not have `--controller-address` (use an [inventory file](#inventory) with them), and replacing `<version>` with an older release fails with a usage error. To try it earlier, install from `main` as described under [Installing without a release directory](#installing-without-a-release-directory) (`main` can change at any time).
+
 The shortest path needs no inventory file and no data directory: the server serves one controller whose address you give. It suits one controller and a first try; use an [inventory file](#inventory) for several controllers, device ceilings or stored discovery ranges ([contract](contract/address-start.md)).
 
 1. Register the server with the command `uvx` and these arguments, each one separate (replace `<version>` with a release version; `<controller-address>` is an IPv4 address or DNS name, optionally with `:port`, and is fixed for the process lifetime):
@@ -63,7 +65,7 @@ The shortest path needs no inventory file and no data directory: the server serv
    ```
 
    The environment variable `WLED_MCP_CONTROLLER_ADDRESS` works instead of the option; the option wins. The address cannot be combined with `--config`.
-2. Ask the agent to call `wled_list_devices`. The controller appears with the ID `wled-<host>` (dots become dashes, a port other than 80 is appended), the name `WLED controller` and `origin` `startup`. Nothing contacts it until a tool needs it; `wled_list_devices` with `probe=true` is the explicit reachability check.
+2. Ask the agent to call `wled_list_devices`. The controller appears with the ID `wled-<host>` (dots become dashes, a port other than 80 is appended; the ID is derived from the host, so the host shows in results, call logs on stderr and the data paths), the name `WLED controller` and `origin` `startup`. Nothing contacts it until a tool needs it; `wled_list_devices` with `probe=true` is the explicit reachability check.
 
 Without `--controller-address` and without `--config` the server starts with an empty inventory and prints one advisory on stderr. Without a file there is no inventory to write: `wled_set_discovery_ranges` and `wled_add_device` answer `STORAGE_FAILED` with `data.reason` `no_inventory_file`, and discovery runs mDNS only. The data directory (snapshots, groups, scenes) defaults to a per-user directory the server creates (Linux `$XDG_DATA_HOME/wled-mcp` or `~/.local/share/wled-mcp`, macOS `~/Library/Application Support/wled-mcp`, Windows `%LOCALAPPDATA%\wled-mcp`); pass `--data-dir <absolute path of an existing directory>` to choose another. An IP address reassigned to another controller keeps the old ID and so its snapshots, groups and scenes.
 
