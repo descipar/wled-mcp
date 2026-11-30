@@ -176,16 +176,18 @@ def load_startup(
     (resolved here, created later by :func:`ensure_data_dir`).
     """
     env = os.environ if environ is None else environ
-    raw_config = config_path if config_path is not None else env.get(CONFIG_ENV)
+    # An explicit option is always a file request (an empty one is refused by ``load_config``
+    # as before #307); only an empty environment variable counts as unset.
+    raw_config = config_path if config_path is not None else (env.get(CONFIG_ENV) or None)
     if controller_address is not None:
         raw_address: str | None = controller_address
         source = ADDRESS_OPTION
     else:
         raw_address = env.get(ADDRESS_ENV) or None  # an empty variable counts as unset
         source = ADDRESS_ENV
-    if raw_config and raw_address is not None:
+    if raw_config is not None and raw_address is not None:
         raise ConfigurationError(CONFLICT_MESSAGE)
-    if raw_config:
+    if raw_config is not None:
         return load_config(config_path, data_dir, env, profile, tool_groups)
     entry = None if raw_address is None else parse_controller_address(raw_address, source)
     option_groups = None if tool_groups is None else parse_tool_groups_option(tool_groups)

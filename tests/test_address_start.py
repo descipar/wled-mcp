@@ -308,6 +308,15 @@ def test_a_file_together_with_an_address_is_a_usage_error(tmp_path, option, envi
     assert config.read_text(encoding="utf-8") == CONFIG_TEXT
 
 
+@pytest.mark.parametrize("address", [None, "192.0.2.10"])
+def test_an_explicit_empty_config_option_is_still_refused(tmp_path, address):
+    """A set --config is validated as before (D1): an empty one never becomes a bare or
+    address start; an empty WLED_MCP_CONFIG variable stays "unset"."""
+    with pytest.raises(ConfigurationError):
+        load_startup("", str(tmp_path), address, {})
+    assert load_startup(None, str(tmp_path), address, {"WLED_MCP_CONFIG": ""}).config_path is None
+
+
 def test_file_start_is_unchanged_and_labelled_file(tmp_path):
     config = tmp_path / "inventory.toml"
     config.write_text(CONFIG_TEXT, encoding="utf-8")
@@ -633,6 +642,8 @@ def test_console_conflicts_and_data_dir_errors_exit_2(tmp_path):
         ),
         (["--config", str(config), "--data-dir", str(tmp_path)], {ADDRESS_ENV: "a.invalid"}),
         (["--config", str(config)], {}),  # --config still needs --data-dir
+        (["--config", "", "--data-dir", str(tmp_path)], {}),  # an empty --config is not "absent"
+        (["--config", "", "--data-dir", str(tmp_path), "--controller-address", "a.invalid"], {}),
         (["--data-dir", str(tmp_path / "absent")], {}),  # explicit directory must exist
         (["--controller-address", "a.invalid", "--data-dir", "relative"], {}),
         (["--controller-address", "a.invalid", "doctor"], {}),  # serve option before a subcommand
