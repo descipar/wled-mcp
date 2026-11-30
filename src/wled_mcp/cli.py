@@ -20,6 +20,7 @@ from wled_mcp.access import PROFILE_NAMES
 from wled_mcp.address_start import (
     ADDRESS_ENV,
     BARE_ADVISORY,
+    EXPOSED_DIR_ADVISORY,
     ensure_data_dir,
     load_startup,
 )
@@ -218,6 +219,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_logging(log_settings)
     if config.inventory_source == "none":
         print(BARE_ADVISORY, file=sys.stderr)
+    if config.data_dir_exposed:
+        print(EXPOSED_DIR_ADVISORY, file=sys.stderr)
     writable = setup.backups_writable(config.data_dir)
     if not writable:
         # OPS-04 (TD-16-7): advisory only; tool-level BACKUP_FAILED stays fail-closed.

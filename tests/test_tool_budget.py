@@ -66,7 +66,7 @@ TOOL_BUDGET = {
     "wled_cancel_signal": 800,
     "wled_discover_devices": 1000,
     "wled_set_discovery_ranges": 800,
-    "wled_add_device": 1200,
+    "wled_add_device": 1400,  # #307: persist property and sentence (measured 1356)
 }
 # The same measure summed over the tools a profile serves.
 PROFILE_BUDGET = {"full": 64850, "control": 45450, "read-only": 21850}
@@ -80,7 +80,7 @@ GROUP_BUDGET = {
     "layout": 12950,
     "signals": 4250,
     "diagnostics": 2050,
-    "discovery": 3050,
+    "discovery": 3150,
 }
 
 GROW = (

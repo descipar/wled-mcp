@@ -230,6 +230,9 @@ class StartupConfig:
     # True when ``data_dir`` is the per-user default of a start without a file and still has
     # to be created (``address_start.ensure_data_dir``, after all other validation).
     create_data_dir: bool = False
+    # True when the per-user default directory pre-existed with group or other permission bits
+    # (set by ``ensure_data_dir``; the CLI prints one advisory, permissions stay unchanged).
+    data_dir_exposed: bool = False
 
 
 def parse_tool_groups_option(value: str) -> list[str]:

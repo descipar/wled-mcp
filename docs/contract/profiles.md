@@ -18,7 +18,9 @@ and for all concurrent sessions of one process.
 `wled_discover_devices` (#200) is `read`; `wled_set_discovery_ranges` (#202) and `wled_add_device`
 (#203) are `manage` ([discovery.md](discovery.md)). Both write the inventory file, so a server started without one
 (`--controller-address` or a bare start, #307) refuses them with `STORAGE_FAILED` `no_inventory_file`; the profile
-rules are unchanged ([address-start](address-start.md)).
+rules are unchanged ([address-start](address-start.md)). `wled_add_device` with `persist=false` (a session entry for
+the process lifetime, not yet released) is the same tool: also `manage`, registered only in `full` and the group
+`discovery`, and the one `manage` call that needs no file.
 
 Every tool has exactly one class, set on its `Operation` (`tool_class`, required, no default). The
 class is the maximum over all argument combinations: `dry_run` does not lower it, so a preview of a
@@ -210,8 +212,8 @@ new numbers: a deliberate update of test and table, as for the tool budget.
 | layout | 2 | 12314 (3518) | 2 | 12314 (3518) | 1 | 6188 (1768) |
 | signals | 3 | 4038 (1154) | 3 | 4038 (1154) | 1 | 765 (219) |
 | diagnostics | 2 | 1919 (548) | 2 | 1919 (548) | 2 | 1919 (548) |
-| discovery | 3 | 2885 (824) | 1 | 963 (275) | 1 | 963 (275) |
-| all groups | 41 | 62914 (17975) | 29 | 44098 (12599) | 20 | 21181 (6052) |
+| discovery | 3 | 3084 (881) | 1 | 963 (275) | 1 | 963 (275) |
+| all groups | 41 | 63116 (18033) | 29 | 44098 (12599) | 20 | 21181 (6052) |
 <!-- group-cost:end -->
 
 `core` alone is about 82 % smaller than the unfiltered `full` list (3168 against 17975 tokens);

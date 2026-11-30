@@ -1,16 +1,20 @@
-"""``wled_add_device`` (issue #203; DISC-05, DISC-08, DISC-10).
+"""``wled_add_device`` (issue #203, issue #307; DISC-05, DISC-08, DISC-10, ADDR-09 to ADDR-15).
 
-Contract: docs/contract/discovery.md, ISSUE-203-DEC-001. Enrolls one controller: one
-read-only ``GET /json/info`` of one explicit RFC 1918 IPv4 literal (the shared hard caps of
-``discovery_caps`` apply: size, timeout, no redirect, no proxy), then one ``[[devices]]``
-entry appended to the inventory file through the shared
-:class:`~wled_mcp.inventory_writer.InventoryWriter` and applied in-process. Class ``manage``;
-it never writes to a device, never sets ``max_class``, never overwrites or updates an
-entry and never resolves a name (no DNS lookup occurs). Rejections carry a fixed reason and
-never the offending value, a MAC or an address.
+Contract: docs/contract/discovery.md, docs/contract/address-start.md, ISSUE-203-DEC-001.
+Enrolls one controller: one read-only ``GET /json/info`` of one explicit RFC 1918 IPv4
+literal (the shared hard caps of ``discovery_caps`` apply: size, timeout, no redirect, no
+proxy), then either one ``[[devices]]`` entry appended to the inventory file through the
+shared :class:`~wled_mcp.inventory_writer.InventoryWriter` and applied in-process
+(``persist=true``, the default) or one session entry for the process lifetime
+(``persist=false``: nothing is written, the entry is in effect at once and a restart drops
+it). A persistent enrollment of the address and MAC of a session entry promotes it (same ID,
+same lock, snapshots kept). Class ``manage``; it never writes to a device, never sets
+``max_class``, never overwrites or updates an entry and never resolves a name (no DNS lookup
+occurs). Rejections carry a fixed reason and never the offending value, a MAC or an address.
 """
 
 import ipaddress
+import logging
 import re
 import tomllib
 from dataclasses import dataclass
@@ -29,13 +33,17 @@ from wled_mcp.discovery_engine import HttpTransport, InfoResult
 from wled_mcp.inventory_writer import InventoryWriteError, WriteResult
 from wled_mcp.models import Application, DomainError, ErrorCode, Outcome
 from wled_mcp.resources import (
+    MAX_INVENTORY,
+    MAX_SESSION_ENTRIES,
     NO_INVENTORY_FILE_MESSAGE,
     NO_INVENTORY_FILE_RECONCILIATION,
     Resources,
+    SessionRefused,
 )
 from wled_mcp.server import Operation
 
 NAME = "wled_add_device"
+LOGGER = logging.getLogger("wled_mcp.enroll")
 
 _IPV4 = re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,3}){3}", re.ASCII)
 _PORT = re.compile(r"[1-9][0-9]{0,4}", re.ASCII)
@@ -58,6 +66,19 @@ _CONFLICT_TEXT = {
         "A configured entry already has this MAC; the controller may have a new address. "
         "There is no update tool: edit the address in the inventory file by hand."
     ),
+    "session_id": (
+        "The address belongs to a session controller; a promotion keeps its ID, so device_id "
+        "must be omitted or equal to it."
+    ),
+}
+# The same conflicts when the existing entry is a session entry of this process (ADDR-10).
+_SESSION_CONFLICT_TEXT = {
+    "id": "The ID is already used by a session controller.",
+    "base_url": "The address is already a session controller.",
+    "mac": (
+        "A session controller already has this MAC; the controller may have a new address. "
+        "A session entry is not changed in place: restart the server to drop it."
+    ),
 }
 
 
@@ -78,6 +99,10 @@ class AddDeviceRequest(BaseModel):
     )
     dry_run: bool = Field(
         default=False, description="Read and check only; write nothing, reload nothing."
+    )
+    persist: bool = Field(
+        default=True,
+        description="false: session entry only, nothing written (a restart drops it).",
     )
 
     @field_validator("expected_mac", mode="before")
@@ -153,6 +178,8 @@ class _Plan:
     device_id: str | None
     name: str | None
     expected_mac: str | None
+    persist: bool = True
+    promote: Device | None = None  # the session entry a persistent enrollment promotes
 
 
 def _conflict(
@@ -160,6 +187,7 @@ def _conflict(
     device_id: str | None,
     base_url: str,
     mac: str | None,
+    session_ids: frozenset[str] = frozenset(),
 ) -> InventoryWriteError | None:
     """First conflict in the order ``id``, ``base_url``, ``mac``; an entry is never replaced."""
     identity = setup.url_identity(base_url)
@@ -171,13 +199,31 @@ def _conflict(
     for kind, matches in checks:
         for device in devices:
             if matches(device):
+                text = (_SESSION_CONFLICT_TEXT if device.id in session_ids else _CONFLICT_TEXT)[
+                    kind
+                ]
                 return InventoryWriteError(
                     "INVENTORY_CONFLICT",
-                    f"{_CONFLICT_TEXT[kind]} Nothing was written; an existing entry is never "
-                    "overwritten.",
+                    f"{text} Nothing was written; an existing entry is never overwritten.",
                     {"conflict": kind, "known_device_id": device.id},
                 )
     return None
+
+
+def _promotion_conflict(promote: Device, kind: str, text: str) -> InventoryWriteError:
+    return InventoryWriteError(
+        "INVENTORY_CONFLICT",
+        f"{text} Nothing was rewritten; the session entry stays in effect.",
+        {"conflict": kind, "known_device_id": promote.id},
+    )
+
+
+def _others(
+    resources: Resources, file_devices: tuple[Device, ...] | list[Device], plan: "_Plan"
+) -> list[Device]:
+    """File plus session entries a persistent enrollment must avoid (the promoted one excepted)."""
+    promoted_id = plan.promote.id if plan.promote is not None else None
+    return [*file_devices, *(d for d in resources.session_devices if d.id != promoted_id)]
 
 
 def _labels(info: InfoResult) -> str:
@@ -189,11 +235,23 @@ def _labels(info: InfoResult) -> str:
 
 def _entry(plan: _Plan, info: InfoResult, taken: set[str]) -> dict[str, str]:
     label = _labels(info)
+    mac = info.mac or ""
+    if plan.promote is not None:  # ADDR-11: the session ID and name carry over
+        return {
+            "id": plan.promote.id,
+            "name": plan.name or plan.promote.name,
+            "base_url": plan.base_url,
+            "mac": mac,
+        }
+    if not plan.persist:  # ADDR-10: the ID follows the controller, not a name
+        default_id = f"wled-{mac}"
+    else:
+        default_id = suggest_id(label, set(taken))
     return {
-        "id": plan.device_id or suggest_id(label, set(taken)),
+        "id": plan.device_id or default_id,
         "name": plan.name or suggest_name(label),
         "base_url": plan.base_url,
-        "mac": info.mac or "",
+        "mac": mac,
     }
 
 
@@ -206,18 +264,25 @@ def _invalid_candidate() -> InventoryWriteError:
     )
 
 
-def _edit(plan: _Plan, info: InfoResult, written: dict[str, str]) -> Any:
-    """Edit callback, authoritative under the writer's lock: recheck, append, self-check."""
+def _edit(resources: Resources, plan: _Plan, info: InfoResult, written: dict[str, str]) -> Any:
+    """Edit callback, authoritative under the writer's lock: recheck, append, self-check.
+
+    The recheck covers the file entries and the session entries (a promotion's own session
+    entry excepted), so a persistent enrollment never duplicates a session controller.
+    """
 
     def edit(current: bytes) -> bytes | None:
         try:
             document = validate_document(current)
         except ConfigurationError:
             raise _invalid_candidate() from None
-        refused = _conflict(document.devices, plan.device_id, plan.base_url, info.mac)
+        others = _others(resources, document.devices, plan)
+        session_ids = frozenset(d.id for d in resources.session_devices)
+        entry_id = plan.promote.id if plan.promote is not None else plan.device_id
+        refused = _conflict(others, entry_id, plan.base_url, info.mac, session_ids)
         if refused is not None:
             raise refused
-        entry = _entry(plan, info, {d.id for d in document.devices})
+        entry = _entry(plan, info, {d.id for d in others})
         candidate = setup.append_device(
             current.decode("utf-8"),
             setup.device_block(entry["id"], entry["name"], entry["base_url"], entry["mac"]),
@@ -324,10 +389,78 @@ _FETCH_FAILURES: dict[str, tuple[ErrorCode, str, str]] = {
 }
 
 
+def _enroll_session(
+    resources: Resources,
+    plan: _Plan,
+    info: InfoResult,
+    verified: dict[str, JsonValue],
+    session_ids: frozenset[str],
+) -> Outcome:
+    """Add the session entry (ADDR-09): memory only, atomic against a concurrent reload."""
+    entry = _entry(plan, info, {d.id for d in resources.inventory})
+    try:
+        device = Device(id=entry["id"], name=entry["name"], base_url=plan.base_url, mac=info.mac)
+    except ValueError:  # a controller-reported value the inventory rules refuse; never echoed
+        return _failure(
+            "INVALID_RESPONSE",
+            "The controller answer could not be used as an inventory entry; nothing was added.",
+            "Nothing was added. Check the controller, then repeat.",
+            dry_run=False,
+            application="not_applied",
+        )
+
+    def refuse(devices: tuple[Device, ...]) -> InventoryWriteError | None:
+        # The explicit ID, address and MAC first; then the generated ID (a collision of that
+        # one is reported as an ID conflict only when the controller itself is not the cause).
+        return _conflict(
+            devices, plan.device_id, plan.base_url, info.mac, session_ids
+        ) or _conflict(devices, device.id, plan.base_url, None, session_ids)
+
+    try:
+        total = resources.add_session_device(device, refuse)
+    except InventoryWriteError as error:
+        return _write_failure(error, dry_run=False, application="not_applied")
+    except SessionRefused as refused:
+        return _limit_failure(refused.reason, refused.message, dry_run=False)
+    # One fixed line, counts only: no address, MAC, ID or name (ADDR-13, ADDR-16).
+    LOGGER.warning(
+        "session enrollment: %d of %d session controllers, %d in total; "
+        "process lifetime only, nothing written",
+        len(resources.session_devices),
+        MAX_SESSION_ENTRIES,
+        total,
+    )
+    return _outcome(
+        True,
+        dry_run=False,
+        device_id=device.id,
+        data={
+            "entry": dict(entry),
+            "verified": verified,
+            "inventory_size": total,
+            "reloaded": False,
+            "written": False,
+            "persisted": False,
+            "promoted": False,
+        },
+    )
+
+
+def _limit_failure(reason: str, message: str, *, dry_run: bool) -> Outcome:
+    return _failure(
+        "VALIDATION_ERROR",
+        message,
+        "Nothing was added. Restart the server to drop session entries, or enroll fewer.",
+        dry_run=dry_run,
+        data={"field": "persist", "reason": reason},
+    )
+
+
 def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
     async def add_device(arguments: dict[str, Any]) -> Outcome:
         dry_run: bool = arguments["dry_run"]
-        if not resources.has_inventory_file:  # ADDR-15: refused before any read
+        persist: bool = arguments["persist"]
+        if persist and not resources.has_inventory_file:  # ADDR-15: refused before any read
             return _failure(
                 "STORAGE_FAILED",
                 NO_INVENTORY_FILE_MESSAGE,
@@ -346,6 +479,29 @@ def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
                 dry_run=dry_run,
                 data={"field": "base_url", "reason": rejected.reason},
             )
+        snapshot = resources.inventory
+        session_ids = frozenset(d.id for d in resources.session_devices)
+        promote: Device | None = None
+        if persist:  # ADDR-11: the address of a session entry is a promotion, not a duplicate
+            identity = setup.url_identity(base_url)
+            promote = next(
+                (
+                    d
+                    for d in resources.session_devices
+                    if setup.url_identity(d.base_url) == identity
+                ),
+                None,
+            )
+            if promote is not None and arguments["device_id"] not in (None, promote.id):
+                return _write_failure(
+                    InventoryWriteError(
+                        "INVENTORY_CONFLICT",
+                        f"{_CONFLICT_TEXT['session_id']} Nothing was written.",
+                        {"conflict": "session_id", "known_device_id": promote.id},
+                    ),
+                    dry_run=dry_run,
+                    application="not_attempted",
+                )
         plan = _Plan(
             str(address),
             port,
@@ -353,11 +509,33 @@ def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
             arguments["device_id"],
             arguments["name"],
             arguments["expected_mac"],
+            persist,
+            promote,
         )
-        snapshot = resources.inventory
-        refused = _conflict(snapshot, plan.device_id, plan.base_url, None)
+        candidates = [d for d in snapshot if promote is None or d.id != promote.id]
+        refused = _conflict(candidates, plan.device_id, plan.base_url, None, session_ids)
         if refused is not None:  # before any network request
             return _write_failure(refused, dry_run=dry_run, application="not_attempted")
+        if promote is None and len(snapshot) >= MAX_INVENTORY:  # before any network request
+            if not persist:
+                return _limit_failure(
+                    "session_limit",
+                    f"The inventory holds {MAX_INVENTORY} controllers already; nothing was added.",
+                    dry_run=dry_run,
+                )
+            return _limit_failure(
+                "inventory_limit",
+                f"The inventory holds {MAX_INVENTORY} controllers already (file and session "
+                "entries); nothing was added.",
+                dry_run=dry_run,
+            )
+        if not persist and len(resources.session_devices) >= MAX_SESSION_ENTRIES:
+            return _limit_failure(
+                "session_limit",
+                f"At most {MAX_SESSION_ENTRIES} session controllers can be added; nothing was "
+                "added.",
+                dry_run=dry_run,
+            )
         info: InfoResult = await anyio.to_thread.run_sync(fetch_info, plan.address, plan.port)
         if info.kind != "wled" or info.mac is None:
             code, message, reconciliation = _FETCH_FAILURES[info.kind]
@@ -373,15 +551,31 @@ def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
                 application="not_applied",
                 data={"field": "expected_mac", "reason": "mac_mismatch"},
             )
-        refused = _conflict(snapshot, plan.device_id, plan.base_url, info.mac)
+        if promote is not None and promote.mac != info.mac:
+            # Another controller answers at the session entry's address: never rewrite it.
+            return _write_failure(
+                _promotion_conflict(
+                    promote,
+                    "mac",
+                    "The controller at this address is not the session controller.",
+                ),
+                dry_run=dry_run,
+                application="not_applied",
+            )
+        refused = _conflict(candidates, plan.device_id, plan.base_url, info.mac, session_ids)
         if refused is not None:
             return _write_failure(refused, dry_run=dry_run, application="not_applied")
         verified: dict[str, JsonValue] = {
             "firmware_version": info.version,
             "product": info.product,
         }
+        promoted = promote is not None
         if dry_run:
             entry = _entry(plan, info, {d.id for d in snapshot})
+            if not persist:  # the default ID must not collide with another entry either
+                refused = _conflict(candidates, entry["id"], plan.base_url, None, session_ids)
+                if refused is not None:
+                    return _write_failure(refused, dry_run=True, application="not_attempted")
             return _outcome(
                 True,
                 dry_run=True,
@@ -389,15 +583,19 @@ def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
                 data={
                     "entry": dict(entry),
                     "verified": verified,
-                    "inventory_size": len(snapshot) + 1,
+                    "inventory_size": len(snapshot) + (0 if promoted else 1),
                     "reloaded": False,
                     "written": False,
+                    "persisted": persist,
+                    "promoted": promoted,
                 },
             )
+        if not persist:
+            return _enroll_session(resources, plan, info, verified, session_ids)
         written: dict[str, str] = {}
         try:
             result: WriteResult = await anyio.to_thread.run_sync(
-                resources.inventory_writer().update, _edit(plan, info, written)
+                resources.inventory_writer().update, _edit(resources, plan, info, written)
             )
         except InventoryWriteError as error:
             return _write_failure(error, dry_run=False, application="not_applied")
@@ -408,9 +606,11 @@ def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
             data={
                 "entry": dict(written),
                 "verified": verified,
-                "inventory_size": len(result.devices),
+                "inventory_size": len(resources.inventory),
                 "reloaded": result.reloaded,
                 "written": result.written,
+                "persisted": True,
+                "promoted": promoted,
             },
         )
 
@@ -423,7 +623,8 @@ def build_enroll_operations(resources: Resources) -> tuple[Operation, ...]:
                 "Add one WLED controller to the inventory (client-confirmed configuration "
                 "write). Makes one read-only GET /json/info of the given RFC 1918 IPv4 address, "
                 "checks it is WLED, then appends one entry (with its MAC) to the local "
-                "inventory file, applied without restart. Never writes to the device; refuses "
+                "inventory file, applied without restart; persist=false adds a session entry "
+                "instead (persist=true later keeps it). Never writes to the device; refuses "
                 "duplicate ID, address or MAC and never overwrites an entry. Host names are "
                 "added by hand. Use dry_run=true to check first."
             ),

@@ -38,6 +38,7 @@ from wled_mcp.address_start import (
     ADDRESS_ENV,
     BARE_ADVISORY,
     CONFLICT_MESSAGE,
+    EXPOSED_DIR_ADVISORY,
     default_data_dir,
     device_id_for,
     ensure_data_dir,
@@ -125,6 +126,11 @@ INVALID = [
     "192.0.2.10:-1",
     "192.0.2.10:",
     "192.0.2.10:80:81",
+    "192.0.2.10:080",  # zero-padded: refused rather than stored as an alias of port 80
+    "192.0.2.10:00080",
+    "192.0.2.10:08080",
+    "a.invalid:080",
+    ":80",
     "-a.invalid",
     "a..invalid",
     "a-.invalid",
@@ -224,12 +230,30 @@ def test_ensure_data_dir_creates_the_leaf_with_private_mode(tmp_path):
 
 
 @POSIX_ONLY
-def test_ensure_data_dir_keeps_an_existing_directory_as_it_is(tmp_path):
+def test_ensure_data_dir_keeps_an_existing_directory_as_it_is_and_flags_exposure(tmp_path):
     target = tmp_path / "wled-mcp"
     target.mkdir(mode=0o750)
     target.chmod(0o750)
-    ensure_data_dir(StartupConfig(None, target, create_data_dir=True))
-    assert stat.S_IMODE(target.stat().st_mode) == 0o750
+    ready = ensure_data_dir(StartupConfig(None, target, create_data_dir=True))
+    assert stat.S_IMODE(target.stat().st_mode) == 0o750  # never tightened behind the user's back
+    assert ready.data_dir_exposed is True  # but the caller is told, once
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(("mode", "exposed"), [(0o700, False), (0o710, True), (0o705, True)])
+def test_only_group_or_other_bits_flag_an_existing_directory(tmp_path, mode, exposed):
+    target = tmp_path / "wled-mcp"
+    target.mkdir()
+    target.chmod(mode)
+    ready = ensure_data_dir(StartupConfig(None, target, create_data_dir=True))
+    assert ready.data_dir_exposed is exposed
+
+
+def test_a_directory_created_now_and_an_explicit_one_are_never_flagged(tmp_path):
+    created = ensure_data_dir(StartupConfig(None, tmp_path / "new", create_data_dir=True))
+    assert created.data_dir_exposed is False
+    explicit = StartupConfig(None, tmp_path)
+    assert ensure_data_dir(explicit).data_dir_exposed is False
 
 
 def test_ensure_data_dir_is_a_no_op_for_an_explicit_directory(tmp_path):
@@ -604,6 +628,17 @@ def test_address_console_start_is_silent_and_never_echoes_the_address(tmp_path):
     assert result.returncode == 0 and result.stdout == ""
     assert result.stderr == ""
     assert default_dir().is_dir() and list(tmp_path.iterdir()) == []
+
+
+@POSIX_ONLY
+def test_console_start_with_an_open_existing_default_directory_prints_one_advisory(tmp_path):
+    default_dir().mkdir(parents=True)
+    default_dir().chmod(0o755)
+    result = run_console("--controller-address", "a.invalid", cwd=tmp_path)
+    assert result.returncode == 0 and result.stdout == ""
+    assert result.stderr.strip() == EXPOSED_DIR_ADVISORY
+    assert str(default_dir()) not in result.stderr
+    assert stat.S_IMODE(default_dir().stat().st_mode) == 0o755  # the mode is left alone
 
 
 @pytest.mark.parametrize(

@@ -24,7 +24,7 @@ and schemas. The contract names no concrete addresses (DEC-005); examples use `<
 | DISC-05 | Hard server-side caps (RFC 1918 only, no loopback, link-local or public addresses, at most a /24 per range, few ranges, bounded timeouts, concurrency and size) that no parameter, configuration key or environment variable overrides; the startup validator and the probe re-check them. | confirmed; numbers proposed | #199, #202 |
 | DISC-06 | Without configured ranges `wled_discover_devices` runs mDNS only and returns proposed ranges derived from inventory addresses; proposals are never probed until stored. | confirmed | #200 |
 | DISC-07 | `wled_set_discovery_ranges` replaces the stored range list through the inventory writer, validates against the caps, rejects with fixed reason codes, is a `manage`-class configuration write hidden by the `read-only` and `control` profiles; hand editing stays possible. | confirmed; details proposed | #202 |
-| DISC-08 | `wled_add_device` verifies the address with `GET /json/info`, rejects a duplicate ID, address or MAC, writes the entry and returns the exact entry. It is a configuration write (`manage`) and never writes to the device. | confirmed; details proposed | #203 |
+| DISC-08 | `wled_add_device` verifies the address with `GET /json/info`, rejects a duplicate ID, address or MAC (across file, startup and session entries), writes the entry and returns the exact entry. With `persist=false` it adds a session entry for the process lifetime instead and writes no file ([address-start](address-start.md)). It is a configuration write (`manage`) and never writes to the device. | confirmed; details proposed | #203, #307 |
 | DISC-09 | The inventory writer is atomic, backed up, validated by the startup validator and serialized against concurrent writers (also the CLI); a file or directory that is not writable yields `STORAGE_FAILED`. | confirmed; details proposed | #201 |
 | DISC-10 | Inventory changes by these tools take effect by in-process reload: running requests finish on the old inventory; an invalid result keeps the working inventory and reports the error; profile and cap changes still need a restart. | confirmed; reload scope proposed | #201 |
 | DISC-11 | Nothing is enrolled or stored without a confirmed MCP-client call of a configuration-write tool; there is no interactive approval inside the plugin; stderr diagnostics omit secrets and installation addresses. | confirmed | #200, #202, #203 |
@@ -137,12 +137,15 @@ Request: `base_url` (required; **TP-5**: `http://` plus an RFC 1918 IPv4 literal
 path, query or credentials; DNS names and public addresses stay a manual or CLI path), `device_id` (optional, 1 to 64
 characters, the inventory ID rules), `name` (optional, 1 to 64 characters, no control characters), `expected_mac`
 (optional, from the candidate; a different MAC reported by `/json/info` gives `VALIDATION_ERROR` with `data.reason`
-`mac_mismatch`) and `dry_run`. The tool takes no candidate object (a client could forge one); it re-verifies.
+`mac_mismatch`), `dry_run` and `persist` (boolean, default `true`: write the inventory file; `false`: a session entry
+for the process lifetime, nothing written, #307). Omitting `persist` is byte-identical to `persist=true`. The tool takes
+no candidate object (a client could forge one); it re-verifies.
 
 Flow: validate; verify with one `GET /json/info` (the same identity check, the timeout and size limits of the hard caps,
 no redirects, no proxy, GET only); conflict checks; build the entry; write; reload. The result `data` has `entry` (`id`,
 `name`, `base_url`, `mac`: exactly what was written), `verified` (`firmware_version`, `product`), `inventory_size`,
-`reloaded` and `written`. The envelope `device_id` is the new ID on success and null on failure (**TP-6**). The tool
+`reloaded`, `written`, `persisted` and `promoted` (#307). The envelope `device_id` is the new ID on success and null on
+failure (**TP-6**). The tool
 never POSTs, never touches the device beyond the one read and never sets `max_class`.
 
 Rules ([ISSUE-203-DEC-001](../decisions/m7-m8.md)):
@@ -162,14 +165,26 @@ Rules ([ISSUE-203-DEC-001](../decisions/m7-m8.md)):
   touches no file.
 - Host names are added by hand; an entry added by host name and the same controller added later by IP is caught only
   when the earlier entry stores a `mac` (backlog #264, #265).
-- Without an inventory file (a start with `--controller-address` or a bare start, #307) the call is refused first, also
-  for a `dry_run` and before any read: `STORAGE_FAILED` with `data.reason` `no_inventory_file`, `not_attempted`. A
-  session-only variant (`persist=false`) is planned ([address-start](address-start.md)).
+- Without an inventory file (a start with `--controller-address` or a bare start, #307) `persist=true` is refused first,
+  also for a `dry_run` and before any read: `STORAGE_FAILED` with `data.reason` `no_inventory_file`, `not_attempted`.
+- **Session entry (`persist=false`, #307).** The same request and verification; the entry is added to this process's
+  inventory only (no file, no reload; `persisted` false, `written` false, `reloaded` false), with the default ID
+  `wled-<12 hex digits of the MAC>` (an explicit `device_id` wins) and no `max_class`. Duplicate ID, address or MAC are
+  refused across the file, startup and session entries (the check repeats under the inventory lock). More than 16
+  session entries or 256 entries in total is `VALIDATION_ERROR` with `data.field` `persist` and `data.reason`
+  `session_limit`, before any read. One fixed stderr line with counts only is written per session enrollment. The
+  entry lives until the process ends; no tool removes it ([address-start](address-start.md#session-enrollment-and-promotion)).
+- **Promotion.** `persist=true` for the address of a session entry whose verified MAC equals the session entry's MAC
+  writes the `[[devices]]` entry with the session ID and the session name (unless `name` is given) and keeps the lock
+  object and the snapshots (`promoted` true, `persisted` true). A `device_id` other than the session ID is
+  `INVENTORY_CONFLICT` with `data.conflict` `session_id`; another controller at that address, or the session MAC at
+  another address, is `mac`. A failed promotion leaves the session entry in effect. A persistent enrollment that would
+  exceed 256 entries in total is `VALIDATION_ERROR`, `data.reason` `inventory_limit`.
 
 Errors: `VALIDATION_ERROR` (bad fields, `mac_mismatch`, address outside the policy), `UNREACHABLE`, `TIMEOUT`,
 `INVALID_RESPONSE`, `NOT_WLED` (**TP-3**: nothing written), `INVENTORY_CONFLICT` (**TP-3**: `data.conflict` is `id`,
-`base_url`, `mac` or `file_changed`, with `data.known_device_id` (omitted for `file_changed`); nothing written; an
-existing entry is never overwritten), `STORAGE_FAILED` and `INVENTORY_RELOAD_FAILED`. A duplicate is an equal normalized
+`base_url`, `mac`, `session_id` or `file_changed`, with `data.known_device_id` (omitted for `file_changed`); nothing
+written; an existing entry is never overwritten), `STORAGE_FAILED` and `INVENTORY_RELOAD_FAILED`. A duplicate is an equal normalized
 `base_url` (the rule of `config add-device`, TD-16-3) or an equal MAC of an entry with a stored `mac`. A timeout of the
 verification read is `not_applied`: nothing was written and a repeat is safe.
 
@@ -214,7 +229,8 @@ excludes ranges already configured. A proposal is never probed, in the same call
 configured device inside the run (only configured URLs, the same size and timeout caps, at most 16 devices, counted in
 `coverage.known_devices_checked`). Devices that did not answer are counted in `known_devices_unmatched`, so
 `address_changed` is claimed only on a MAC match. Known devices matched by address are not read again; a stored MAC that
-differs from the controller at the configured address does not block `known` (the address wins).
+differs from the controller at the configured address does not block `known` (the address wins). Startup and session
+entries are inventory entries here too (#307); a session entry always stores its MAC, so it needs no extra read.
 
 `address_changed`: the MAC matches configured entry X but the address differs from X's host. The candidate gets `status`
 `address_changed`, `known_device_id` X and `configured_address`. The inventory is not modified by discovery, by
@@ -286,6 +302,11 @@ downgrade uses the configuration kept for that version. The migration-notes rows
 - Requests running at the swap complete against the old inventory (an immutable snapshot); new requests see the new one.
   New device IDs get their lock lazily. Per-device state (catalog cache, signals) is keyed by ID and unaffected for
   unchanged entries. These tools never remove an ID.
+- Session entries (#307) are not part of the file and survive every reload with their lock. A file entry with a session
+  entry's ID replaces it only for the same controller (equal MAC; that is the promotion); any other collision of ID,
+  address or MAC with a session entry makes the reload fail with `INVENTORY_RELOAD_FAILED` (stage `reload`), the
+  previous file is restored and the session entry stays. The view is updated under a lock, because the reload runs in
+  a worker thread while a session enrollment runs on the event loop.
 - The writer's base is the file on disk, not the loaded snapshot: it re-reads the file under the lock and compares it
   with the content the process loaded or last wrote. If they differ (a hand edit or another process's write after
   startup), the call refuses with `INVENTORY_CONFLICT` and `data.conflict` `file_changed`, writes nothing and tells the
@@ -321,6 +342,8 @@ downgrade uses the configuration kept for that version. The migration-notes rows
 - `wled_add_device` accepts any port on a private host, so repeated confirmed calls can tell open from closed ports
   there; acceptable under the client's confirmation of a `manage` call and limited by the single-GET, size and timeout
   bounds. The discovery probe uses port 80 only.
+- A session entry (#307) is shared by every client of one HTTP service and lasts until the process ends; the cap of 16,
+  the stderr line and the documented scope are its mitigations ([address-start](address-start.md#security-notes)).
 - Probing sends no credentials, never POSTs and never reads another path. A discovery or enrollment call is not retried
   automatically; after `STORAGE_FAILED` the file is unchanged.
 - Stdio and HTTP use the same operations. mDNS from a container on a bridge network usually hears nothing

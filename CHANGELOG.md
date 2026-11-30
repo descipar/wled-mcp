@@ -9,7 +9,7 @@ this file. Fixes are made for the latest release only. See
 
 ### Added
 
-- **Start without an inventory file (#307, part 1).** `wled-mcp --controller-address <host[:port]>`
+- **Start without an inventory file (#307).** `wled-mcp --controller-address <host[:port]>`
   (or `WLED_MCP_CONTROLLER_ADDRESS`) serves one operator-fixed controller (an IPv4 address or DNS name over
   HTTP) with no inventory file; a bare `wled-mcp` serves an empty inventory and prints one advisory on
   stderr. Without a file, `--data-dir` may be omitted and a per-user default directory is created. The
@@ -17,8 +17,20 @@ this file. Fixes are made for the latest release only. See
   `wled_get_service_status` gains `service.inventory_source` and `access.devices[].origin`; without a file
   `wled_set_discovery_ranges` and `wled_add_device` answer `STORAGE_FAILED` with `data.reason`
   `no_inventory_file`. All additions are optional fields or new options; a start with `--config` and
-  `--data-dir` is unchanged. Session-only enrollment is planned as a second part. See
+  `--data-dir` is unchanged. A port with a leading zero (`host:080`) is refused; an existing default data
+  directory that other users can access is used as it is and flagged by one stderr advisory. See
   [address-start](docs/contract/address-start.md).
+- **Session-only enrollment (#307).** `wled_add_device` gains the optional `persist` (default `true`, so the
+  existing call is byte-identical). `persist=false` adds a controller for the process lifetime only: one
+  verifying `GET /json/info` of an RFC 1918 IPv4 address, no file written, no reload, ID `wled-<12 hex digits of
+  the MAC>`, at most 16 session entries (256 entries in total), duplicates refused across file, startup and session
+  entries, one count-only stderr line per enrollment; profile `full` and group `discovery` only, like the tool.
+  A later `persist=true` for the same address and MAC keeps the entry in the file with the same ID, lock and
+  snapshots (promotion). Snapshots of a session controller are written to the data directory. Success `data`
+  gains `persisted` and `promoted`; `INVENTORY_CONFLICT` gains `conflict` `session_id`; `VALIDATION_ERROR` gains
+  `data.reason` `session_limit` and `inventory_limit`; `wled_list_devices` and `wled_get_service_status` report
+  `origin` `session`. The `wled_add_device` descriptor grows by about 200 characters (tool-budget limits and the
+  token-cost table are updated). See [address-start](docs/contract/address-start.md).
 
 ## 0.5.0 - M9: lean tool surface
 
