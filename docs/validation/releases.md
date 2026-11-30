@@ -200,7 +200,7 @@ Not run: Claude Desktop with the bundle, a real MCP client for tool groups and c
 token figures are heuristics, no client measurement), a hardware check of M9 (no write path changed), a
 deployment of 0.5.0 on the owner's target (done later, see the
 [deployment record](#deployment-record-release-050-on-the-deployed-target-2026-11-30)) and a rollback
-run. Closing the M9 milestone is left to the owner.
+run. The M9 milestone was closed on GitHub by the owner on 2026-11-27, after the release.
 
 ## Launch report: published release 0.3.0
 
