@@ -115,7 +115,8 @@ Result `data`: `ranges_before`, `ranges_after`, `changed`, `written` (false for 
 `backup` (boolean: the previous file was kept) and `caps`. An identical list writes nothing. Success is `application`
 `not_attempted`, `verification` `not_requested`, `device_id` null (a local file artifact, like `wled_save_group`).
 Errors: `VALIDATION_ERROR`, `INVENTORY_CONFLICT` (`file_changed`, see [Reload semantics](#reload-semantics)),
-`STORAGE_FAILED` (nothing changed, `not_applied`) and `INVENTORY_RELOAD_FAILED` (**TP-3**: the written candidate failed
+`STORAGE_FAILED` (nothing changed, `not_applied`; `data.reason` `no_inventory_file` when the server runs without an
+inventory file, answered first, also for a `dry_run`, `not_attempted`; [address-start](address-start.md), #307) and `INVENTORY_RELOAD_FAILED` (**TP-3**: the written candidate failed
 the startup validator or the reload; the previous file is restored and the working inventory kept, `not_applied`, or
 `unknown` if the restore also failed).
 
@@ -128,7 +129,7 @@ hand-written dotted key or inline table), the edit refuses with `INVENTORY_RELOA
 nothing. Startup locators: `discovery.ranges[i]: invalid`, `discovery.ranges: invalid` (not an array or more than 4
 entries), `discovery: unsupported field`, `discovery: invalid`. `STORAGE_FAILED` `data.reason`: `not_writable` (missing
 or unwritable directory, lock file not creatable), `unreadable` (missing, non-regular or unreadable file), `locked`,
-`backup_failed`, `write_failed`.
+`backup_failed`, `write_failed`, `no_inventory_file` (#307).
 
 ## `wled_add_device`
 
@@ -161,6 +162,9 @@ Rules ([ISSUE-203-DEC-001](../decisions/m7-m8.md)):
   touches no file.
 - Host names are added by hand; an entry added by host name and the same controller added later by IP is caught only
   when the earlier entry stores a `mac` (backlog #264, #265).
+- Without an inventory file (a start with `--controller-address` or a bare start, #307) the call is refused first, also
+  for a `dry_run` and before any read: `STORAGE_FAILED` with `data.reason` `no_inventory_file`, `not_attempted`. A
+  session-only variant (`persist=false`) is planned ([address-start](address-start.md)).
 
 Errors: `VALIDATION_ERROR` (bad fields, `mac_mismatch`, address outside the policy), `UNREACHABLE`, `TIMEOUT`,
 `INVALID_RESPONSE`, `NOT_WLED` (**TP-3**: nothing written), `INVENTORY_CONFLICT` (**TP-3**: `data.conflict` is `id`,

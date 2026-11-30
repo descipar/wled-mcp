@@ -50,7 +50,8 @@ flowchart LR
 - **HTTP only** (`http_config`, `http_service`): validated bind, allowlist and credential
   settings, and the access guard. The stdio path never imports these modules.
 
-The device client sends fixed endpoints to configured controllers only. It follows no
+The device client sends fixed endpoints to configured controllers only (inventory entries, the
+startup address, session enrollments; [contract/address-start.md](contract/address-start.md)). It follows no
 redirects, uses no implicit proxy routing and sends no device credentials
 ([INVENTORY-CLIENT.md](INVENTORY-CLIENT.md)).
 

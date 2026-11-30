@@ -16,7 +16,9 @@ and for all concurrent sessions of one process.
 ## Classes and profiles
 
 `wled_discover_devices` (#200) is `read`; `wled_set_discovery_ranges` (#202) and `wled_add_device`
-(#203) are `manage` ([discovery.md](discovery.md)).
+(#203) are `manage` ([discovery.md](discovery.md)). Both write the inventory file, so a server started without one
+(`--controller-address` or a bare start, #307) refuses them with `STORAGE_FAILED` `no_inventory_file`; the profile
+rules are unchanged ([address-start](address-start.md)).
 
 Every tool has exactly one class, set on its `Operation` (`tool_class`, required, no default). The
 class is the maximum over all argument combinations: `dry_run` does not lower it, so a preview of a

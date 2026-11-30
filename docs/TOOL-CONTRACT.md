@@ -15,9 +15,11 @@ requirement, not executable behavior (ISSUE-13-DEC-001). Hardware acceptance of 
 ## Shared conventions
 
 - stdio and Streamable HTTP expose identical tools, schemas and domain outcomes.
-- Device tools require a configured `device_id`; no caller-supplied host/URL. The one bounded exception is
-  `wled_add_device` (an RFC 1918 IPv4 literal, one `GET /json/info`, class `manage`;
-  [contract/discovery.md](contract/discovery.md)); discovery probes only configured ranges.
+- Device tools require a configured `device_id`; no caller-supplied host/URL. A controller is an inventory entry, the
+  operator's one startup address (`--controller-address`, fixed for the process lifetime;
+  [contract/address-start.md](contract/address-start.md)) or the one bounded exception `wled_add_device` (an RFC 1918
+  IPv4 literal, one `GET /json/info`, class `manage`; [contract/discovery.md](contract/discovery.md)); discovery
+  probes only configured ranges.
 - Reject unknown fields, null nonnullable values, booleans as integers and values outside limits. Omitted fields mean
   unchanged, never zero/false/reset. No light-value defaults in patch schemas. Empty patch objects/lists fail.
 - Ranges are zero-based with exclusive `stop`; explicit segment IDs are stable identifiers, not request-array positions.
@@ -93,7 +95,7 @@ essential inputs of each tool.
 
 | Tool | Essential inputs | Behavior | Priority / owner |
 | --- | --- | --- | --- |
-| `wled_list_devices` | `probe=false` | Configured IDs/names, each with its `room` (local groups; never fails the list); optional independent bounded reachability | Must; room fields #183 ([rooms](contract/rooms.md)) |
+| `wled_list_devices` | `probe=false` | Configured IDs/names, each with its `origin` (`file` or `startup`, #307) and `room` (local groups; never fails the list); optional independent bounded reachability | Must; room fields #183 ([rooms](contract/rooms.md)) |
 | `wled_get_service_status` | none | Local service facts: version, transport, uptime, profile, tool groups and per-device ceilings, last observed outcome per device, call counters; never contacts a device | S2-ACCESS-03; #20 ([diagnostics](contract/diagnostics.md)) |
 | `wled_get_state` | `device_id` | Normalized current state, raw state, essential info/capabilities | Must |
 | `wled_get_live_snapshot` | `device_id`, optional `max_runs=512` | Sample-only per-segment RGB runs with global bounds, unavailable endpoints and unmapped matrix geometry | LIVE-01; #150 ([live-snapshot](contract/live-snapshot.md)) |
@@ -605,7 +607,9 @@ Stable codes: `CONFIG_ERROR`, `UNKNOWN_DEVICE`, `UNREACHABLE`, `TIMEOUT`, `INVAL
 [discovery](contract/discovery.md#reload-semantics)), `DISCOVERY_BUSY` (a discovery run is active or the probe gap has
 not passed; `not_attempted`, `retry_after_seconds`), `NOT_WLED` (`wled_add_device`: the address answered but not as a
 WLED `/json/info`; nothing written), `ACCESS_DENIED` (a tool profile or a device's maximum class does not allow the
-call; `not_attempted`, nothing was sent; [profiles](contract/profiles.md#enforcement)). A pre-dispatch timeout is
+call; `not_attempted`, nothing was sent; [profiles](contract/profiles.md#enforcement)). `STORAGE_FAILED` with
+`data.reason` `no_inventory_file`: the server runs without an inventory file, so `wled_set_discovery_ranges` and
+`wled_add_device` have nothing to write ([address-start](contract/address-start.md)). A pre-dispatch timeout is
 distinct from possible write application. Offline entries in successful inventory probes are per-device data. For a
 device call, `CONFIG_ERROR` means the configured device address cannot be used; no request was sent, it is not retried
 and the address is not echoed.
@@ -667,6 +671,7 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 
 ## Stage 2 and later files
 
+- [address-start](contract/address-start.md): start with a startup address or without an inventory file, default data directory, `origin` and `inventory_source` (#307; session enrollment planned).
 - [agent-guidance](contract/agent-guidance.md): initialization instructions, workflow prompt, field descriptions (#147).
 - [cli](contract/cli.md): `config` and `doctor` commands, exit codes, sanitized export (#16).
 - [compatibility](contract/compatibility.md): support matrix, WLED firmware tiers (#21).

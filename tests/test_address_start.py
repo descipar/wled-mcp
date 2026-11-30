@@ -335,6 +335,7 @@ def test_explicit_data_dir_must_be_absolute_and_exist_without_a_file(tmp_path):
     assert config.data_dir == tmp_path.resolve() and not config.create_data_dir
 
 
+@POSIX_ONLY
 def test_default_directory_is_resolved_but_not_created_by_the_loader(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
     config = load_startup(None, None, "192.0.2.10", {"HOME": str(tmp_path / "h")})

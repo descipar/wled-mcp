@@ -245,6 +245,8 @@ Code update or rollback does not undo lighting or preset changes. Restoring a pr
 - `/app/binaries/wled-mcp/<version>/`: immutable staged release.
 - stdio only: `/app/data/wled-mcp-uv/{cache,tools,python}`: uv environment, rebuildable.
 
+Without an inventory file (`--controller-address` or a bare start, #307) there is no `devices.toml` to keep or back up, and the M8 tools that write it answer `STORAGE_FAILED` `no_inventory_file`. `--data-dir` may then be omitted: the server creates a per-user default directory (Linux `$XDG_DATA_HOME/wled-mcp` or `~/.local/share/wled-mcp`, macOS `~/Library/Application Support/wled-mcp`, Windows `%LOCALAPPDATA%\wled-mcp`) holding `backups/`, `groups/` and `scenes/` as above. A container has no meaningful per-user home and still passes an explicit `--data-dir` on its persistent volume ([contract](contract/address-start.md)).
+
 Separate immutable code from mutable data and let each service user write only what it needs. A separate HTTP container does not inherit the hub's mounts or Python runtime. A virtualenv outside a container does not survive a base-image Python/ABI change: rebuild from the wheel and constraints, and never rely on a manually installed package in a disposable filesystem.
 
 ## Ordered integration procedure

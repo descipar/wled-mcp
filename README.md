@@ -20,8 +20,8 @@ on WLED 16.0.1. No support is promised
 
 ## What it does
 
-- Self-hosted: no cloud service, account, MQTT broker or public endpoint. Controllers are a named
-  inventory in a TOML file; nothing is discovered unless you ask.
+- Self-hosted: no cloud service, account, MQTT broker or public endpoint. Controllers: a named
+  TOML inventory or one startup address, no file needed; nothing is discovered unless you ask.
 - Discovery and enrollment (M8): `wled_discover_devices`,
   `wled_set_discovery_ranges` and `wled_add_device` find and add controllers on request; the writes
   touch only the inventory file ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/discovery.md)).
@@ -65,8 +65,8 @@ WLED feature coverage: 60 % of the planned scope, 48 % of WLED overall ([method 
   data directory. Restores, imports, supplied-state stores (`wled_store_preset`) and
   playlist saves change the live output before they store, and the previous lighting is not
   restored.
-- **No hidden reach.** No discovery unless explicitly requested, within hard caps (RFC 1918, at most a /24);
-  no arbitrary endpoints or hosts (bar `wled_add_device`, M8), no silent preset overwrite.
+- **No hidden reach.** No discovery unless requested, within hard caps (RFC 1918, at most a /24). Controllers are
+  inventory entries, the startup address or a confirmed `wled_add_device`, never a call parameter.
 - **Authorization.** The MCP host authorizes people; annotations are hints only. HTTP
   requires its own token and Host/Origin allowlists even behind a hub: hub authentication
   alone does not protect direct access. Keep it off the internet; see the
@@ -87,24 +87,26 @@ Windows is experimental
    uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --version
    ```
 
-2. Create a data directory and an inventory with one controller (contacts nothing):
+2. Register the server in your MCP host with the command `uvx` and these arguments, each
+   one separate. No inventory file or data directory is needed; give the controller's
+   IPv4 address or DNS name, optionally with `:port`:
 
    ```text
-   mkdir -p "$HOME/wled-mcp"
-   uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp config init --config "$HOME/wled-mcp/devices.toml" --device-id desk --device-name "Desk strip" --base-url http://<controller-address>
-   ```
-
-3. Register the server in your MCP host with the command `uvx` and these arguments, each
-   one separate, using absolute paths:
-
-   ```text
-   --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --config <absolute path>/wled-mcp/devices.toml --data-dir <absolute path>/wled-mcp
+   --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --controller-address <controller-address>
    ```
 
    Ask the agent to list your WLED devices (`wled_list_devices`). Every write tool accepts
    `dry_run=true` to preview a change without touching the lights.
 
-More devices, the [inventory format](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md#inventory), the Git-tag route, a
+3. For several controllers or stored discovery ranges, `wled-mcp config init` writes an
+   inventory file (see the quickstarts); register these arguments instead, not combined with
+   `--controller-address`:
+
+   ```text
+   --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --config <absolute path>/wled-mcp/devices.toml --data-dir <absolute path>/wled-mcp
+   ```
+
+More devices, the [address-only start](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md#quickstart-address-only-start-stdio), the [inventory format](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md#inventory), the Git-tag route, a
 checksum-verified wheel, the MCPHub Registry install note and the HTTP service are in the
 [quickstarts](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md); updates, rollback and removal are in
 [docs/DEPLOYMENT.md](https://github.com/descipar/wled-mcp/blob/main/docs/DEPLOYMENT.md). Dependencies resolve within the declared
