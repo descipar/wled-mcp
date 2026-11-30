@@ -198,7 +198,8 @@ Each step on the owner's explicit instruction
 
 Not run: Claude Desktop with the bundle, a real MCP client for tool groups and catalog resources (the
 token figures are heuristics, no client measurement), a hardware check of M9 (no write path changed), a
-deployment of 0.5.0 on the owner's target (a separate owner-gated step, DEC-026, DEC-037) and a rollback
+deployment of 0.5.0 on the owner's target (done later, see the
+[deployment record](#deployment-record-release-050-on-the-deployed-target-2026-11-30)) and a rollback
 run. Closing the M9 milestone is left to the owner.
 
 ## Launch report: published release 0.3.0
@@ -407,6 +408,50 @@ No hub change and no hub reinstall. Staged directory and image of 0.4.1 are in u
 images, staged directories and the backups stay. The profile `full` serves the two `manage` tools
 (configuration writes only, never a device write). Limits: one update of one deployment; no new tool
 run through the hub; discovery was validated separately on 2026-11-20 ([record](m7-m8.md)).
+
+## Deployment record: release 0.5.0 on the deployed target (2026-11-30)
+
+One owner-authorized update of the deployed HTTP service from 0.4.1 to the published 0.5.0, run by the
+session through the hub's SSH tool, following
+[DEPLOYMENT.md](../DEPLOYMENT.md#http-service-update-rollback-recreation-removal); authority: owner
+instruction of 2026-11-30, this update only; the hub is never reinstalled
+([DEC-037](../DECISIONS.md#dec-037--no-mcphub-reinstall-in-project-steps)). Hostnames, paths and
+addresses omitted.
+
+### Result
+
+The update succeeded; no rollback was run. The rollback 0.5.0 to 0.4.1 was not exercised; its source
+(image and staged directory of 0.4.1, compose backup) was kept. 0.5.0 changed no data or inventory
+format; the optional `tool_groups` key is rejected by older servers, and the deployed configuration does
+not set it (the service serves all groups).
+
+### Steps
+
+Before: image `wled-mcp:0.4.1`, healthy, profile `full`, one device. Backups: an archive of the data
+directory (archived with root, the files belong to the container UID) and a copy of the compose file; no
+SHA-256 list of the data files was taken this time. Source: tag `v0.5.0` at
+`c014afe683c44c2467d3f3e3f253fb2693b6ae25`. Staging (DEC-026): clean clone of the tag on the target,
+`uv sync --locked`, `deploy/stage_release.py`, `sha256sum -c` OK, staged wheel SHA-256 equal to the PyPI
+wheel (`3f2e1513a1424382596652f08e188c513e9558a34475b5a75b4c328005342868`). `check_distribution.py` was
+started on the target to build the wheel but the remote call timed out; the wheel was built, the
+distribution check itself did not finish there (CI had run it on the release). Image `wled-mcp:0.5.0`
+(ID `sha256:b32c2a9fcec54b3e0451ee7fdeb66b55455445f76f6a77294fd1334e46668bb2`) built locally, never
+pushed. Switch `image:` 0.4.1 to 0.5.0 with `up -d --no-deps wled-mcp`: listening within seconds,
+healthy within about 30 s. The build clone was removed afterwards.
+
+### Verification on 0.5.0
+
+`wled_get_service_status` through the hub: version 0.5.0, streamable-http, profile `full`, tool groups
+`core`, `diagnostics`, `discovery`, `layout`, `presets`, `scenes`, `signals`, backups writable, no hub
+change or entry reload needed. `wled_list_devices` with `probe=true` (read-only `GET /json/info`):
+the one configured controller `reachable`. Not checked: the hub's served tool list and the catalog
+resources through the hub; no write to any controller.
+
+### Hub, left on the target, limits
+
+No hub change and no hub reinstall. Staged directory and image of 0.5.0 are in use; 0.4.1 and older
+images, staged directories and the backups stay. Limits: one update of one deployment; no tool run
+through the hub beyond the two read-only calls above.
 
 ## Issue #90 runbook: visibility change and `main` rules
 
