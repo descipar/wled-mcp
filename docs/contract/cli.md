@@ -11,7 +11,7 @@ engine (#199; see [discovery.md](discovery.md) and DEC-035, which supersedes ISS
 - Without a subcommand the console serves MCP: `wled-mcp --config <abs> --data-dir <abs> [--transport ...]` (or the
   `WLED_MCP_CONFIG`/`WLED_MCP_DATA_DIR` environment variables). An invalid configuration stops startup with exit 2 and
   `Startup configuration error: ...` on stderr.
-- Three start forms (#307, not yet released, [address-start](address-start.md)): the file above; one operator-fixed controller
+- Three start forms (#307, [address-start](address-start.md)): the file above; one operator-fixed controller
   `--controller-address <host[:port]>` (or `WLED_MCP_CONTROLLER_ADDRESS`; an IPv4 address or DNS name over HTTP; the
   option wins; fixed for the process lifetime; no network access at startup); and a bare `wled-mcp` (no file, no
   address: an empty inventory, with one fixed stderr advisory). `--config` (or its variable) together with the address

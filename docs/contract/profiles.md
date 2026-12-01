@@ -19,7 +19,7 @@ and for all concurrent sessions of one process.
 (#203) are `manage` ([discovery.md](discovery.md)). Both write the inventory file, so a server started without one
 (`--controller-address` or a bare start, #307) refuses them with `STORAGE_FAILED` `no_inventory_file`; the profile
 rules are unchanged ([address-start](address-start.md)). `wled_add_device` with `persist=false` (a session entry for
-the process lifetime, not yet released) is the same tool: also `manage`, registered only in `full` and the group
+the process lifetime) is the same tool: also `manage`, registered only in `full` and the group
 `discovery`, and the one `manage` call that needs no file.
 
 Every tool has exactly one class, set on its `Operation` (`tool_class`, required, no default). The
