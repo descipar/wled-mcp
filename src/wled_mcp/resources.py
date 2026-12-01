@@ -1,5 +1,6 @@
 """One process resource graph; future sessions share clients, caches and device locks."""
 
+import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from wled_mcp.config import Device, InventoryConfig, StartupConfig
 from wled_mcp.diagnostics import LastControlStore, ServiceMonitor
 from wled_mcp.inventory_writer import InventoryWriteError, InventoryWriter
 from wled_mcp.models import DomainError, Outcome
+from wled_mcp.setup import url_identity
 from wled_mcp.signal_manager import SignalManager
 
 SequenceKind = Literal[
@@ -137,14 +139,34 @@ NO_INVENTORY_FILE_RECONCILIATION = (
 )
 
 
+# Session enrollment limits (ADDR-13): at most 16 session entries, 256 entries in total
+# (the inventory file's own device limit applies to the union).
+MAX_SESSION_ENTRIES = 16
+MAX_INVENTORY = 256
+
+
+class SessionRefused(Exception):
+    """A session entry the caps do not allow; ``reason`` is ``session_limit`` (fixed text)."""
+
+    def __init__(self, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.message = message
+
+
+class InventoryMergeError(Exception):
+    """A reload that cannot keep a session entry as it is; the message names no value."""
+
+
 @dataclass(frozen=True)
 class _InventoryView:
-    """One immutable inventory snapshot (replaced whole on reload)."""
+    """One immutable inventory snapshot (replaced whole on reload or session enrollment)."""
 
-    devices: tuple[Device, ...]
+    devices: tuple[Device, ...]  # the union: file or startup entries, then session entries
     by_id: Mapping[str, Device]
     locks: dict[str, anyio.Lock]
     ranges: tuple[str, ...] = ()
+    session: tuple[Device, ...] = ()  # entries of this process only, in enrollment order
 
 
 class Resources:
@@ -162,6 +184,11 @@ class Resources:
             {device.id: anyio.Lock() for device in config.devices},
             tuple(config.discovery_ranges),
         )
+        # Guards every read-modify-write of ``_view``: ``apply_inventory`` runs in a worker
+        # thread (``anyio.to_thread``) while a session enrollment runs on the event loop, and
+        # without it one could overwrite the other's update (ADDR-T14). Held for memory-only
+        # sections, never across I/O.
+        self._view_lock = threading.Lock()
         self._writer: InventoryWriter | None = None
         # Entries that came from the startup address (not from a file); fixed for the process.
         self._startup_ids = frozenset(
@@ -215,8 +242,15 @@ class Resources:
         """The stored discovery ranges now in effect (immutable snapshot, replaced by reload)."""
         return self._view.ranges
 
-    def origin(self, device_id: str) -> Literal["file", "startup"]:
+    @property
+    def session_devices(self) -> tuple[Device, ...]:
+        """The session entries now in effect (this process only, immutable snapshot)."""
+        return self._view.session
+
+    def origin(self, device_id: str) -> Literal["file", "startup", "session"]:
         """Where an inventory entry came from; a status label only (ADDR-14)."""
+        if any(device.id == device_id for device in self._view.session):
+            return "session"
         return "startup" if device_id in self._startup_ids else "file"
 
     @property
@@ -253,17 +287,92 @@ class Resources:
         a request that began on the old tuple finishes on the old snapshot. Existing lock
         objects are reused (a running operation keeps holding its lock); a new ID gets a
         new one. IDs are never removed here; the writer refuses a candidate that drops one.
+
+        Session entries (ADDR-10, ADDR-11) survive the reload. A file entry with a session
+        entry's ID replaces it only for the same controller (equal MAC): that is the
+        promotion, and the lock object is kept. Any other collision of ID, normalized
+        address or MAC with a session entry raises ``InventoryMergeError`` before the view
+        changes, so the writer restores the file and the session entry stays in effect.
         """
-        old = self._view
-        devices = tuple(config.devices)
-        locks = {
-            device.id: old.locks[device.id] if device.id in old.locks else anyio.Lock()
-            for device in devices
-        }
-        self.monitor.extend_ids(device.id for device in devices)
-        self._view = _InventoryView(
-            devices, {d.id: d for d in devices}, locks, tuple(config.discovery.ranges)
-        )
+        file_devices = tuple(config.devices)
+        with self._view_lock:
+            old = self._view
+            kept: list[Device] = []
+            for entry in old.session:
+                same_id = next((d for d in file_devices if d.id == entry.id), None)
+                if same_id is not None:
+                    if same_id.mac is not None and same_id.mac == entry.mac:
+                        continue  # promoted: the file entry now stands for this controller
+                    raise InventoryMergeError(
+                        "A file entry collides with a session entry of a different controller."
+                    )
+                identity = url_identity(entry.base_url)
+                if any(
+                    url_identity(d.base_url) == identity
+                    or (entry.mac is not None and d.mac == entry.mac)
+                    for d in file_devices
+                ):
+                    raise InventoryMergeError(
+                        "A file entry collides with a session entry by address or MAC."
+                    )
+                kept.append(entry)
+            devices = file_devices + tuple(kept)
+            if len(devices) > MAX_INVENTORY:
+                raise InventoryMergeError("The inventory and the session entries exceed 256.")
+            locks = {
+                device.id: old.locks[device.id] if device.id in old.locks else anyio.Lock()
+                for device in devices
+            }
+            self.monitor.extend_ids(device.id for device in devices)
+            self._view = _InventoryView(
+                devices,
+                {d.id: d for d in devices},
+                locks,
+                tuple(config.discovery.ranges),
+                tuple(kept),
+            )
+
+    def add_session_device(
+        self,
+        device: Device,
+        refuse: Callable[[tuple[Device, ...]], Exception | None],
+    ) -> int:
+        """Add one session entry, atomically (ADDR-09, ADDR-10, ADDR-13); returns the total.
+
+        ``refuse`` runs under the view lock on the devices then in effect and returns the
+        error to raise (a duplicate by ID, address or MAC), so a concurrent reload or
+        enrollment cannot slip a duplicate in between check and add. Nothing is written to a
+        file and no network access happens here. The lock object of an ID that already has
+        one is kept.
+        """
+        with self._view_lock:
+            old = self._view
+            error = refuse(old.devices)
+            if error is not None:
+                raise error
+            if len(old.session) >= MAX_SESSION_ENTRIES:
+                raise SessionRefused(
+                    "session_limit",
+                    f"At most {MAX_SESSION_ENTRIES} session controllers can be added; "
+                    "nothing was added.",
+                )
+            if len(old.devices) >= MAX_INVENTORY:
+                raise SessionRefused(
+                    "session_limit",
+                    f"The inventory holds {MAX_INVENTORY} controllers already; nothing was added.",
+                )
+            devices = (*old.devices, device)
+            locks = dict(old.locks)
+            locks.setdefault(device.id, anyio.Lock())
+            self.monitor.extend_ids([device.id])
+            self._view = _InventoryView(
+                devices,
+                {d.id: d for d in devices},
+                locks,
+                old.ranges,
+                (*old.session, device),
+            )
+            return len(devices)
 
     def resolve(self, device_id: str) -> Device:
         try:

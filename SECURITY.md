@@ -30,6 +30,10 @@ areas, not an exhaustive audit or a security guarantee.
   non-default ports and reach any address the process can reach; inventory validation
   is not an outbound firewall. Redirects and environment proxies are disabled. Limit
   process network access to the controllers it needs.
+- A session entry (`wled_add_device` with `persist=false`, not yet released) lasts for the process lifetime, is
+  shared by every client of one HTTP service and cannot be removed before a restart; at most 16 exist and each logs one
+  count-only line on stderr. It adds no reach beyond a persistent enrollment (same RFC 1918 literal, one read, client
+  confirmation, profile `full`).
 - Run explicit CLI discovery only on trusted networks. Its temporary IPv4 mDNS reply
   socket binds to all interfaces for the requested 0.5–10 second window and accepts
   untrusted responses from IPv4 peers using the mDNS source port. Parsing is bounded;

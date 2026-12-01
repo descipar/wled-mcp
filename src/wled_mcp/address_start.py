@@ -39,6 +39,9 @@ APP_DIR = "wled-mcp"
 _MAX_ADDRESS = 260
 _FORBIDDEN = re.compile(r"[\s\x00-\x1f\x7f/?#@\\%\[\]]|[^\x00-\x7f]")
 _DEFAULT_PORT = 80
+# A port is plain decimal without a leading zero (the same rule as ``wled_add_device``): the
+# inventory validator would accept ``:080`` and store it literally as an alias of port 80.
+_PORT = re.compile(r"[1-9][0-9]{0,4}", re.ASCII)
 _MAX_ID = 64
 _HASH_CHARS = 8
 
@@ -49,6 +52,11 @@ CONFLICT_MESSAGE = (
 NO_DEFAULT_DIR_MESSAGE = (
     "The default data directory could not be determined or created; pass --data-dir "
     f"(or {DATA_ENV}) with an absolute path of an existing directory."
+)
+EXPOSED_DIR_ADVISORY = (
+    "Notice: the default data directory already existed and is accessible to other users "
+    "(group or other permission bits are set), so snapshots and stored definitions may be "
+    "readable by them. Restrict it (for example chmod 700) or pass --data-dir."
 )
 BARE_ADVISORY = (
     "Notice: no inventory file and no controller address; the inventory is empty. Pass "
@@ -87,6 +95,9 @@ def parse_controller_address(value: str, source: str) -> Device:
         raise _invalid(source)
     if value.count(":") > 1:
         raise _invalid(source)
+    host_part, colon, port_text = value.partition(":")
+    if colon and (not host_part or not _PORT.fullmatch(port_text)):
+        raise _invalid(source)  # empty, non-numeric or zero-padded port
     url = f"http://{value}"
     try:
         # Placeholder ID: only the URL rules matter here; the final ID needs the parsed host.
@@ -134,28 +145,44 @@ def _home(environ: Mapping[str, str]) -> str:
         return ""
 
 
+def _exposed(path: Path) -> bool:
+    """True when a POSIX directory has group or other permission bits (never on Windows)."""
+    if os.name == "nt":
+        return False
+    try:
+        return bool(stat.S_IMODE(path.stat().st_mode) & 0o077)
+    except OSError:
+        return False
+
+
 def ensure_data_dir(config: StartupConfig) -> StartupConfig:
     """Create the default data directory (leaf mode 0700, parents allowed); no-op otherwise.
 
     Runs after every other startup check so a failed start creates nothing. An existing
-    directory is used as it is (permissions are never changed); an existing non-directory
-    or any creation failure is a startup error that points to ``--data-dir``.
+    directory is used as it is: its permissions are never changed (the user may have shared it
+    on purpose), but one that other users can access is flagged in ``data_dir_exposed`` so the
+    caller prints one advisory (POSIX mode bits only; Windows ACLs are not inspected). An
+    existing non-directory or any creation failure is a startup error that points to
+    ``--data-dir``.
     """
     if not config.create_data_dir:
         return config
     path = config.data_dir
+    exposed = False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
             path.mkdir(mode=0o700)
         except FileExistsError:
-            pass
+            exposed = _exposed(path)
         else:
             if os.name != "nt":
                 path.chmod(stat.S_IRWXU)  # the umask must not widen or narrow the leaf
         if not path.is_dir():
             raise ConfigurationError(NO_DEFAULT_DIR_MESSAGE)
-        return replace(config, data_dir=path.resolve(), create_data_dir=False)
+        return replace(
+            config, data_dir=path.resolve(), create_data_dir=False, data_dir_exposed=exposed
+        )
     except (OSError, ValueError):
         raise ConfigurationError(NO_DEFAULT_DIR_MESSAGE) from None
 

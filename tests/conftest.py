@@ -44,7 +44,12 @@ def no_real_enrollment_read(monkeypatch):
 def isolated_user_directories(tmp_path_factory, monkeypatch):
     """A start without an inventory file creates a per-user default data directory
     (docs/contract/address-start.md, ADDR-07): no test, in process or through the installed
-    console (which inherits this environment), may create it in the real home."""
+    console (which inherits this environment), may create it in the real home.
+
+    Side effect: with ``HOME`` redirected, a test that runs ``git`` (for example the temporary
+    repositories of tests/test_private_identifiers.py) no longer sees the developer's
+    ``~/.gitconfig``. That is intended (identity, hooks and templates of the host cannot leak
+    into a test), but a test needing a git user must set one itself."""
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))

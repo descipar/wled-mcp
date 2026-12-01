@@ -16,10 +16,11 @@ requirement, not executable behavior (ISSUE-13-DEC-001). Hardware acceptance of 
 
 - stdio and Streamable HTTP expose identical tools, schemas and domain outcomes.
 - Device tools require a configured `device_id`; no caller-supplied host/URL. A controller is an inventory entry, the
-  operator's one startup address (`--controller-address`, fixed for the process lifetime;
+  operator's one startup address (`--controller-address`, fixed for the process lifetime, not yet released;
   [contract/address-start.md](contract/address-start.md)) or the one bounded exception `wled_add_device` (an RFC 1918
-  IPv4 literal, one `GET /json/info`, class `manage`; [contract/discovery.md](contract/discovery.md)); discovery
-  probes only configured ranges.
+  IPv4 literal, one `GET /json/info`, class `manage`, persistent or with `persist=false` a session entry for the process
+  lifetime, the latter not yet released; [contract/discovery.md](contract/discovery.md)); discovery probes only
+  configured ranges.
 - Reject unknown fields, null nonnullable values, booleans as integers and values outside limits. Omitted fields mean
   unchanged, never zero/false/reset. No light-value defaults in patch schemas. Empty patch objects/lists fail.
 - Ranges are zero-based with exclusive `stop`; explicit segment IDs are stable identifiers, not request-array positions.
@@ -67,7 +68,7 @@ essential inputs of each tool.
 | `wled_cancel_signal` | write | End a signal now with the same conditional restore |
 | `wled_discover_devices` | read-only | Candidate controllers from mDNS and stored ranges; writes nothing ([contract/discovery.md](contract/discovery.md)) |
 | `wled_set_discovery_ranges` | destructive | Replace the stored discovery ranges; local inventory file only |
-| `wled_add_device` | write | Add one controller after one read-only `GET /json/info`; no device write |
+| `wled_add_device` | write | Add one controller after one read-only `GET /json/info` (inventory file, or, not yet released, session only with `persist=false`); no device write |
 | `wled_set_state` | write | Master power, brightness and transition |
 | `wled_patch_segments` | write | Change selected existing segments by ID |
 | `wled_replace_layout` | destructive | Set the complete segment layout; unlisted segments are removed |
@@ -95,7 +96,7 @@ essential inputs of each tool.
 
 | Tool | Essential inputs | Behavior | Priority / owner |
 | --- | --- | --- | --- |
-| `wled_list_devices` | `probe=false` | Configured IDs/names, each with its `origin` (`file` or `startup`, #307) and `room` (local groups; never fails the list); optional independent bounded reachability | Must; room fields #183 ([rooms](contract/rooms.md)) |
+| `wled_list_devices` | `probe=false` | Configured IDs/names, each with its `origin` (`file`, `startup` or `session`, #307, not yet released) and `room` (local groups; never fails the list); optional independent bounded reachability | Must; room fields #183 ([rooms](contract/rooms.md)) |
 | `wled_get_service_status` | none | Local service facts: version, transport, uptime, profile, tool groups and per-device ceilings, last observed outcome per device, call counters; never contacts a device | S2-ACCESS-03; #20 ([diagnostics](contract/diagnostics.md)) |
 | `wled_get_state` | `device_id` | Normalized current state, raw state, essential info/capabilities | Must |
 | `wled_get_live_snapshot` | `device_id`, optional `max_runs=512` | Sample-only per-segment RGB runs with global bounds, unavailable endpoints and unmapped matrix geometry | LIVE-01; #150 ([live-snapshot](contract/live-snapshot.md)) |
@@ -113,7 +114,7 @@ essential inputs of each tool.
 | `wled_cancel_signal` | `operation_id` | The same conditional restore now; result `restored`, `skipped_conflict` or `uncertain` | S3-SIGNAL-02; #28 |
 | `wled_discover_devices` | optional `methods` (`mdns`, `unicast`), `timeout_seconds` (1-30), `max_candidates` (1-64); no range, host or cap field | `candidates`, `coverage`, `proposed_ranges`; one run at a time (`DISCOVERY_BUSY`) | DISC-01 to DISC-06; #200 |
 | `wled_set_discovery_ranges` | `ranges` (the complete new list, `[]` clears), `dry_run` | Validated against the hard caps (all rejections in `data.rejected[]` with `index` and `reason`), written to `[discovery].ranges` of the inventory file through the shared writer and applied without restart; result `ranges_before`, `ranges_after`, `changed`, `written`, `reloaded`, `backup`, `caps`; writes no device | DISC-07; #202 ([discovery](contract/discovery.md)) |
-| `wled_add_device` | `base_url` (`http://<RFC 1918 IPv4>[:port]`), optional `device_id`, `name`, `expected_mac`, `dry_run`; no candidate, range, host or timeout field | One read-only `GET /json/info`, then one `[[devices]]` entry (with `mac`) written through the shared writer and applied without restart; result `entry`, `verified`, `inventory_size`, `reloaded`, `written`; refuses duplicate ID, address or MAC (`INVENTORY_CONFLICT`), a non-WLED answer is `NOT_WLED`; writes no device | DISC-08; #203 ([discovery](contract/discovery.md)) |
+| `wled_add_device` | `base_url` (`http://<RFC 1918 IPv4>[:port]`), optional `device_id`, `name`, `expected_mac`, `dry_run`, `persist` (default `true`); no candidate, range, host or timeout field | One read-only `GET /json/info`, then one `[[devices]]` entry (with `mac`) written through the shared writer and applied without restart; with `persist=false` (not yet released) a session entry for the process lifetime instead, ID `wled-<12 hex MAC>`, nothing written, promoted by a later `persist=true` of the same address and MAC; result `entry`, `verified`, `inventory_size`, `reloaded`, `written`, `persisted`, `promoted`; refuses duplicate ID, address or MAC across all entries (`INVENTORY_CONFLICT`, `conflict` also `session_id`), more than 16 session or 256 total entries (`VALIDATION_ERROR`, `reason` `session_limit` for `persist=false` or `inventory_limit` for a persistent add), a non-WLED answer is `NOT_WLED`; writes no device | DISC-08; #203, #307 ([discovery](contract/discovery.md), [address-start](contract/address-start.md)) |
 | `wled_set_state` | `device_id`, optional `on`, `brightness`, `transition_ms`, `dry_run` | Master patch, at least on or brightness | Must |
 | `wled_patch_segments` | `device_id`, nonempty `segments`, `dry_run` | Patch explicit existing active IDs, no removal | Must |
 | `wled_replace_layout` | `device_id`, nonempty complete `segments`, `dry_run` | Exactly desired active IDs/ranges; remove stale IDs | Must |
@@ -671,7 +672,7 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 
 ## Stage 2 and later files
 
-- [address-start](contract/address-start.md): start with a startup address or without an inventory file, default data directory, `origin` and `inventory_source` (#307; session enrollment planned).
+- [address-start](contract/address-start.md): start with a startup address or without an inventory file, default data directory, session enrollment and promotion, `origin` and `inventory_source` (#307, not yet released).
 - [agent-guidance](contract/agent-guidance.md): initialization instructions, workflow prompt, field descriptions (#147).
 - [cli](contract/cli.md): `config` and `doctor` commands, exit codes, sanitized export (#16).
 - [compatibility](contract/compatibility.md): support matrix, WLED firmware tiers (#21).

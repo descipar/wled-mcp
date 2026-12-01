@@ -11,7 +11,7 @@ engine (#199; see [discovery.md](discovery.md) and DEC-035, which supersedes ISS
 - Without a subcommand the console serves MCP: `wled-mcp --config <abs> --data-dir <abs> [--transport ...]` (or the
   `WLED_MCP_CONFIG`/`WLED_MCP_DATA_DIR` environment variables). An invalid configuration stops startup with exit 2 and
   `Startup configuration error: ...` on stderr.
-- Three start forms (#307, [address-start](address-start.md)): the file above; one operator-fixed controller
+- Three start forms (#307, not yet released, [address-start](address-start.md)): the file above; one operator-fixed controller
   `--controller-address <host[:port]>` (or `WLED_MCP_CONTROLLER_ADDRESS`; an IPv4 address or DNS name over HTTP; the
   option wins; fixed for the process lifetime; no network access at startup); and a bare `wled-mcp` (no file, no
   address: an empty inventory, with one fixed stderr advisory). `--config` (or its variable) together with the address
@@ -21,7 +21,8 @@ engine (#199; see [discovery.md](discovery.md) and DEC-035, which supersedes ISS
   (Linux `$XDG_DATA_HOME/wled-mcp` if absolute, else `~/.local/share/wled-mcp`; macOS
   `~/Library/Application Support/wled-mcp`; Windows `%LOCALAPPDATA%\wled-mcp`), after every other startup check
   passed. An explicit `--data-dir` stays absolute and already existing; with `--config` it stays required. A directory
-  that cannot be determined or created is exit 2 asking for `--data-dir`.
+  that cannot be determined or created is exit 2 asking for `--data-dir`. An existing default directory is used as it is; on POSIX one with group or other
+  permission bits gets one fixed stderr advisory (no path) and is not changed.
 - Startup (OPS-04): when `<data-dir>/backups` (or its nearest existing parent) is not writable for the service user, the
   server prints one advisory line on stderr and still starts. Writes that take a snapshot fail closed with
   `BACKUP_FAILED`.

@@ -199,7 +199,15 @@ async def test_invalid_fields_and_unknown_arguments_are_refused(tmp_path, fetch,
 
 def test_the_request_schema_names_no_range_host_or_candidate_field():
     schema = AddDeviceRequest.model_json_schema()
-    assert set(schema["properties"]) == {"base_url", "device_id", "name", "expected_mac", "dry_run"}
+    assert set(schema["properties"]) == {
+        "base_url",
+        "device_id",
+        "name",
+        "expected_mac",
+        "dry_run",
+        "persist",  # ADDR-09: the only addition of #307; still no host, range or candidate field
+    }
+    assert schema["properties"]["persist"]["default"] is True
     assert schema["additionalProperties"] is False
 
 
@@ -712,7 +720,14 @@ async def test_the_full_profile_serves_it_as_a_manage_tool_with_open_world_hints
     ) == (False, False, False, True)
     assert TOOL in OPEN_WORLD_TOOLS
     properties = tools[TOOL].input_schema["properties"]
-    assert set(properties) == {"base_url", "device_id", "name", "expected_mac", "dry_run"}
+    assert set(properties) == {
+        "base_url",
+        "device_id",
+        "name",
+        "expected_mac",
+        "dry_run",
+        "persist",
+    }
     assert tools[TOOL].input_schema["additionalProperties"] is False
 
 
