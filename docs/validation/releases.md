@@ -202,6 +202,52 @@ deployment of 0.5.0 on the owner's target (done later, see the
 [deployment record](#deployment-record-release-050-on-the-deployed-target-2026-11-30)) and a rollback
 run. The M9 milestone was closed on GitHub by the owner on 2026-11-27, after the release.
 
+## Release 0.5.1 (start without an inventory file, #307)
+
+A patch release by the project's rule (additive, no breaking change; the owner chose 0.5.1 on 2026-12-01;
+[versioning](../contract/versioning.md)).
+
+### Preparation
+
+Issue [#307](https://github.com/descipar/wled-mcp/issues/307) in two PRs: Part 1 (#308, merge commit
+`773293d83f1a6fc4a5aa2495090382822f555785`: startup address, bare start, default data directory) and Part 2
+(#309, merge commit `b4f870af12af92332f5cf9a1119644c3dbcc69b6`: session-only enrollment and promotion), each
+with an independent Opus review (PASS with nits) and green CI. The authorized hardware evidence for #307 was
+one read-only state read through the address start on the selected test controller (recorded in the issue).
+The release PR #310 (merge commit `9227e4d9462a6ed3b2268d58bfe7c1b752d95420`) carries version `0.5.1`, the
+changelog section, the README quick start with `--controller-address` and two non-breaking migration rows;
+independent light review PASS with nits, nits folded in, CI green. Full test suite 4303 passed, 47 skipped
+(macOS, implementer and reviewer); `scripts/check_distribution.py` PASS.
+
+### Release and registry publication 2026-12-01
+
+Each step on the owner's explicit instruction
+([DEC-023](../DECISIONS.md#dec-023--staged-first-public-release)); recorded by the main session.
+
+- Annotated tag `v0.5.1` on `9227e4d9462a6ed3b2268d58bfe7c1b752d95420` and GitHub release `v0.5.1` (title
+  only, with the changelog section as body like 0.5.0; not a draft or pre-release).
+- `publish.yml` run 46604232572: all jobs succeeded (build and smoke test, MCPB build, PyPI publish after the
+  owner's approval of the `pypi` deployment, bundle attachment). SHA-256 of the files compared before the
+  approval (computed from the build artifact) and equal to the files on PyPI:
+  `wled_mcp-0.5.1-py3-none-any.whl` `e07e736b66f70706632b5381fbd921db863a9b1b923f82176db4f994d66ce397`;
+  `wled_mcp-0.5.1.tar.gz` `03ed76bc5c505225d192a2611fbd0516d92081dd49930fe3046d5f25b830d05c`.
+- PyPI serves version 0.5.1 with the `mcp-name: io.github.descipar/wled-mcp` marker.
+- MCPB: `wled-mcp-0.5.1.mcpb` SHA-256 `f4529ab3ba1098b5529d546ecfa21b928b8a8449579e73d3cfea4175b8b1be08` with
+  its `.sha256` on the release; the downloaded file hashes to the same value.
+- Registry: `mcp-publisher` 1.8.21 (`mcp-publisher_darwin_arm64.tar.gz` SHA-256
+  `6b4b18b59c111931361c34bfb27722cd0d41863ca16ada13d4823f25adf65fb7` equal to the release's checksum file; the
+  Sigstore bundle was not verified, `cosign` is not installed), run from a scratch directory with the
+  `server.json` of the tag. After the owner's device-code login the publish succeeded and the registry lists
+  0.2.0, 0.3.0, 0.4.0, 0.4.1, 0.5.0 and 0.5.1 (all active; 0.5.1 latest, published 2026-12-01 08:27 UTC).
+- Not run: `uvx --no-cache` from PyPI after the upload, Claude Desktop with the bundle.
+
+### Limits
+
+The registry entry's `packageArguments` still lists only `--transport`, `--config` and `--data-dir`, so
+registry clients do not offer `--controller-address` (accepted for this release; the registry metadata cannot
+express either-or without a second package entry). The deployment on the owner's target follows in the
+[deployment record](#deployment-record-release-051-on-the-deployed-target-2026-12-01).
+
 ## Launch report: published release 0.3.0
 
 Evidence for [#25](https://github.com/descipar/wled-mcp/issues/25) (S2-LAUNCH-01, S2-LAUNCH-02,
@@ -452,6 +498,48 @@ resources through the hub; no write to any controller.
 No hub change and no hub reinstall. Staged directory and image of 0.5.0 are in use; 0.4.1 and older
 images, staged directories and the backups stay. Limits: one update of one deployment; no tool run
 through the hub beyond the two read-only calls above.
+
+## Deployment record: release 0.5.1 on the deployed target (2026-12-01)
+
+One owner-authorized update of the deployed HTTP service from 0.5.0 to the published 0.5.1, run by the
+session through the hub's SSH tool, following
+[DEPLOYMENT.md](../DEPLOYMENT.md#http-service-update-rollback-recreation-removal); authority: owner
+instruction of 2026-12-01, this update only; the hub is never reinstalled
+([DEC-037](../DECISIONS.md#dec-037--no-mcphub-reinstall-in-project-steps)). Hostnames, paths and
+addresses omitted.
+
+### Result
+
+The update succeeded; no rollback was run. The rollback 0.5.1 to 0.5.0 was not exercised; its source (image
+and staged directory of 0.5.0, compose backup) was kept. 0.5.1 changed no data or inventory format and the
+deployed configuration is unchanged (inventory file, profile `full`, all tool groups).
+
+### Steps
+
+Before: image `wled-mcp:0.5.0`, healthy, one device. Backups: an archive of the data directory (archived with
+root) and a copy of the compose file. Source: tag `v0.5.1` at `9227e4d9462a6ed3b2268d58bfe7c1b752d95420`.
+Staging (DEC-026): clean clone of the tag on the target (clean tree), `uv sync --locked`,
+`scripts/check_distribution.py` (finished on the target this time: all stages PASS, 29 exact runtime versions
+verified), `deploy/stage_release.py`, `sha256sum -c` OK, staged wheel SHA-256 equal to the PyPI wheel
+(`e07e736b66f70706632b5381fbd921db863a9b1b923f82176db4f994d66ce397`). Image `wled-mcp:0.5.1` (ID
+`sha256:6b2a51d52c86b42cbcec06fc056e8a11c20230f82387c3f136702c8413cb2523`) built on the target, never pushed.
+Switch `image:` 0.5.0 to 0.5.1 with `up -d --no-deps wled-mcp`: healthy within about 40 s. The build clone
+was removed afterwards.
+
+### Verification on 0.5.1
+
+`wled_get_service_status` through the hub: version 0.5.1, streamable-http, inventory source `file`, profile
+`full`, tool groups `core`, `diagnostics`, `discovery`, `layout`, `presets`, `scenes`, `signals`, backups
+writable, no hub change or entry reload needed. `wled_list_devices` with `probe=true` (read-only
+`GET /json/info`): the one configured controller `reachable`. Not checked: the hub's served tool list
+through the hub; no write to any controller; the address start and session enrollment were not exercised on
+the deployment (it keeps the inventory file).
+
+### Hub, left on the target, limits
+
+No hub change and no hub reinstall. Staged directory and image of 0.5.1 are in use; 0.5.0 and older images,
+staged directories and the backups stay. Limits: one update of one deployment; no tool run through the hub
+beyond the two read-only calls above.
 
 ## Issue #90 runbook: visibility change and `main` rules
 
