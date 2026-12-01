@@ -20,8 +20,8 @@ on WLED 16.0.1. No support is promised
 
 ## What it does
 
-- Self-hosted: no cloud service, account, MQTT broker or public endpoint. Controllers are a named
-  inventory in a TOML file (a startup address instead is not yet released); nothing is discovered unless you ask.
+- Self-hosted: no cloud service, account, MQTT broker or public endpoint. Controllers are one startup
+  address or a named inventory in a TOML file; nothing is discovered unless you ask.
 - Discovery and enrollment (M8): `wled_discover_devices`,
   `wled_set_discovery_ranges` and `wled_add_device` find and add controllers on request; the writes
   touch only the inventory file ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/discovery.md)).
@@ -66,7 +66,7 @@ WLED feature coverage: 60 % of the planned scope, 48 % of WLED overall ([method 
   playlist saves change the live output before they store, and the previous lighting is not
   restored.
 - **No hidden reach.** No discovery unless requested, within hard caps (RFC 1918, at most a /24). Controllers are
-  inventory entries, the unreleased startup address or a confirmed `wled_add_device`, never a call parameter.
+  inventory entries, the startup address or a confirmed `wled_add_device`, never a call parameter.
 - **Authorization.** The MCP host authorizes people; annotations are hints only. HTTP
   requires its own token and Host/Origin allowlists even behind a hub: hub authentication
   alone does not protect direct access. Keep it off the internet; see the
@@ -87,24 +87,24 @@ Windows is experimental
    uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --version
    ```
 
-2. Create a data directory and an inventory with one controller (contacts nothing):
+2. Register the server in your MCP host with the command `uvx` and these arguments, each one separate
+   (`<controller-address>`: IPv4 address or DNS name, optionally `:port`; used only when a tool needs it):
 
    ```text
-   mkdir -p "$HOME/wled-mcp"
-   uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp config init --config "$HOME/wled-mcp/devices.toml" --device-id desk --device-name "Desk strip" --base-url http://<controller-address>
-   ```
-
-3. Register the server in your MCP host with the command `uvx` and these arguments, each
-   one separate, using absolute paths:
-
-   ```text
-   --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --config <absolute path>/wled-mcp/devices.toml --data-dir <absolute path>/wled-mcp
+   --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --controller-address <controller-address>
    ```
 
    Ask the agent to list your WLED devices (`wled_list_devices`). Every write tool accepts
    `dry_run=true` to preview a change without touching the lights.
 
-Not yet released, next release: `--controller-address <controller-address>` replaces `--config` and `--data-dir` ([quickstart](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md#quickstart-address-only-start-stdio)).
+For several named controllers or per-device limits, use an inventory file instead: create it (contacts
+nothing), then register `--config <absolute path>/wled-mcp/devices.toml --data-dir <absolute path>/wled-mcp` in
+place of `--controller-address <controller-address>`.
+
+```text
+mkdir -p "$HOME/wled-mcp"
+uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp config init --config "$HOME/wled-mcp/devices.toml" --device-id desk --device-name "Desk strip" --base-url http://<controller-address>
+```
 
 More devices, the [inventory format](https://github.com/descipar/wled-mcp/blob/main/docs/QUICKSTARTS.md#inventory), the Git-tag route, a
 checksum-verified wheel, the MCPHub Registry install note and the HTTP service are in the

@@ -5,7 +5,13 @@ early: a minor release may contain breaking changes and then carries migration n
 this file. Fixes are made for the latest release only. See
 [versioning](docs/contract/versioning.md) and the [support policy](README.md#support).
 
-## Unreleased
+## 0.5.1 - start without an inventory file
+
+A patch release with additive, non-breaking changes (#307): a start with one controller address and no
+inventory file, and session-only enrollment. Nothing changes for an existing start with `--config` and
+`--data-dir`, and no migration is needed ([migration notes](docs/contract/versioning.md#migration-notes)). An
+older server accepts the same configuration files; it rejects the new `--controller-address` option as a usage
+error and does not know the optional `persist` parameter, so a downgrade only loses that option and parameter.
 
 ### Added
 

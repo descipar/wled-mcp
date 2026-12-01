@@ -210,13 +210,18 @@ def test_server_json_is_valid_for_this_project():
 def test_server_json_launch_composes_to_the_documented_stdio_command():
     package = load(SERVER_JSON)["packages"][0]
     assert compose(package["runtimeArguments"]) == ["--isolated", "--python", "3.13"]
-    # The README step 3 (and the hub example) pass exactly these runtime and package flags.
+    # The README step 2 (address start, the primary path since #307) and the hub example pass
+    # exactly these runtime and package flags; the inventory-file route names the other two.
     readme = README.read_text("utf-8")
-    step = next(line for line in readme.splitlines() if "--transport stdio --config" in line)
+    step = next(
+        line for line in readme.splitlines() if "--transport stdio --controller-address" in line
+    )
     runtime = " ".join(compose(package["runtimeArguments"]))
     assert step.strip().startswith(runtime), step
-    for flag in ("--transport stdio", "--config", "--data-dir"):
+    for flag in ("--transport stdio", "--controller-address"):
         assert flag in step
+    for flag in ("--config", "--data-dir"):
+        assert flag in readme
     assert [a["name"] for a in package["packageArguments"] if a["type"] == "named"] == [
         "--transport",
         "--config",

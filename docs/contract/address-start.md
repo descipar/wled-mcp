@@ -4,7 +4,7 @@ Contract for [issue #307](https://github.com/descipar/wled-mcp/issues/307), Back
 usable without a hand-made inventory file in three ways: the file (`--config`, unchanged), one operator-fixed startup
 address (`--controller-address`) and a bare start (an empty inventory). Session-only enrollment of further controllers
 (`wled_add_device` with `persist=false`) and its promotion to a persistent entry (`persist=true`) complete the contract.
-**Not yet released:** all of it is on `main` and ships with the next release.
+Releases up to 0.5.0 lack all of it.
 
 Decisions: [ISSUE-307-DEC-001](../decisions/m7-m8.md) (the owner wants the tool to work without an inventory; both
 mechanisms; session enrollment in the profile `full` only; promotion keeps ID, locks and snapshots; snapshots go to the

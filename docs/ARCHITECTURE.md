@@ -51,7 +51,7 @@ flowchart LR
   settings, and the access guard. The stdio path never imports these modules.
 
 The device client sends fixed endpoints to configured controllers only (inventory entries, the
-startup address, and planned session enrollments; [contract/address-start.md](contract/address-start.md)). It follows no
+startup address, and session enrollments; [contract/address-start.md](contract/address-start.md)). It follows no
 redirects, uses no implicit proxy routing and sends no device credentials
 ([INVENTORY-CLIENT.md](INVENTORY-CLIENT.md)).
 

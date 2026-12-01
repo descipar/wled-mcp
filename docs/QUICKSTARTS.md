@@ -54,11 +54,11 @@ If the README try-it version is not on PyPI yet, replace `wled-mcp==<version>` w
 
 ## Quickstart: address-only start (stdio)
 
-**Not yet released:** this start is on `main` and ships with the next release; released versions do not have `--controller-address` until the release that carries #307 (use an [inventory file](#inventory) with them), and replacing `<version>` with an older release fails with a usage error. To try it earlier, install from `main` as described under [Installing without a release directory](#installing-without-a-release-directory) (`main` can change at any time).
+Releases up to 0.5.0 do not have `--controller-address` (use an [inventory file](#inventory) with them), and replacing `<version>` with an older release fails with a usage error.
 
 The shortest path needs no inventory file and no data directory: the server serves one controller whose address you give. It suits one controller and a first try; use an [inventory file](#inventory) for several controllers, device ceilings or stored discovery ranges ([contract](contract/address-start.md)).
 
-1. Register the server with the command `uvx` and these arguments, each one separate (replace `<version>` with the first release that carries this start, or use the `main` install above; `<controller-address>` is an IPv4 address or DNS name, optionally with `:port`, and is fixed for the process lifetime):
+1. Register the server with the command `uvx` and these arguments, each one separate (replace `<version>` with a release after 0.5.0; `<controller-address>` is an IPv4 address or DNS name, optionally with `:port`, and is fixed for the process lifetime):
 
    ```text
    --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --controller-address <controller-address>
@@ -130,6 +130,6 @@ An agent can find and add controllers through the MCP client. The tools are part
 
 1. `wled_discover_devices` runs mDNS and, when ranges are stored, a bounded read-only `GET /json/info` probe of those RFC 1918 ranges (at most a /24 each). It lists candidates as `new`, `known` or `address_changed` plus a coverage report and writes nothing. From a container mDNS usually finds nothing, which the report states.
 2. Optional: `wled_set_discovery_ranges` stores the private ranges to probe (the complete new list; `dry_run` shows the result). It writes only the inventory file and contacts no device. Without stored ranges only mDNS runs and proposed ranges are returned, never probed.
-3. `wled_add_device` adds one candidate by IPv4 address after one verifying `GET /json/info`; the MCP client asks the person to confirm. The entry is in effect at once, without a restart, in stdio and HTTP; it never writes to the device. A duplicate ID, address or MAC is refused. **Not yet released:** `persist=false` adds the controller for this process only (no file is written, a restart drops it, the ID is `wled-<12 hex digits of the MAC>`, at most 16, shared by all clients of an HTTP service); it works without an inventory file. A later call with the default `persist=true` for the same address keeps it in the file with the same ID, locks and snapshots ([contract](contract/address-start.md#session-enrollment-and-promotion)).
+3. `wled_add_device` adds one candidate by IPv4 address after one verifying `GET /json/info`; the MCP client asks the person to confirm. The entry is in effect at once, without a restart, in stdio and HTTP; it never writes to the device. A duplicate ID, address or MAC is refused. `persist=false` adds the controller for this process only (no file is written, a restart drops it, the ID is `wled-<12 hex digits of the MAC>`, at most 16, shared by all clients of an HTTP service); it works without an inventory file. A later call with the default `persist=true` for the same address keeps it in the file with the same ID, locks and snapshots ([contract](contract/address-start.md#session-enrollment-and-promotion)).
 
 Both writing tools need the profile `full` and a config directory the server can write (a mounted directory, [Persistent paths](DEPLOYMENT.md#persistent-paths)). The CLI path stays available for hand editing.
