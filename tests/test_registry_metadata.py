@@ -220,8 +220,8 @@ def test_server_json_launch_composes_to_the_documented_stdio_command():
     assert step.strip().startswith(runtime), step
     for flag in ("--transport stdio", "--controller-address"):
         assert flag in step
-    for flag in ("--config", "--data-dir"):
-        assert flag in readme
+    file_route = next(line for line in readme.splitlines() if "--config <absolute path>" in line)
+    assert "--data-dir" in file_route, file_route
     assert [a["name"] for a in package["packageArguments"] if a["type"] == "named"] == [
         "--transport",
         "--config",
