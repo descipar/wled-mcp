@@ -350,6 +350,7 @@ class MasterPlan:
     expect_nightlight: dict[str, JsonValue] | None = None
     expect_default_transition: int | None = None
     expect_playlist_reported: bool = False
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -391,6 +392,13 @@ def _wire_transition(ms: int) -> int:
 
 
 # ---------------------------------------------------------------------------- master plan
+
+
+NIGHTLIGHT_RUNNING_WARNING = (
+    "A nightlight is already running: the firmware does not restart a running nightlight, "
+    "and switching to sunrise mid-run does not set up the sunrise effect. Cancel it first "
+    "(nightlight on=false) and start again if the new values are wanted."
+)
 
 
 def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonValue]) -> MasterPlan:
@@ -546,8 +554,9 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
     postconditions: list[JsonValue] = [
         "No device POST or filesystem mutation occurs during dry_run.",
         "Persistent configuration is never written; the default transition is runtime only.",
-        "The readback verifies the resolved master power.",
     ]
+    if expect_on is not None:
+        postconditions.append("The readback verifies the resolved master power.")
     if default_units is not None:
         postconditions.append(
             f"default_transition_ms maps to transition {default_units} tenths of a second; "
@@ -576,6 +585,11 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
         postconditions.append(
             "brightness=0 targets off/effective zero; remembered brightness is preserved."
         )
+    plan_warnings: list[str] = []
+    if nl_payload is not None and nl_payload.get("on") is True:
+        running = state_view.get("nightlight")
+        if isinstance(running, dict) and running.get("active") is True:
+            plan_warnings.append(NIGHTLIGHT_RUNNING_WARNING)
     return MasterPlan(
         payload=payload,
         public=public_plan,
@@ -585,6 +599,7 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
         expect_nightlight=nl_expect,
         expect_default_transition=default_units,
         expect_playlist_reported=bool(request.next_playlist_step),
+        warnings=tuple(plan_warnings),
     )
 
 

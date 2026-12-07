@@ -432,7 +432,7 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                     "payload": plan.payload,
                     "postconditions": plan.postconditions,
                 },
-                warnings,
+                [*warnings, *plan.warnings],
             )
 
         plan_box: dict[str, MasterPlan] = {}
@@ -1331,7 +1331,10 @@ def _enrich_outcome_with_plan(outcome: Outcome, plan: MasterPlan | None) -> Outc
         "postconditions": plan.postconditions,
     }
     merged = {**outcome.data, **extra}
-    return outcome.model_copy(update={"data": merged})
+    update: dict[str, Any] = {"data": merged}
+    if plan.warnings:
+        update["warnings"] = [*outcome.warnings, *plan.warnings]
+    return outcome.model_copy(update=update)
 
 
 def _enrich_segments_outcome(outcome: Outcome, plan: SegmentsPlan | None) -> Outcome:

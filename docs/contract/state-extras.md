@@ -37,8 +37,10 @@ cannot be confirmed; `wled_get_state` afterwards shows the current `active_prese
 
 `state.nightlight` (a sibling of `default_transition_ms`):
 `{"active", "duration_minutes", "mode", "target_brightness", "remaining_seconds"}`. `mode` is one of the
-four names. A missing `nl` gives all `null` without a warning; a malformed `nl` or value gives `null` for it
-and one warning, never an exception. `remaining_seconds` is `null` when the nightlight is inactive (the
+four names. A missing `nl`, or a missing subfield of a present `nl` (the firmware serializes all of them), gives `null`
+without a warning; a malformed `nl` or value gives `null` for it
+and one warning, never an exception. `remaining_seconds` (plausible 0 to 15300, one shared bound for the state read and the explain indicator
+`state.nl.rem`) is `null` when the nightlight is inactive (the
 firmware reports `-1`) or unreadable. `dur`, `mode` and `tbri` echo the last set values while inactive
 (source-derived; to be confirmed on a controller). `transition` is read in tenths and reported as
 `default_transition_ms` = tenths x 100.
@@ -51,6 +53,9 @@ or unusable value is left out of the text and the evidence list.
 ## Limits
 
 A second `nightlight` start while one runs does not restart it (firmware initializes on the inactive to
-active transition); cancel first. The runtime default transition and nightlight are not persisted. Out of
+active transition), and a switch to `sunrise` mid-run does not set up the sunrise effect; cancel first. The
+plan carries a warning (not a rejection, the write is unchanged) when a start is requested while
+`state.nightlight.active` is true. The `next_playlist_step` plan omits the "verifies the resolved master
+power" postcondition because the power is not verified there. The runtime default transition and nightlight are not persisted. Out of
 scope: `mainseg`, `lor`, configuration defaults (`/json/cfg` `nl`, `tr`), scenes carrying these fields,
 writing presets or playlists. The signal manager already refuses an active nightlight.

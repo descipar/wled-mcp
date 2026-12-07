@@ -216,6 +216,8 @@ def _matrix_view(
     return None
 
 
+# Plausible seconds left on a nightlight (255 min); shared by the state read and explain.
+NIGHTLIGHT_REM_MAX = 255 * 60
 NIGHTLIGHT_MODE_NAMES = {0: "instant", 1: "fade", 2: "color_fade", 3: "sunrise"}
 
 
@@ -237,7 +239,9 @@ def _nightlight_view(raw: JsonValue, warnings: Collector) -> dict[str, JsonValue
     mode = opt_int(raw, "mode", "Nightlight: ", warnings, 0, 3)
     # rem is -1 while inactive; that is not a malformed value.
     remaining = (
-        None if raw.get("rem") == -1 else opt_int(raw, "rem", "Nightlight: ", warnings, 0, 255 * 60)
+        None
+        if raw.get("rem") == -1
+        else opt_int(raw, "rem", "Nightlight: ", warnings, 0, NIGHTLIGHT_REM_MAX)
     )
     base["active"] = active
     base["duration_minutes"] = opt_int(raw, "dur", "Nightlight: ", warnings, 1, 255)

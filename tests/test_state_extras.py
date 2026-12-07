@@ -413,3 +413,91 @@ async def test_explain_nightlight_detail_with_missing_values(tmp_path, nl, text)
     cause = {c["code"]: c for c in result.data["inferred_causes"]}["NIGHTLIGHT_ACTIVE"]
     assert text in cause["statement"]
     assert "state.nl.on" in cause["evidence"]
+
+
+# ------------------------------------------------------------------------------ polish round
+
+
+@pytest.mark.anyio
+async def test_master_power_postcondition_only_when_power_is_verified(tmp_path):
+    router = fleet(state=make_state(pl=2, ps=4))
+    start = {"on": True, "duration_minutes": 5, "target_brightness": 10}
+    async with open_resources(tmp_path, router) as resources:
+        step = await call_set_state(resources, next_playlist_step=True, dry_run=True)
+        light = await call_set_state(resources, nightlight=start, dry_run=True)
+    power = "The readback verifies the resolved master power."
+    assert power not in step.data["postconditions"]
+    assert power in light.data["postconditions"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("running", [True, False])
+@pytest.mark.parametrize("mode", ["fade", "sunrise"])
+async def test_nightlight_start_while_running_warns_without_changing_the_write(
+    tmp_path, running, mode
+):
+    router = fleet(state=make_state(nl=NL_ACTIVE if running else NL_IDLE))
+    start = {"on": True, "duration_minutes": 5, "target_brightness": 10, "mode": mode}
+    async with open_resources(tmp_path, router) as resources:
+        dry = await call_set_state(resources, nightlight=start, dry_run=True)
+    warned = [w for w in dry.warnings if "already running" in w]
+    assert bool(warned) is running
+    assert dry.ok and dry.data["payload"]["nl"]["on"] is True
+
+
+@pytest.mark.anyio
+async def test_live_nightlight_start_while_running_warns_and_still_posts_once(tmp_path):
+    router = fleet(state=make_state(nl=NL_ACTIVE))
+    applying(router)
+    start = {"on": True, "duration_minutes": 5, "target_brightness": 10}
+    async with open_resources(tmp_path, router) as resources:
+        live = await call_set_state(resources, nightlight=start)
+    assert live.ok and len(posts(router)) == 1
+    assert any("already running" in w for w in live.warnings)
+
+
+@pytest.mark.anyio
+async def test_cancel_of_a_running_nightlight_does_not_warn(tmp_path):
+    router = fleet(state=make_state(nl=NL_ACTIVE))
+    async with open_resources(tmp_path, router) as resources:
+        dry = await call_set_state(resources, nightlight={"on": False}, dry_run=True)
+    assert not [w for w in dry.warnings if "already running" in w]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"nightlight": {"on": True, "duration_minutes": 5, "target_brightness": 10}},
+        {"default_transition_ms": 1000},
+    ],
+)
+async def test_runtime_only_request_with_a_power_flip_is_a_mismatch(tmp_path, arguments):
+    router = fleet()  # master on
+    applying(router)
+
+    def flip_off(request):
+        body = json.loads(request.content)
+        state = dict(router.get_routes[(DESK, "/json/state")])
+        state["transition"] = body.get("transition", state.get("transition"))
+        if "nl" in body:
+            state["nl"] = {**NL_ACTIVE, **body["nl"]}
+        state["on"] = False
+        router.set(DESK, "/json/state", state)
+        return httpx.Response(200, json={"success": True})
+
+    router.set_post(DESK, "/json/state", flip_off)
+    async with open_resources(tmp_path, router) as resources:
+        result = await call_set_state(resources, **arguments)
+    assert result.error.code == "VERIFICATION_MISMATCH" and result.verification == "mismatch"
+    assert len(posts(router)) == 1
+
+
+@pytest.mark.anyio
+async def test_explain_ignores_an_implausible_remaining_time(tmp_path):
+    nl = {**NL_ACTIVE, "rem": 20000}  # above the 255 minute maximum
+    router = fleet(state=make_state(nl=nl))
+    async with open_resources(tmp_path, router) as resources:
+        result = await call(resources, "wled_explain_lighting")
+    cause = {c["code"]: c for c in result.data["inferred_causes"]}["NIGHTLIGHT_ACTIVE"]
+    assert "s left" not in cause["statement"] and "state.nl.rem" not in cause["evidence"]

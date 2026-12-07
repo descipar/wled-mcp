@@ -19,7 +19,7 @@ from wled_mcp.access import ToolClass
 from wled_mcp.client import ClientFailure, Endpoint
 from wled_mcp.diagnostics import LastControl
 from wled_mcp.models import Outcome
-from wled_mcp.readmodels import Collector, as_dict, normalize_state
+from wled_mcp.readmodels import NIGHTLIGHT_REM_MAX, Collector, as_dict, normalize_state
 from wled_mcp.resources import Resources
 from wled_mcp.server import Operation
 
@@ -83,6 +83,8 @@ def _typed(value: JsonValue, kind: str) -> tuple[str, JsonValue]:
         if -1 <= value <= 1_000_000:
             return "observed", value
         return "unavailable", None
+    if kind == "nl_rem" and isinstance(value, int) and not isinstance(value, bool):
+        return ("observed", value) if -1 <= value <= NIGHTLIGHT_REM_MAX else ("unavailable", None)
     if kind == "lor" and isinstance(value, int) and not isinstance(value, bool):
         return ("observed", value) if 0 <= value <= 2 else ("unavailable", None)
     if kind == "text" and isinstance(value, str):
@@ -107,7 +109,7 @@ INDICATORS: tuple[tuple[str, str, str, tuple[str, ...], str], ...] = (
     ("state.ps", "playback", "/json/state", ("ps",), "int"),
     ("state.nl.on", "nightlight", "/json/state", ("nl", "on"), "bool"),
     ("state.nl.tbri", "nightlight", "/json/state", ("nl", "tbri"), "int"),
-    ("state.nl.rem", "nightlight", "/json/state", ("nl", "rem"), "int"),
+    ("state.nl.rem", "nightlight", "/json/state", ("nl", "rem"), "nl_rem"),
     ("state.lor", "realtime", "/json/state", ("lor",), "lor"),
     ("state.udpn.recv", "sync", "/json/state", ("udpn", "recv"), "bool"),
     ("info.live", "realtime", "/json/info", ("live",), "bool"),
