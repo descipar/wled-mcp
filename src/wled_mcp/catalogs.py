@@ -303,7 +303,7 @@ def resolve_name(entry: CatalogEntry, kind: Kind, query: str) -> int:
 # --------------------------------------------------------------------- palette colours
 
 PALX_PAGE_SIZE = 8  # palettes per /json/palx page (firmware constant)
-MAX_STOPS = 16  # stops kept per palette (READ-PAL-02)
+MAX_STOPS = 18  # stops kept per palette; the firmware gradient maximum (READ-PAL-02)
 COLOR_SLOTS = ("r", "c1", "c2", "c3")  # firmware references: random and colour slots 1-3
 
 
@@ -412,6 +412,10 @@ async def load_palette_colors(
                 "palx_unsupported",
                 "Firmware without /json/palx; update to WLED 16.0.0 or later.",
             )
+        if failure.http_status == 503:
+            return _colors_unavailable(
+                "palx_busy", "The controller was busy (HTTP 503) reading /json/palx; retry later."
+            )
         if failure.error.code == "INVALID_RESPONSE":
             return _colors_unavailable(
                 "palx_malformed", "The controller returned malformed /json/palx data."
@@ -421,7 +425,10 @@ async def load_palette_colors(
         )
     missing = len(view.entry.names) - len(colors)
     if missing > 0 and not any("limited to the first" in w for w in warnings):
-        warnings.append(f"{missing} palettes have no colour data on the controller.")
+        warnings.append(
+            f"{missing} palettes have no colour data on the controller (for example custom "
+            "palettes it does not list in /json/palx)."
+        )
     entry = ColorsEntry(colors, identity, cache.clock.monotonic(), tuple(warnings))
     cache.put_colors(device_id, entry)
     return PaletteColors("available", None, "device", colors, entry.warnings)

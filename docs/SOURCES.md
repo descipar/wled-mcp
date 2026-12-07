@@ -194,3 +194,18 @@ Read 2026-11-12 from tag `v2.1.2` (2025-12-04), commit `2a788100a60db19a6b1c018f
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 When the vendored schema is updated, repeat the review and update commit, size and checksum here and in `tests/test_mcpb_bundle.py`.
+
+## Issue-239 WLED 16 nightlight, transition and playlist-advance evidence
+
+Read 2026-12-07 from tag `v16.0.1`, commit `29b389df1c1aaec6ff53aea742d17063b985906c`, files [const.h](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/const.h#L514-L517), [json.cpp](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/json.cpp) (`deserializeState`, `serializeState`) and [led.cpp](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/led.cpp#L193-L260) (`handleNightlight`). Source evidence only, no controller was contacted. Basis of [ISSUE-239-DEC-001](decisions/m10.md) and [contract/state-extras.md](contract/state-extras.md).
+
+| Pinned fact (v16.0.1) | Consequence |
+| --- | --- |
+| `NL_MODE_SET` 0 (target brightness set after the time elapsed), `NL_MODE_FADE` 1, `NL_MODE_COLORFADE` 2 (fade towards the secondary colour as well), `NL_MODE_SUN` 3 (sunrise or sunset effect, "max 60 min") | Names `instant`, `fade`, `color_fade`, `sunrise` map to 0 to 3. A sunrise duration above 60 minutes is rejected. The mode "instant" is a delayed jump, not an immediate one. |
+| `deserializeState` reads `nl.on`, `nl.dur`, `nl.mode`, `nl.tbri` each as "request value or the current value" and sets `stateChanged` when `nl` is present | A partial `nl` object leaves the other values unchanged, so a start sends all four fields and a cancel sends only `on=false`. |
+| `serializeState` always writes `nl` with `on`, `dur`, `mode`, `tbri` (the stored values, also while `on` is false) and `rem` = remaining seconds while active, `-1` otherwise | `dur`, `mode` and `tbri` echo the last set values when inactive; `rem` is `-1` when inactive and not an error. The echo is source-derived and still to be confirmed on a controller. |
+| `handleNightlight` initializes on the transition of `nightlightActive` from false to true only (`nightlightActiveOld`): the start time, the delay (`dur` x 60000 ms) and the start brightness are taken then. At the end it sets `nightlightActive` false; mode 0 then sets `tbri`; a sunrise started from an off master turns it on | A second start while a nightlight runs does not restart it or recompute the delay; documented, not blocked. Fade modes overwrite the master `bri` while active, so a changed `bri` during the nightlight is expected. A sunrise from an off master is source-visible but a start on an off master is still rejected conservatively. |
+| `transition` is read as tenths of a second (`transitionDelay = tr * 100`), applied only when the same request does not also apply a preset during a running playlist; `tt` is a separate one-shot value | `default_transition_ms` writes `transition` (nearest 100 ms); `transition_ms` stays `tt`. Runtime value only, `/json/cfg` is not touched. |
+| `np` is read as `doAdvancePlaylist = root["np"] \| doAdvancePlaylist` and is not part of the serialized state | No readback shows an advance; the project labels it "applied, step not individually verifiable". |
+
+Not verified: all hardware behavior (readback shapes of a running nightlight, `rem` rounding, the `nl` echo while inactive, what the end of a fade leaves behind), other 16.x revisions, forks and firmware below 16.0.0.

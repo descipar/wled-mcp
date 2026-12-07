@@ -35,7 +35,7 @@ is `unknown` with `missing_indicator=true`, never `false`; a key of the wrong ty
 `unavailable`.
 
 Allowlisted indicators (nothing else is read or returned): `state.on`, `state.bri`, `state.pl`,
-`state.ps`, `state.nl.on`, `state.lor`, `state.udpn.recv`, `info.live`, `info.lm`, `info.ver`,
+`state.ps`, `state.nl.on`, `state.nl.tbri`, `state.nl.rem`, `state.lor`, `state.udpn.recv`, `info.live`, `info.lm`, `info.ver`,
 `info.leds.count`, `info.fxcount`, `info.palcount` and `info.vid` (as `firmware.build_id`).
 Addresses, MAC, BSSID, sync group masks, Wi-Fi or network configuration and raw state/info are
 never returned. Both text indicators are bounded to 32 characters; anything outside their pattern
@@ -63,7 +63,7 @@ are never executed.
 | `REQUESTED_CAPABILITY_UNSUPPORTED` | requested ID outside the reported range, or no white channel on the segment (observed) | high |
 | `PLAYBACK_ACTIVE` | `state.pl` >= 0 | medium |
 | `REALTIME_INPUT_ACTIVE` | `info.live` true; `state.lor` > 0 is contradicting evidence | medium, low when contradicted |
-| `NIGHTLIGHT_ACTIVE` | `state.nl.on` true | medium |
+| `NIGHTLIGHT_ACTIVE` | `state.nl.on` true; the statement adds the target brightness and remaining seconds when `state.nl.tbri` and `state.nl.rem` are usable ([state-extras](state-extras.md)) | medium |
 | `SYNC_RECEIVE_ENABLED` | `state.udpn.recv` true (a possibility, not an event; a firmware default, so not an explanation) | low |
 | `LAST_WRITE_VERIFICATION_MISMATCH` | last recorded control outcome had `verification=mismatch` | medium |
 | `LAST_WRITE_UNCERTAIN` | last recorded control outcome had `application=unknown` | medium |

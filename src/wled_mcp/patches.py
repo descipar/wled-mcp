@@ -21,7 +21,7 @@ rules of ``segment_rules``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Self
+from typing import Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
@@ -58,12 +58,28 @@ from wled_mcp.segment_rules import (
 # ---------------------------------------------------------------------------- requests
 
 
-class SetStateRequest(BaseModel):
-    """Master patch. At least one of ``on`` / ``brightness`` must be present.
+NIGHTLIGHT_MODES: Final = {"instant": 0, "fade": 1, "color_fade": 2, "sunrise": 3}
+SUNRISE_MAX_MINUTES: Final = 60  # firmware caps the sunrise effect at 60 minutes
 
-    Transition is a one-call ``tt`` value in milliseconds. Persistent
-    ``transition`` is never touched.
-    """
+
+class NightlightRequest(BaseModel):
+    # No docstring: it would be served in the tool schema (budget, #235).
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    on: bool = Field(description="false cancels.")
+    duration_minutes: int | None = Field(
+        default=None, ge=1, le=255, description="Start: required (sunrise max 60)."
+    )
+    mode: Literal["instant", "fade", "color_fade", "sunrise"] | None = Field(
+        default=None, description="Start: default fade."
+    )
+    target_brightness: int | None = Field(
+        default=None, ge=0, le=255, description="Start: required."
+    )
+
+
+class SetStateRequest(BaseModel):
+    """Master patch; at least one state field (transition_ms alone is not enough)."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
     device_id: str = Field(
@@ -82,10 +98,19 @@ class SetStateRequest(BaseModel):
         default=None,
         ge=0,
         le=65500,
-        description=(
-            "One-call transition in milliseconds, rounded to 100 ms; does not change persistent"
-            " transition."
-        ),
+        description=("One-call transition in milliseconds, rounded to 100 ms."),
+    )
+    default_transition_ms: int | None = Field(
+        default=None,
+        ge=0,
+        le=65500,
+        description="Runtime default transition, ms, rounded to 100 ms.",
+    )
+    nightlight: NightlightRequest | None = Field(
+        default=None, description="Start or cancel the nightlight."
+    )
+    next_playlist_step: bool | None = Field(
+        default=None, description="true advances the running playlist; exclusive."
     )
     dry_run: bool = Field(
         default=False,
@@ -320,6 +345,11 @@ class MasterPlan:
     # normalized state view keys). ``expect_on`` is the resolved master power.
     expect_on: bool | None
     expect_brightness: int | None
+    # Optional extras (#239): expected ``nl`` readback (``on`` plus echoed fields on a
+    # start), expected ``transition`` tenths and the ``np`` playlist-reported check.
+    expect_nightlight: dict[str, JsonValue] | None = None
+    expect_default_transition: int | None = None
+    expect_playlist_reported: bool = False
 
 
 @dataclass(frozen=True)
@@ -364,13 +394,37 @@ def _wire_transition(ms: int) -> int:
 
 
 def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonValue]) -> MasterPlan:
-    if request.on is None and request.brightness is None:
-        raise _fail("wled_set_state requires at least one of 'on' or 'brightness'.")
+    nightlight = request.nightlight
+    if (
+        request.on is None
+        and request.brightness is None
+        and nightlight is None
+        and request.default_transition_ms is None
+        and not request.next_playlist_step
+    ):
+        raise _fail(
+            "wled_set_state requires at least one of 'on', 'brightness', 'nightlight', "
+            "'default_transition_ms' or 'next_playlist_step'."
+        )
+    if request.next_playlist_step is False:
+        raise _fail("next_playlist_step accepts only true; omit it for no advance.")
 
     current_on = state_view.get("on")
     current_brightness = state_view.get("brightness")
     assert isinstance(current_on, bool)
     assert isinstance(current_brightness, int)
+
+    if request.next_playlist_step:
+        if (
+            request.on is not None
+            or request.brightness is not None
+            or request.transition_ms is not None
+            or request.default_transition_ms is not None
+            or nightlight is not None
+        ):
+            raise _fail("next_playlist_step cannot be combined with any other field.")
+        if state_view.get("active_playlist_id") is None:
+            raise _fail("next_playlist_step needs a running playlist; none is running.")
 
     # Resolve power after applying omitted-field rules.
     resolved_on: bool
@@ -411,6 +465,14 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
         and current_on is False
     )
 
+    nl_public: dict[str, JsonValue] | None = None
+    nl_payload: dict[str, JsonValue] | None = None
+    nl_expect: dict[str, JsonValue] | None = None
+    if nightlight is not None:
+        nl_public, nl_payload, nl_expect = _nightlight_plan(
+            nightlight, request, resolved_on, current_brightness
+        )
+
     payload: dict[str, JsonValue] = {}
     if request.on is not None:
         payload["on"] = request.on
@@ -427,6 +489,14 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
         wire_units = _wire_transition(request.transition_ms)
         effective_ms = wire_units * 100
         payload["tt"] = wire_units
+    default_units: int | None = None
+    if request.default_transition_ms is not None:
+        default_units = _wire_transition(request.default_transition_ms)
+        payload["transition"] = default_units
+    if nl_payload is not None:
+        payload["nl"] = nl_payload
+    if request.next_playlist_step:
+        payload["np"] = True
 
     # Expected postcondition. Every master write sends ``on`` explicitly or a
     # power-coupled ``bri``, so the resolved power is always verified: a silent
@@ -451,14 +521,44 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
                 request.brightness if request.brightness is not None else current_brightness
             ),
         },
-        "persistent_transition_touched": False,
+        "persistent_transition_touched": default_units is not None,
         "targeted_compensation": targeted_compensation,
     }
+    if default_units is not None:
+        assert request.default_transition_ms is not None
+        public_plan["default_transition"] = {
+            "requested_ms": request.default_transition_ms,
+            "effective_ms": default_units * 100,
+            "wire_units": default_units,
+        }
+    if nl_public is not None:
+        public_plan["nightlight"] = nl_public
+    if request.next_playlist_step:
+        before = state_view.get("active_preset_id")
+        public_plan["playlist_advance"] = {
+            "playlist_id": state_view.get("active_playlist_id"),
+            "preset_before": before,
+            "verification": "applied_step_not_individually_verifiable",
+        }
     postconditions: list[JsonValue] = [
         "No device POST or filesystem mutation occurs during dry_run.",
-        "Persistent 'transition' is never written; only one-call 'tt' applies.",
+        "Persistent configuration is never written; the default transition is runtime only.",
         "The readback verifies the resolved master power.",
     ]
+    if default_units is not None:
+        postconditions.append(
+            f"default_transition_ms maps to transition {default_units} tenths of a second; "
+            "the readback verifies it. It is not saved and the device may restore its "
+            "configured default after a restart."
+        )
+    if request.next_playlist_step:
+        postconditions.append(
+            "next_playlist_step is applied, step not individually verifiable: the readback "
+            "only confirms the playlist is still reported or has ended. Do not retry "
+            "blindly; a repeated advance can skip steps."
+        )
+    if nl_public is not None:
+        postconditions.append(str(nl_public["note"]))
     if compensate_off:
         postconditions.append(
             "A positive brightness on an off master is sent with on=false so the omitted "
@@ -479,7 +579,62 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
         postconditions=postconditions,
         expect_on=expect_on,
         expect_brightness=expect_brightness,
+        expect_nightlight=nl_expect,
+        expect_default_transition=default_units,
+        expect_playlist_reported=bool(request.next_playlist_step),
     )
+
+
+def _nightlight_plan(
+    nl: NightlightRequest,
+    request: SetStateRequest,
+    resolved_on: bool,
+    current_brightness: int,
+) -> tuple[dict[str, JsonValue], dict[str, JsonValue], dict[str, JsonValue]]:
+    """(public block, wire ``nl`` object, expected readback) for one validated nightlight."""
+    if not nl.on:
+        if (
+            nl.duration_minutes is not None
+            or nl.mode is not None
+            or nl.target_brightness is not None
+        ):
+            raise _fail("nightlight.on=false cancels and accepts no other nightlight field.")
+        return (
+            {"on": False, "note": "The nightlight is cancelled; brightness stays where it is."},
+            {"on": False},
+            {"on": False},
+        )
+    if nl.duration_minutes is None or nl.target_brightness is None:
+        raise _fail("Starting a nightlight requires duration_minutes and target_brightness.")
+    if request.brightness is not None or request.on is False:
+        raise _fail("A nightlight start cannot be combined with brightness or on=false.")
+    if not resolved_on:
+        raise _fail("A nightlight start needs the master on; turn it on first.")
+    mode = nl.mode or "fade"
+    if mode == "sunrise" and nl.duration_minutes > SUNRISE_MAX_MINUTES:
+        raise _fail(f"A sunrise nightlight lasts at most {SUNRISE_MAX_MINUTES} minutes.")
+    wire_mode = NIGHTLIGHT_MODES[mode]
+    wire: dict[str, JsonValue] = {
+        "on": True,
+        "dur": nl.duration_minutes,
+        "mode": wire_mode,
+        "tbri": nl.target_brightness,
+    }
+    note = (
+        f"A {mode} nightlight of {nl.duration_minutes} min toward brightness "
+        f"{nl.target_brightness} is started from brightness {current_brightness}; the "
+        "readback checks it is active with these values, not its progress. It is runtime "
+        "only and not saved. A target of 0 ends with the device off."
+    )
+    public: dict[str, JsonValue] = {
+        "on": True,
+        "duration_minutes": nl.duration_minutes,
+        "mode": mode,
+        "mode_wire": wire_mode,
+        "target_brightness": nl.target_brightness,
+        "note": note,
+    }
+    return public, wire, dict(wire)
 
 
 def matches_set_state(expected: MasterPlan, state: JsonValue) -> bool:
@@ -506,6 +661,21 @@ def matches_set_state(expected: MasterPlan, state: JsonValue) -> bool:
             # Expecting zero means we also asked for off: the state must be off.
             if state.get("on") is not False:
                 return False
+    if expected.expect_default_transition is not None:
+        if state.get("transition") != expected.expect_default_transition:
+            return False
+    if expected.expect_nightlight is not None:
+        nl = state.get("nl")
+        if not isinstance(nl, dict):
+            return False
+        for key, wanted in expected.expect_nightlight.items():
+            have = nl.get(key)
+            if isinstance(have, bool) != isinstance(wanted, bool) or have != wanted:
+                return False
+    if expected.expect_playlist_reported:
+        playlist = state.get("pl")
+        if not isinstance(playlist, int) or isinstance(playlist, bool) or playlist < -1:
+            return False
     return True
 
 

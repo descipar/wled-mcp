@@ -206,18 +206,18 @@ new numbers: a deliberate update of test and table, as for the tool budget.
 <!-- group-cost:start -->
 | Group | `full` tools | `full` chars (tokens) | `control` tools | `control` chars (tokens) | `read-only` tools | `read-only` chars (tokens) |
 | --- | --- | --- | --- | --- | --- | --- |
-| core | 8 | 11087 (3168) | 8 | 11087 (3168) | 6 | 4014 (1147) |
+| core | 8 | 12011 (3432) | 8 | 12011 (3432) | 6 | 4014 (1147) |
 | presets | 11 | 14110 (4031) | 5 | 2790 (797) | 4 | 2232 (638) |
 | scenes | 12 | 16561 (4732) | 8 | 10987 (3139) | 5 | 5100 (1457) |
 | layout | 2 | 12314 (3518) | 2 | 12314 (3518) | 1 | 6188 (1768) |
 | signals | 3 | 4038 (1154) | 3 | 4038 (1154) | 1 | 765 (219) |
 | diagnostics | 2 | 1919 (548) | 2 | 1919 (548) | 2 | 1919 (548) |
 | discovery | 3 | 3084 (881) | 1 | 963 (275) | 1 | 963 (275) |
-| all groups | 41 | 63116 (18033) | 29 | 44098 (12599) | 20 | 21181 (6052) |
+| all groups | 41 | 64040 (18297) | 29 | 45022 (12863) | 20 | 21181 (6052) |
 <!-- group-cost:end -->
 
-`core` alone is about 82 % smaller than the unfiltered `full` list (3168 against 17975 tokens);
-`core,presets` costs 25197 characters (7199 tokens) in `full`, 13877 (3965) in `control` and 6246
+`core` alone is about 82 % smaller than the unfiltered `full` list (3432 against 17975 tokens);
+`core,presets` costs 26121 characters (7463 tokens) in `full`, 14801 (4229) in `control` and 6246
 (1785) in `read-only`. `core` is dominated by `wled_patch_segments` (about 5785 characters) and
 `layout` (two segment-schema tools) is the second-largest cost for its tool count; splitting or
 slimming them is a separate issue (#290).

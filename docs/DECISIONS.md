@@ -749,3 +749,5 @@ Requirements analysis reports actual dependency readiness under the existing iss
    changes; do not retain PASS for an outdated contract or candidate.
 6. At handoff or resume, reload applicable entries and status. If saving is unavailable, report
    the exact unsaved decision; a future session cannot recall it automatically.
+- M10: [ISSUE-239-DEC-001](decisions/m10.md) (state extras API shape and conservative rules;
+  coordinator-accepted technical defaults, not an owner decision).
