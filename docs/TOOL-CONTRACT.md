@@ -52,11 +52,11 @@ essential inputs of each tool.
 | --- | --- | --- |
 | `wled_list_devices` | read-only | Configured device IDs, names and rooms; optional reachability probe |
 | `wled_get_service_status` | read-only | Local service facts; contacts no device |
-| `wled_get_state` | read-only | Normalized state, segments and capabilities |
+| `wled_get_state` | read-only | Normalized state, segments, capabilities and a `runtime` block ([read-extras](contract/read-extras.md)) |
 | `wled_get_live_snapshot` | read-only | Sampled LED colors per segment |
 | `wled_explain_lighting` | read-only | Observed facts, candidate causes and next checks; two GETs, never a write |
 | `wled_get_effects` | read-only | Effect IDs and names, with cache freshness |
-| `wled_get_palettes` | read-only | Palette IDs and names, with cache freshness |
+| `wled_get_palettes` | read-only | Palette IDs and names, with cache freshness; optional colours ([read-extras](contract/read-extras.md)) |
 | `wled_search_effects` | read-only | Effects matching curated properties, with an explanation per result |
 | `wled_list_zones` | read-only | Stored named zones, or one zone's document |
 | `wled_plan_zone` | read-only | Preview of a zone's exact segments and LED ranges, or the refusal |
@@ -690,6 +690,7 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [mcpb-bundle](contract/mcpb-bundle.md): the Claude Desktop MCPB bundle, manifest and release flow (DIST-04, #151).
 - [presets](contract/presets.md): restore, supplied-state save, snapshot listing, playlists, bundles (#18).
 - [profiles](contract/profiles.md): tool classes, access profiles, device ceilings, `ACCESS_DENIED` (#20).
+- [read-extras](contract/read-extras.md): normalized `runtime` diagnostics in `wled_get_state` and opt-in palette colours in `wled_get_palettes` (#238).
 - [resources](contract/resources.md): MCP resources for the device list and the effect and palette catalogs (#258).
 - [rooms](contract/rooms.md): rooms (a group with `kind=room`), `wled_apply_room` (#183).
 - [segment-names](contract/segment-names.md): catalog names in the segment tools (#149).

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Literal
 import anyio
 from pydantic import JsonValue
 
-from wled_mcp.client import ClientFailure, Deadline, Endpoint
+from wled_mcp.client import PALX_MAX_PAGES, ClientFailure, Deadline, Endpoint
 from wled_mcp.effect_metadata import parse_fxdata
 from wled_mcp.readmodels import Collector, InfoIdentity, as_dict, opt_int, read_identity
 
@@ -56,6 +56,7 @@ class CatalogCache:
         self.ttl_seconds = ttl_seconds
         self.clock = clock if clock is not None else Clock()
         self._entries: dict[tuple[str, Kind], CatalogEntry] = {}
+        self._colors: dict[str, ColorsEntry] = {}
 
     def get(self, key: tuple[str, Kind]) -> CatalogEntry | None:
         """A live entry only; an expired one is removed and never served."""
@@ -77,8 +78,45 @@ class CatalogCache:
     def age(self, entry: CatalogEntry) -> float:
         return max(0.0, self.clock.monotonic() - entry.fetched_monotonic)
 
+    def get_colors(self, device_id: str) -> ColorsEntry | None:
+        entry = self._colors.get(device_id)
+        if entry is None:
+            return None
+        if max(0.0, self.clock.monotonic() - entry.fetched_monotonic) >= self.ttl_seconds:
+            del self._colors[device_id]
+            return None
+        return entry
+
+    def put_colors(self, device_id: str, entry: ColorsEntry) -> None:
+        if self.ttl_seconds > 0:
+            self._colors[device_id] = entry
+
+    def drop_colors(self, device_id: str) -> None:
+        self._colors.pop(device_id, None)
+
     def __len__(self) -> int:
         return len(self._entries)
+
+
+@dataclass(frozen=True)
+class ColorsEntry:
+    """Cached /json/palx result (READ-PAL-03): one unit per device, own key, same TTL."""
+
+    colors: dict[int, tuple[JsonValue, ...]]
+    identity: InfoIdentity
+    fetched_monotonic: float
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class PaletteColors:
+    """Outcome of an opt-in colour read; `colors` is empty unless status is available."""
+
+    status: Literal["available", "unavailable"]
+    reason: str | None
+    source: Literal["device", "cache"] | None
+    colors: dict[int, tuple[JsonValue, ...]]
+    warnings: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -259,4 +297,137 @@ def resolve_name(entry: CatalogEntry, kind: Kind, query: str) -> int:
     suggestions = [c for c in candidates if query.strip().casefold() in c[1].casefold()]
     raise UnknownName(
         kind, [{"id": i, "name": n} for i, n in suggestions[:MAX_CANDIDATES]], len(suggestions)
+    )
+
+
+# --------------------------------------------------------------------- palette colours
+
+PALX_PAGE_SIZE = 8  # palettes per /json/palx page (firmware constant)
+MAX_STOPS = 16  # stops kept per palette (READ-PAL-02)
+COLOR_SLOTS = ("r", "c1", "c2", "c3")  # firmware references: random and colour slots 1-3
+
+
+class _Malformed(Exception):
+    pass
+
+
+def _byte(value: object) -> int:
+    if type(value) is not int or not 0 <= value <= 255:
+        raise _Malformed
+    return value
+
+
+def _stop(raw: object) -> JsonValue:
+    if isinstance(raw, str):
+        if raw not in COLOR_SLOTS:
+            raise _Malformed
+        return {"slot": raw}
+    if isinstance(raw, list) and len(raw) == 4:
+        return {
+            "position": _byte(raw[0]),
+            "rgb": [_byte(raw[1]), _byte(raw[2]), _byte(raw[3])],
+        }
+    raise _Malformed
+
+
+def _parse_page(page: JsonValue, names: int) -> tuple[dict[int, tuple[JsonValue, ...]], bool, bool]:
+    """(colours by ID, stops truncated, unknown IDs seen) for one validated page object."""
+    assert isinstance(page, dict)
+    palettes = page["p"]
+    assert isinstance(palettes, dict)
+    found: dict[int, tuple[JsonValue, ...]] = {}
+    truncated = foreign = False
+    for key, raw in palettes.items():
+        if not key.isdecimal() or not isinstance(raw, list):
+            raise _Malformed
+        stops = [_stop(item) for item in raw]  # validate every stop, keep the first MAX_STOPS
+        index = int(key)
+        if index >= names:
+            foreign = True
+            continue
+        truncated = truncated or len(stops) > MAX_STOPS
+        found[index] = tuple(stops[:MAX_STOPS])
+    return found, truncated, foreign
+
+
+async def _read_palx(
+    ctx: OperationContext, names: int
+) -> tuple[dict[int, tuple[JsonValue, ...]], list[str]]:
+    """All needed pages or nothing: raises _Malformed or ClientFailure, never partial data."""
+    needed = (names + PALX_PAGE_SIZE - 1) // PALX_PAGE_SIZE
+    colors: dict[int, tuple[JsonValue, ...]] = {}
+    warnings: list[str] = []
+    truncated = foreign = False
+    last = 0  # highest page index to read; refined by the first page's `m`
+    page = 0
+    while page <= last:
+        value = await ctx.read(Endpoint.PALX, page)
+        assert isinstance(value, dict)
+        if page == 0:
+            highest = value["m"]
+            assert isinstance(highest, int)
+            if highest < 0:
+                raise _Malformed
+            last = min(highest, needed - 1, PALX_MAX_PAGES - 1)
+            if min(highest, needed - 1) > PALX_MAX_PAGES - 1:
+                warnings.append(
+                    f"Palette colours are limited to the first {PALX_MAX_PAGES} pages "
+                    f"({PALX_MAX_PAGES * PALX_PAGE_SIZE} palettes)."
+                )
+        found, cut, other = _parse_page(value, names)
+        colors.update(found)
+        truncated, foreign = truncated or cut, foreign or other
+        page += 1
+    if truncated:
+        warnings.append(f"Palette colours are limited to {MAX_STOPS} stops per palette.")
+    if foreign:
+        warnings.append("Palette colours contain IDs outside the palette list; they were ignored.")
+    return colors, warnings
+
+
+async def load_palette_colors(
+    ctx: OperationContext, cache: CatalogCache, view: CatalogView, refresh: bool = False
+) -> PaletteColors:
+    """Opt-in colours for the loaded palette names. Never raises for a palx problem.
+
+    A cache hit needs the same (ver, vid) as the fresh info read behind `view`; failures
+    are not cached and never yield partial colours (READ-PAL-03/04).
+    """
+    device_id, identity = ctx.device.id, view.entry.identity
+    if not refresh:
+        hit = cache.get_colors(device_id)
+        if hit is not None:
+            if hit.identity == identity:
+                return PaletteColors("available", None, "cache", hit.colors, hit.warnings)
+            cache.drop_colors(device_id)
+    try:
+        colors, warnings = await _read_palx(ctx, len(view.entry.names))
+    except _Malformed:
+        return _colors_unavailable(
+            "palx_malformed", "The controller returned malformed /json/palx data."
+        )
+    except ClientFailure as failure:
+        if failure.http_status == 404:
+            return _colors_unavailable(
+                "palx_unsupported",
+                "Firmware without /json/palx; update to WLED 16.0.0 or later.",
+            )
+        if failure.error.code == "INVALID_RESPONSE":
+            return _colors_unavailable(
+                "palx_malformed", "The controller returned malformed /json/palx data."
+            )
+        return _colors_unavailable(
+            failure.error.code.lower(), f"Reading /json/palx failed ({failure.error.code})."
+        )
+    missing = len(view.entry.names) - len(colors)
+    if missing > 0 and not any("limited to the first" in w for w in warnings):
+        warnings.append(f"{missing} palettes have no colour data on the controller.")
+    entry = ColorsEntry(colors, identity, cache.clock.monotonic(), tuple(warnings))
+    cache.put_colors(device_id, entry)
+    return PaletteColors("available", None, "device", colors, entry.warnings)
+
+
+def _colors_unavailable(reason: str, message: str) -> PaletteColors:
+    return PaletteColors(
+        "unavailable", reason, None, {}, (f"{message} Palette names remain available.",)
     )

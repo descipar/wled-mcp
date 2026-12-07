@@ -125,8 +125,8 @@ class OperationContext:
         await anyio.lowlevel.checkpoint()
         return record
 
-    async def read(self, endpoint: Endpoint) -> JsonValue:
-        return await self.client.read(self.device, endpoint, self.deadline)
+    async def read(self, endpoint: Endpoint, page: int | None = None) -> JsonValue:
+        return await self.client.read(self.device, endpoint, self.deadline, page)
 
 
 NO_INVENTORY_FILE_MESSAGE = (

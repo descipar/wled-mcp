@@ -351,3 +351,63 @@ def normalize_state(
         "arch": opt_str(info, "arch", "Info: ", warnings),
     }
     return state_view, capabilities, firmware, unknown
+
+
+def runtime_view(info: dict[str, JsonValue], warnings: Collector) -> dict[str, JsonValue]:
+    """Normalized runtime diagnostics from the /json/info already read (READ-DIAG-01..03).
+
+    Built from an explicit allowlist (uptime, heap, wifi signal/rssi/channel, fs used/total),
+    so ssid, bssid, mac, ip and network settings cannot appear. Missing fields are null and
+    named in ``unavailable``; malformed values are null plus a warning. No verdicts.
+    """
+    ctx = "Info: "
+    unavailable: list[str] = []
+
+    def take(
+        source: dict[str, JsonValue], key: str, name: str, low: int, high: int | None = None
+    ) -> int | None:
+        value = opt_int(
+            source,
+            key,
+            ctx if source is info else f"{ctx}{name.split('.')[0]}.",
+            warnings,
+            low,
+            high,
+        )
+        if value is None:
+            unavailable.append(name)
+        return value
+
+    def group(key: str) -> dict[str, JsonValue]:
+        raw = info.get(key)
+        if raw is not None and not isinstance(raw, dict):
+            warnings.add(f"{ctx}field '{key}' has an unexpected type; reported as null.")
+        return as_dict(raw)
+
+    uptime = take(info, "uptime", "uptime_seconds", 0)
+    heap = take(info, "freeheap", "free_heap_bytes", 0)
+    min_heap = take(info, "minfreeheap", "min_free_heap_bytes", 0)
+    wifi_raw, fs_raw = group("wifi"), group("fs")
+    wifi: dict[str, JsonValue] = {
+        "signal_percent": take(wifi_raw, "signal", "wifi.signal_percent", 0, 100),
+        "rssi_dbm": take(wifi_raw, "rssi", "wifi.rssi_dbm", -127, 0),
+        "channel": take(wifi_raw, "channel", "wifi.channel", 0, 255),
+    }
+    used = take(fs_raw, "u", "filesystem.used_kb", 0)
+    total = take(fs_raw, "t", "filesystem.total_kb", 0)
+    percent: float | None = None
+    if used is not None and total is not None:
+        if total == 0 or used > total:
+            warnings.add(f"{ctx}filesystem usage is inconsistent; percentage not derived.")
+        else:
+            percent = round(used * 100 / total, 1)
+    if percent is None:
+        unavailable.append("filesystem.used_percent")
+    return {
+        "uptime_seconds": uptime,
+        "free_heap_bytes": heap,
+        "min_free_heap_bytes": min_heap,
+        "wifi": wifi,
+        "filesystem": {"used_kb": used, "total_kb": total, "used_percent": percent},
+        "unavailable": list[JsonValue](unavailable),
+    }

@@ -5,6 +5,16 @@ early: a minor release may contain breaking changes and then carries migration n
 this file. Fixes are made for the latest release only. See
 [versioning](docs/contract/versioning.md) and the [support policy](README.md#support).
 
+## Unreleased
+
+### Added
+
+- **Runtime diagnostics and palette colours (#238).** `wled_get_state` gains a top-level `runtime` object
+  (uptime, free and minimum free heap, Wi-Fi signal, RSSI and channel, filesystem usage) built from the
+  `/json/info` it already reads; `wled_get_palettes` gains the optional `include_colors` (default `false`)
+  that adds bounded, cached colour stops from `/json/palx`. Additive; the default responses only gain
+  `runtime`. See [read-extras](docs/contract/read-extras.md).
+
 ## 0.5.1 - start without an inventory file
 
 A patch release with additive, non-breaking changes (#307): a start with one controller address and no
