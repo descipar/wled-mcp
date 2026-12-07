@@ -432,7 +432,7 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                     "payload": plan.payload,
                     "postconditions": plan.postconditions,
                 },
-                warnings,
+                [*warnings, *plan.warnings],
             )
 
         plan_box: dict[str, MasterPlan] = {}
@@ -588,10 +588,9 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
             tool_class=ToolClass.CONTROL,
             group="core",
             description=(
-                "Apply a typed master patch: optional on/brightness/transition_ms. "
-                "Omitted fields remain unchanged. Transition is a one-call tt (ms) "
-                "that does not touch persistent 'transition'. dry_run performs "
-                "bounded reads only and returns the resolved plan."
+                "Apply a typed master patch: on, brightness, transition_ms (one call), "
+                "default_transition_ms, nightlight or next_playlist_step. Omitted fields "
+                "remain unchanged. dry_run returns the plan after bounded reads."
             ),
             request_model=SetStateRequest,
             execute=set_state,
@@ -1332,7 +1331,10 @@ def _enrich_outcome_with_plan(outcome: Outcome, plan: MasterPlan | None) -> Outc
         "postconditions": plan.postconditions,
     }
     merged = {**outcome.data, **extra}
-    return outcome.model_copy(update={"data": merged})
+    update: dict[str, Any] = {"data": merged}
+    if plan.warnings:
+        update["warnings"] = [*outcome.warnings, *plan.warnings]
+    return outcome.model_copy(update=update)
 
 
 def _enrich_segments_outcome(outcome: Outcome, plan: SegmentsPlan | None) -> Outcome:

@@ -214,10 +214,20 @@ async def test_stop_and_page_caps(tmp_path):
         result = await call(resources, "wled_get_palettes", include_colors=True)
     assert router.count(DESK, "/json/palx") == 32
     first = result.data["palettes"][0]["colors"]
-    assert len(first) == 16
-    assert any("16 stops" in w for w in result.warnings)
+    assert len(first) == 18
+    assert any("18 stops" in w for w in result.warnings)
     assert any("first 32 pages" in w for w in result.warnings)
     assert result.data["colors_status"] == "available"
+
+
+@pytest.mark.anyio
+async def test_busy_controller_is_a_retry_reason(tmp_path):
+    router = palx_router({0: httpx.Response(503, text="busy")})
+    async with open_resources(tmp_path, router) as resources:
+        result = await call(resources, "wled_get_palettes", include_colors=True)
+    assert result.ok
+    assert result.data["colors_reason"] == "palx_busy"
+    assert any("retry" in w for w in result.warnings)
 
 
 @pytest.mark.anyio

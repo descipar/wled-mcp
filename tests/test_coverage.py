@@ -141,7 +141,11 @@ def outside_block(text: str) -> tuple[str, str]:
 
 
 def test_status_change_without_update_fails_and_update_repairs_only_the_blocks(tmp_path, capsys):
-    changed = edit_row(COVERAGE, "W-STATE-01", Status="partial")
+    # One partial row is half a row and can leave both rounded percentages unchanged, so two
+    # rows are changed to move the README figure for certain.
+    changed = edit_row(
+        edit_row(COVERAGE, "W-STATE-01", Status="partial"), "W-STATE-02", Status="partial"
+    )
     found = checker.check_texts(changed, README, CONTEXT)
     assert "C8 docs/WLED-COVERAGE.md: figure block is stale; run check_coverage.py --update" in (
         found

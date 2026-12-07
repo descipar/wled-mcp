@@ -34,7 +34,7 @@ TOOL_BUDGET = {
     "wled_search_effects": 1750,
     "wled_get_live_snapshot": 650,
     "wled_explain_lighting": 1350,
-    "wled_set_state": 1350,
+    "wled_set_state": 2170,
     "wled_patch_segments": 6000,
     "wled_replace_layout": 6350,
     "wled_list_presets": 450,
@@ -74,7 +74,7 @@ PROFILE_BUDGET = {"full": 64850, "control": 45450, "read-only": 21850}
 # The same measure summed over the tools of one group in the ``full`` profile (#236). Groups
 # are disjoint, so a selection costs the sum of its groups.
 GROUP_BUDGET = {
-    "core": 11700,
+    "core": 12400,
     "presets": 14850,
     "scenes": 17450,
     "layout": 12950,

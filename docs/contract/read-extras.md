@@ -41,7 +41,7 @@ request and response are exactly as before and `/json/palx` is not requested.
 | ID | Rule |
 | --- | --- |
 | READ-PAL-01 | Opt-in only. With `include_colors=true`, palettes that have data gain `colors`, and `data` gains `colors_status` (`available` or `unavailable`), `colors_reason` (`null` or a reason) and `colors_source` (`device`, `cache` or `null`). |
-| READ-PAL-02 | Bounds: pages are read one after another under the existing per-device lock and deadline, at most 32 pages (8 palettes each) and only as many as `/json/pal` needs; at most 16 stops per palette. Hitting a cap adds one warning. The page index is built by the server. |
+| READ-PAL-02 | Bounds: pages are read one after another under the existing per-device lock and deadline, at most 32 pages (8 palettes each) and only as many as `/json/pal` needs; at most 18 stops per palette (the firmware gradient maximum). Hitting a cap adds one warning. The page index is built by the server. |
 | READ-PAL-03 | Cache: one unit per device, separate from the names, with the existing TTL (`http.catalog_cache_seconds`; 0 stores nothing) and invalidation by the `(ver, vid)` of the fresh info read; `refresh=true` bypasses it. Failures are not cached. |
 | READ-PAL-04 | Unsupported or malformed answers never fail the call: names are returned, `ok` stays true, `colors_status` is `unavailable` with one warning, and no partial colours are shown (all pages or none). |
 | READ-PAL-05 | Read-only: only `GET /json/palx?page=N`; nothing is written and palette upload or removal is not part of this contract. |
@@ -55,6 +55,7 @@ palettes without data add one warning with a count.
 | --- | --- |
 | `palx_unsupported` | HTTP 404: firmware without `/json/palx` (update to WLED 16.0.0 or later; names remain available). |
 | `palx_malformed` | Invalid JSON or shape, an out-of-range value, an unknown slot name, or another non-timeout error answer. |
+| `palx_busy` | HTTP 503: the controller was busy; retry later. |
 | `timeout`, `unreachable` | Failure on any page; the whole colour read is discarded. Reads are idempotent and may be repeated. |
 
 The resource `wled://devices/{controller}/palettes` stays names-only.

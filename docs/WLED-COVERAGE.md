@@ -23,11 +23,11 @@ devices and versions are at most expected.
 ## Figures
 
 <!-- wled-coverage:start -->
-**WLED coverage: 49 %** (44 of 89 features). **Planned-scope coverage: 62 %** (44 of 71 features, excluded rows removed).
+**WLED coverage: 52 %** (46.5 of 89 features). **Planned-scope coverage: 65 %** (46.5 of 71 features, excluded rows removed).
 
 | Area | Features | Supported | Partial | Planned | Unplanned | Excluded | Planned scope | WLED overall |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Master state (STATE) | 13 | 3 | 2 | 0 | 8 | 0 | 31 % | 31 % |
+| Master state (STATE) | 13 | 6 | 1 | 0 | 6 | 0 | 50 % | 50 % |
 | Segments (SEG) | 25 | 22 | 0 | 0 | 0 | 3 | 100 % | 88 % |
 | Effects and palettes (CAT) | 6 | 4 | 0 | 0 | 1 | 1 | 80 % | 67 % |
 | Presets and playlists (PRESET) | 13 | 8 | 1 | 0 | 3 | 1 | 71 % | 65 % |
@@ -36,7 +36,7 @@ devices and versions are at most expected.
 | System and maintenance (SYS) | 5 | 0 | 0 | 0 | 0 | 5 | n/a | 0 % |
 | Realtime and streaming (RT) | 5 | 0 | 0 | 0 | 1 | 4 | 0 % | 0 % |
 | Usermods (UM) | 1 | 0 | 0 | 0 | 1 | 0 | 0 % | 0 % |
-| **All** | 89 | 42 | 4 | 0 | 25 | 18 | 62 % | 49 % |
+| **All** | 89 | 45 | 3 | 0 | 23 | 18 | 65 % | 52 % |
 <!-- wled-coverage:end -->
 
 Method:
@@ -97,14 +97,14 @@ owning issue for planned rows and the decision for excluded rows.
 | W-STATE-01 | Master power | `on` | supported | `wled_set_state`, `wled_get_state`, `wled_apply_scene` | - | Power rules in TOOL-CONTRACT.md. |
 | W-STATE-02 | Master brightness | `bri` | supported | `wled_set_state`, `wled_get_state`, `wled_apply_scene` | - | Remembered and effective brightness are reported separately. |
 | W-STATE-03 | One-call transition | `tt` | supported | `wled_set_state`, `wled_apply_scene` | - | `transition_ms`, rounded to 100 ms units. |
-| W-STATE-04 | Default transition time | `transition` | partial | `wled_get_state` | - | Read as `default_transition_ms`; not settable. |
+| W-STATE-04 | Default transition time | `transition` | supported | `wled_set_state`, `wled_get_state` | [state-extras](contract/state-extras.md) | Written as `default_transition_ms` (runtime only, not `/json/cfg`); read back in tenths (#239). |
 | W-STATE-05 | Main segment | `mainseg` | partial | `wled_get_state`, `wled_replace_layout` | - | Read; set only implicitly when a layout replacement removes the main segment. |
 | W-STATE-06 | Transition blending style | `bs` | unplanned | - | - | Preserved in saved presets; not settable. |
-| W-STATE-07 | Nightlight | `nl` (`on`, `dur`, `mode`, `tbri`) | unplanned | - | - | - |
+| W-STATE-07 | Nightlight | `nl` (`on`, `dur`, `mode`, `tbri`) | supported | `wled_set_state`, `wled_get_state` | [state-extras](contract/state-extras.md) | Start or cancel; readback checks it is active with the set values, not its progress; configuration defaults are W-CFG-11 (#239). |
 | W-STATE-08 | UDP sync send and groups | `udpn` (`send`, `sgrp`, `rgrp`, `nn`) | unplanned | - | - | Runtime toggles; sync settings are W-CFG-06. |
 | W-STATE-09 | Realtime override and live mode | `lor`, `live` | unplanned | - | - | Realtime input itself is excluded (RT rows). |
 | W-STATE-10 | Device time and effect timebase | `time`, `tb` | unplanned | - | - | - |
-| W-STATE-11 | Advance playlist | `np` | unplanned | - | - | - |
+| W-STATE-11 | Advance playlist | `np` | supported | `wled_set_state` | [state-extras](contract/state-extras.md) | Exclusive and only with a running playlist; applied, the step itself is not individually verifiable (#239). |
 | W-STATE-12 | Ledmap selection | `ledmap` | unplanned | - | - | Uploading ledmap files is W-SYS-05. |
 | W-STATE-13 | Reset to automatic segments | `rSeg` | unplanned | - | - | - |
 

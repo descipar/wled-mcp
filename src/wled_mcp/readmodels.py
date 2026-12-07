@@ -216,6 +216,42 @@ def _matrix_view(
     return None
 
 
+# Plausible seconds left on a nightlight (255 min); shared by the state read and explain.
+NIGHTLIGHT_REM_MAX = 255 * 60
+NIGHTLIGHT_MODE_NAMES = {0: "instant", 1: "fade", 2: "color_fade", 3: "sunrise"}
+
+
+def _nightlight_view(raw: JsonValue, warnings: Collector) -> dict[str, JsonValue]:
+    """Compact nightlight object; missing or malformed fields are null (never guessed)."""
+    base: dict[str, JsonValue] = {
+        "active": None,
+        "duration_minutes": None,
+        "mode": None,
+        "target_brightness": None,
+        "remaining_seconds": None,
+    }
+    if raw is None:
+        return base
+    if not isinstance(raw, dict):
+        warnings.add("State: field 'nl' has an unexpected value; nightlight reported as unknown.")
+        return base
+    active = opt_bool(raw, "on", "Nightlight: ", warnings)
+    mode = opt_int(raw, "mode", "Nightlight: ", warnings, 0, 3)
+    # rem is -1 while inactive; that is not a malformed value.
+    remaining = (
+        None
+        if raw.get("rem") == -1
+        else opt_int(raw, "rem", "Nightlight: ", warnings, 0, NIGHTLIGHT_REM_MAX)
+    )
+    base["active"] = active
+    base["duration_minutes"] = opt_int(raw, "dur", "Nightlight: ", warnings, 1, 255)
+    base["mode"] = None if mode is None else NIGHTLIGHT_MODE_NAMES[mode]
+    base["target_brightness"] = opt_int(raw, "tbri", "Nightlight: ", warnings, 0, 255)
+    # only an active nightlight has seconds left
+    base["remaining_seconds"] = remaining if active else None
+    return base
+
+
 def normalize_state(
     state: JsonValue, info: JsonValue, warnings: Collector
 ) -> tuple[dict[str, JsonValue], dict[str, JsonValue], dict[str, JsonValue], list[str]]:
@@ -302,6 +338,7 @@ def normalize_state(
     preset = opt_int(state, "ps", "State: ", warnings)
     playlist = opt_int(state, "pl", "State: ", warnings)
     main = opt_int(state, "mainseg", "State: ", warnings, 0)
+    nightlight = _nightlight_view(state.get("nl"), warnings)
     state_view: dict[str, JsonValue] = {
         "on": on,
         "brightness": bri,
@@ -310,6 +347,7 @@ def normalize_state(
         "active_preset_id": None if preset is None or preset < 0 else preset,
         "active_playlist_id": None if playlist is None or playlist < 0 else playlist,
         "main_segment": main,
+        "nightlight": nightlight,
         "segments": segments,
     }
 

@@ -14,6 +14,16 @@ this file. Fixes are made for the latest release only. See
   `/json/info` it already reads; `wled_get_palettes` gains the optional `include_colors` (default `false`)
   that adds bounded, cached colour stops from `/json/palx`. Additive; the default responses only gain
   `runtime`. See [read-extras](docs/contract/read-extras.md).
+- **State extras (#239).** `wled_set_state` gains the optional `nightlight` object (start with duration,
+  mode and target brightness, or cancel), `default_transition_ms` (the runtime default transition) and
+  `next_playlist_step`; `wled_get_state` gains `state.nightlight` and `wled_explain_lighting` adds the
+  target brightness and remaining time to `NIGHTLIGHT_ACTIVE`. Nothing is written to configuration or
+  presets. See [state-extras](docs/contract/state-extras.md).
+
+### Changed
+
+- Palette colours (#238 follow-up) keep up to 18 stops per palette (was 16) and a busy controller (HTTP
+  503) is reported as `palx_busy` with a retry hint instead of `palx_malformed`.
 
 ## 0.5.1 - start without an inventory file
 
