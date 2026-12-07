@@ -18,6 +18,7 @@ from wled_mcp.catalogs import (
     UnknownName,
     catalog_items,
     load_catalog,
+    load_palette_colors,
     resolve_name,
 )
 from wled_mcp.client import ClientFailure, Deadline, Endpoint
@@ -69,6 +70,7 @@ from wled_mcp.readmodels import (
     normalize_state,
     read_identity,
     redact_info,
+    runtime_view,
 )
 from wled_mcp.resources import OperationContext, PolledWrite, Resources, SequencePlan, Verdict
 from wled_mcp.room_tools import build_room_operations
@@ -94,6 +96,10 @@ class GetCatalogRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     device_id: str = Field(min_length=1, max_length=64)
     refresh: bool = False
+
+
+class GetPalettesRequest(GetCatalogRequest):
+    include_colors: bool = False
 
 
 class GetEffectsRequest(GetCatalogRequest):
@@ -185,6 +191,7 @@ def _build_read_operations(resources: Resources) -> tuple[Operation, ...]:
         except ClientFailure as failure:
             return _read_failure(resources, name, device_id, failure)
         raw_info, removed = redact_info(as_dict(info))
+        runtime = runtime_view(as_dict(info), warnings)
         # Informational only (TD-21-6): never refuses and never changes other behavior.
         support = compat.firmware_support(firmware["version"])
         tier_warning = compat.support_warning(compat.classify(firmware["version"]))
@@ -195,6 +202,7 @@ def _build_read_operations(resources: Resources) -> tuple[Operation, ...]:
             "capabilities": capabilities,
             "state": view,
             "raw": {"state": state, "info": raw_info, "redacted_info_keys": list(removed)},
+            "runtime": runtime,
             "diagnostics": {
                 "server_version": __version__,
                 "unknown_capabilities": list(unknown),
@@ -245,6 +253,13 @@ def _build_read_operations(resources: Resources) -> tuple[Operation, ...]:
                     view: CatalogView = await load_catalog(
                         context, resources.metadata_cache, kind, arguments["refresh"]
                     )
+                    palette_colors = (
+                        await load_palette_colors(
+                            context, resources.metadata_cache, view, arguments["refresh"]
+                        )
+                        if arguments.get("include_colors")
+                        else None
+                    )
                 device = device_data(device_id)
             except ClientFailure as failure:
                 return _read_failure(resources, name, device_id, failure)
@@ -271,6 +286,16 @@ def _build_read_operations(resources: Resources) -> tuple[Operation, ...]:
                 "count": len(items),
                 "freshness": freshness,
             }
+            if palette_colors is not None:
+                for item in items:
+                    if isinstance(item, dict) and isinstance(item["id"], int):
+                        stops = palette_colors.colors.get(item["id"])
+                        if stops is not None:
+                            item["colors"] = list(stops)
+                data["colors_status"] = palette_colors.status
+                data["colors_reason"] = palette_colors.reason
+                data["colors_source"] = palette_colors.source
+                warnings.extend(palette_colors.warnings)
             if kind == "effects":
                 data["metadata"] = {
                     "status": "available" if entry.fxdata is not None else "unavailable",
@@ -315,10 +340,11 @@ def _build_read_operations(resources: Resources) -> tuple[Operation, ...]:
             group="core",
             description=(
                 "Read the palette catalog with original device IDs and names and freshness. "
+                "include_colors=true adds colour stops. "
                 "Cached per device for a configured time; refresh=true bypasses the cache. "
                 "Read-only."
             ),
-            request_model=GetCatalogRequest,
+            request_model=GetPalettesRequest,
             execute=catalog_operation("palettes"),
             annotations=READ_ONLY,
         ),

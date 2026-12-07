@@ -23,20 +23,20 @@ devices and versions are at most expected.
 ## Figures
 
 <!-- wled-coverage:start -->
-**WLED coverage: 48 %** (42.5 of 89 features). **Planned-scope coverage: 60 %** (42.5 of 71 features, excluded rows removed).
+**WLED coverage: 49 %** (44 of 89 features). **Planned-scope coverage: 62 %** (44 of 71 features, excluded rows removed).
 
 | Area | Features | Supported | Partial | Planned | Unplanned | Excluded | Planned scope | WLED overall |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Master state (STATE) | 13 | 3 | 2 | 0 | 8 | 0 | 31 % | 31 % |
 | Segments (SEG) | 25 | 22 | 0 | 0 | 0 | 3 | 100 % | 88 % |
-| Effects and palettes (CAT) | 6 | 3 | 0 | 0 | 2 | 1 | 60 % | 50 % |
+| Effects and palettes (CAT) | 6 | 4 | 0 | 0 | 1 | 1 | 80 % | 67 % |
 | Presets and playlists (PRESET) | 13 | 8 | 1 | 0 | 3 | 1 | 71 % | 65 % |
-| Information and diagnostics (INFO) | 9 | 4 | 2 | 0 | 3 | 0 | 56 % | 56 % |
+| Information and diagnostics (INFO) | 9 | 5 | 1 | 0 | 3 | 0 | 61 % | 61 % |
 | Configuration (CFG) | 12 | 0 | 0 | 0 | 8 | 4 | 0 % | 0 % |
 | System and maintenance (SYS) | 5 | 0 | 0 | 0 | 0 | 5 | n/a | 0 % |
 | Realtime and streaming (RT) | 5 | 0 | 0 | 0 | 1 | 4 | 0 % | 0 % |
 | Usermods (UM) | 1 | 0 | 0 | 0 | 1 | 0 | 0 % | 0 % |
-| **All** | 89 | 40 | 5 | 0 | 26 | 18 | 60 % | 48 % |
+| **All** | 89 | 42 | 4 | 0 | 25 | 18 | 62 % | 49 % |
 <!-- wled-coverage:end -->
 
 Method:
@@ -145,7 +145,7 @@ owning issue for planned rows and the decision for excluded rows.
 | W-CAT-01 | Effect list | `/json/eff` | supported | `wled_get_effects` | - | Cached per firmware; also the resource `wled://devices/{controller}/effects` (#258). |
 | W-CAT-02 | Effect metadata | `/json/fxdata` | supported | `wled_get_effects` | - | Raw and leniently parsed labels, palette selector, flags and defaults; ID-preserving filters; also the resource `wled://devices/{controller}/effects` (#258). One read-only live probe on one controller (#148). |
 | W-CAT-03 | Palette list | `/json/pal` | supported | `wled_get_palettes` | - | Built-in and gradient palettes; WLED does not list custom palettes there. Also the resource `wled://devices/{controller}/palettes` (#258). |
-| W-CAT-04 | Palette color data | `/json/palx` | unplanned | - | - | - |
+| W-CAT-04 | Palette color data | `/json/palx` | supported | `wled_get_palettes` | [read-extras](contract/read-extras.md) | Opt-in `include_colors=true`; bounded pages and stops, cached; names stay available on firmware without `/json/palx` (#238). |
 | W-CAT-05 | Custom palette upload | `/upload` (`palette<n>.json`) | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "filesystem uploads", applied to palette files by ISSUE-94-DEC-001. |
 | W-CAT-06 | Custom palette removal | `rmcpal` | unplanned | - | - | - |
 
@@ -174,7 +174,7 @@ owning issue for planned rows and the decision for excluded rows.
 | W-INFO-01 | Firmware identity | `/json/info` (`ver`, `vid`, `product`, `brand`, `arch`) | supported | `wled_get_state` | - | - |
 | W-INFO-02 | LED count, segment limit and color capabilities | `/json/info` (`leds.count`, `leds.maxseg`, `leds.lc`, `leds.seglc`, `leds.matrix`; state `seg[].lc`) | supported | `wled_get_state` | - | - |
 | W-INFO-03 | Reachability | `/json/info` | supported | `wled_list_devices`, `cli: wled-mcp doctor` | - | Optional bounded probe. |
-| W-INFO-04 | Runtime diagnostics | `/json/info` (`uptime`, `freeheap`, `wifi`, `fs`) | partial | `wled_get_state` | - | Raw `info` only, not normalized; `mac`, `ip` and `wifi.bssid` are removed. |
+| W-INFO-04 | Runtime diagnostics | `/json/info` (`uptime`, `freeheap`, `wifi`, `fs`) | supported | `wled_get_state` | [read-extras](contract/read-extras.md) | Normalized `runtime` block from the same info read (#238); allowlist only, no ssid, bssid, mac or ip; `mac`, `ip` and `wifi.bssid` stay removed from raw `info`. |
 | W-INFO-05 | Live LED colors | `/json/live`, `/liveview`, WebSocket `lv` | partial | `wled_get_live_snapshot` | [#150](https://github.com/descipar/wled-mcp/issues/150) | Bounded sampled 1D JSON observation; matrices explicitly unmapped, no liveview/WebSocket stream or calibrated-color claim. |
 | W-INFO-06 | Sync nodes | `/json/nodes` | unplanned | - | - | - |
 | W-INFO-07 | Wi-Fi network scan | `/json/net` | unplanned | - | - | - |

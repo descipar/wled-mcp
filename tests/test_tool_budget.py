@@ -30,7 +30,7 @@ TOOL_BUDGET = {
     "wled_get_service_status": 400,
     "wled_get_state": 400,
     "wled_get_effects": 1000,
-    "wled_get_palettes": 400,
+    "wled_get_palettes": 480,  # #238: include_colors option (measured 461, was 370)
     "wled_search_effects": 1750,
     "wled_get_live_snapshot": 650,
     "wled_explain_lighting": 1350,

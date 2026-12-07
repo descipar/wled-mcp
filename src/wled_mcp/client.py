@@ -15,6 +15,8 @@ from pydantic import JsonValue
 from wled_mcp.config import Device, HTTPSettings
 from wled_mcp.models import DomainError, ErrorCode
 
+PALX_MAX_PAGES = 32  # hard cap of /json/palx pages read per request (READ-PAL-02)
+
 
 class Endpoint(Enum):
     INFO = "/json/info"
@@ -22,6 +24,7 @@ class Endpoint(Enum):
     EFFECTS = "/json/eff"
     PALETTES = "/json/pal"
     FXDATA = "/json/fxdata"
+    PALX = "/json/palx"
     PRESETS = "/presets.json"
     LIVE = "/json/live"
 
@@ -125,12 +128,19 @@ class WLEDClient:
         except (ValueError, TypeError, RecursionError, UnicodeError):
             raise ClientFailure("VALIDATION_ERROR", "Invalid or oversized state request.") from None
 
-    async def read(self, device: Device, endpoint: Endpoint, deadline: Deadline) -> JsonValue:
+    async def read(
+        self, device: Device, endpoint: Endpoint, deadline: Deadline, page: int | None = None
+    ) -> JsonValue:
+        """Fixed-endpoint GET. `page` is a server-built index and only valid for PALX."""
         if not isinstance(endpoint, Endpoint):
+            raise ClientFailure("VALIDATION_ERROR", "Unsupported internal endpoint.")
+        if (page is not None) != (endpoint is Endpoint.PALX) or (
+            page is not None and (type(page) is not int or not 0 <= page < PALX_MAX_PAGES)
+        ):
             raise ClientFailure("VALIDATION_ERROR", "Unsupported internal endpoint.")
         for attempt in range(self.settings.read_retries + 1):
             try:
-                return await self._request(device, endpoint, deadline, None)
+                return await self._request(device, endpoint, deadline, None, page)
             except ClientFailure as failure:
                 if not failure.error.read_retryable or attempt == self.settings.read_retries:
                     raise
@@ -158,11 +168,16 @@ class WLEDClient:
         return None
 
     async def _request(
-        self, device: Device, endpoint: Endpoint, deadline: Deadline, body: bytes | None
+        self,
+        device: Device,
+        endpoint: Endpoint,
+        deadline: Deadline,
+        body: bytes | None,
+        page: int | None = None,
     ) -> JsonValue:
         remaining = deadline.remaining()  # an expired deadline sent nothing: not an observation
         try:
-            value = await self._exchange(device, endpoint, remaining, body)
+            value = await self._exchange(device, endpoint, remaining, body, page)
         except ClientFailure as failure:
             # A rejected address (CONFIG_ERROR) never reached the device either.
             if failure.error.code != "CONFIG_ERROR":
@@ -179,9 +194,15 @@ class WLEDClient:
                 pass  # a diagnostics fault must never change the outcome of a request
 
     async def _exchange(
-        self, device: Device, endpoint: Endpoint, remaining: float, body: bytes | None
+        self,
+        device: Device,
+        endpoint: Endpoint,
+        remaining: float,
+        body: bytes | None,
+        page: int | None = None,
     ) -> JsonValue:
         label = endpoint.label
+        url = device.base_url + endpoint.value + ("" if page is None else f"?page={page}")
         timeout = httpx.Timeout(
             remaining, connect=min(remaining, self.settings.connect_timeout_seconds)
         )
@@ -189,7 +210,7 @@ class WLEDClient:
             with anyio.fail_after(remaining):
                 async with self.http.stream(
                     "GET" if body is None else "POST",
-                    device.base_url + endpoint.value,
+                    url,
                     content=body,
                     headers=self._request_headers(endpoint, body),
                     timeout=timeout,
@@ -221,6 +242,13 @@ class WLEDClient:
                     validate_json(value)
                     if endpoint is Endpoint.LIVE:
                         validate_live(value)
+                    elif endpoint is Endpoint.PALX:
+                        if (
+                            not isinstance(value, dict)
+                            or not isinstance(value.get("p"), dict)
+                            or type(value.get("m")) is not int
+                        ):
+                            raise ValueError("Expected palette color page")
                     elif endpoint in {Endpoint.INFO, Endpoint.STATE, Endpoint.PRESETS}:
                         if not isinstance(value, dict):
                             raise ValueError("Expected object")
