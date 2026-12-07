@@ -498,12 +498,15 @@ def build_set_state_plan(request: SetStateRequest, state_view: dict[str, JsonVal
     if request.next_playlist_step:
         payload["np"] = True
 
-    # Expected postcondition. Every master write sends ``on`` explicitly or a
-    # power-coupled ``bri``, so the resolved power is always verified: a silent
-    # power flip is a mismatch, never a verified success (``ISSUE-52-DEC-001``).
+    # Expected postcondition. Every master write that sends ``on`` or a
+    # power-coupled ``bri`` verifies the resolved power: a silent power flip is a
+    # mismatch, never a verified success (``ISSUE-52-DEC-001``). Nightlight-only and
+    # default-transition-only requests keep that check. A playlist advance sends no
+    # ``on`` and the next entry's preset may legitimately switch the master power,
+    # so power is not checked there (STATEX-05: only ``pl`` is verified).
     # For ``bri=0`` the resolved power is off; remembered brightness is kept
     # (readback may still show the previous nonzero value).
-    expect_on: bool = resolved_on
+    expect_on: bool | None = None if request.next_playlist_step else resolved_on
     expect_brightness = request.brightness if request.brightness is not None else None
     targeted_compensation: list[JsonValue] = [{"on": False}] if compensate_off else []
 

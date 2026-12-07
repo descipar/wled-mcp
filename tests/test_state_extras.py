@@ -110,7 +110,13 @@ async def test_nightlight_start_on_an_off_master_is_rejected(tmp_path):
 async def test_next_playlist_step_is_exclusive(tmp_path):
     router = fleet(state=make_state(pl=2, ps=4))
     async with open_resources(tmp_path, router) as resources:
-        for extra in ({"on": True}, {"brightness": 5}, {"transition_ms": 500}):
+        for extra in (
+            {"on": True},
+            {"brightness": 5},
+            {"transition_ms": 500},
+            {"default_transition_ms": 500},
+            {"nightlight": {"on": False}},
+        ):
             result = await call_set_state(resources, next_playlist_step=True, **extra)
             assert result.error.code == "VALIDATION_ERROR"
             assert "cannot be combined" in result.error.message
@@ -248,6 +254,29 @@ async def test_next_playlist_step_sends_np_and_labels_limited_verification(tmp_p
         "verification": "applied_step_not_individually_verifiable",
     }
     assert any("not individually verifiable" in text for text in live.data["postconditions"])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (make_state(pl=2, ps=4, on=True), make_state(pl=2, ps=5, on=False)),
+        (make_state(pl=2, ps=4, on=False), make_state(pl=2, ps=5, on=True)),
+        (make_state(pl=2, ps=4, on=True), make_state(pl=-1, ps=7, on=False)),
+    ],
+)
+async def test_next_playlist_step_that_changes_master_power_is_ok(tmp_path, before, after):
+    router = fleet(state=before)
+
+    def step(request):
+        router.set(DESK, "/json/state", after)
+        return httpx.Response(200, json={"success": True})
+
+    router.set_post(DESK, "/json/state", step)
+    async with open_resources(tmp_path, router) as resources:
+        result = await call_set_state(resources, next_playlist_step=True)
+    assert result.ok, (result.application, result.error)
+    assert len(posts(router)) == 1
 
 
 @pytest.mark.anyio
