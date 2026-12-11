@@ -22,6 +22,8 @@ this file. Fixes are made for the latest release only. See
 
 ### Changed
 
+- `wled_set_state` rejects a `fade`, `instant` or `color_fade` nightlight start whose `target_brightness` equals the
+  current brightness before any write (the firmware ends such a nightlight at once); `sunrise` is not affected (#239).
 - Palette colours (#238 follow-up) keep up to 18 stops per palette (was 16) and a busy controller (HTTP
   503) is reported as `palx_busy` with a retry hint instead of `palx_malformed`.
 

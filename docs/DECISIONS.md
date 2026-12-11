@@ -90,6 +90,7 @@ and handed off/committed through the current branch and PR workflow.
 | DEC-039 | Workflow / branches | No long-lived milestone branch: short-lived feature branches merge into `main` one PR at a time; `main` is the integration line (green, not necessarily release-ready) and users receive a release tag on a reviewed `main` commit. Non-standalone changes are split or kept behind an off-by-default option. | Confirmed owner statement, main session, 2026-11-18; see [DEC-039](#dec-039--main-is-the-integration-line-releases-are-tags) |
 | DEC-040 | Project / roadmap | The M8 release is published as 0.4.1; the owner counts it as satisfying DEC-030 item 1 for M8 (no waiver). Applies to this release only, not a rule for patch numbers. | Confirmed owner answer, main session, 2026-11-21; see [DEC-040](#dec-040--release-041-counts-as-the-dec-030-release-for-m8) |
 | DEC-041 | Workflow / parallelism | When the owner commissions a milestone or several issues at once, the coordinator derives the parallel plan itself (dependency/hotspot analysis, at most two implementation tracks in isolated worktrees, serial where coupled) and starts it without asking back. Owner gates and per-PR safety rules are unchanged. | Owner request, main session, 2026-11-26; see [DEC-041](#dec-041--coordinator-plans-and-starts-parallel-issue-batches) |
+| DEC-042 | Project / roadmap | Milestone M10 is closed without its own minor release: the owner waives DEC-030 item 1 for M10. Its work (#238, #239) ships with the next minor release and stays under Unreleased in the changelog until then; the README marks it "not yet released". Applies to M10 only. | Confirmed owner statement relayed by the coordinator, 2026-12-11; see [DEC-042](#dec-042--m10-closes-without-its-own-release) |
 
 These seed entries restate decisions already present in the current project
 discussion/rules; they do not claim a separate human GitHub approval comment.
@@ -549,6 +550,17 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 - Scope: the M8 release 0.4.1 only. Not a general rule that a patch number may carry a minor
   release's content; later milestones follow DEC-030 as written.
 
+### DEC-042 — M10 closes without its own release
+
+- Status: active project decision, M10 only.
+- Source: owner statement relayed by the coordinator, 2026-12-11 (English paraphrase of the relay, no
+  verbatim quote): the DEC-030 release is waived for M10.
+- Decision: the owner waives DEC-030 item 1 for M10. Its work (#238 runtime diagnostics and palette
+  colours, #239 state extras) ships with the next minor release and stays under Unreleased in the
+  changelog; the README marks it "not yet released". M10 closes once #238 and #239 are closed and this
+  record is merged. Scope: M10 only; tag, GitHub release, PyPI and registry publication stay owner-gated
+  (DEC-023, DEC-030).
+
 ### DEC-039 — `main` is the integration line, releases are tags
 
 - Status: active workflow decision, global.
@@ -729,8 +741,10 @@ delegated decision (not a human decision). Details are in the linked files.
   2026-11-30) and [ISSUE-307-DEC-002](decisions/m7-m8.md) (its design details, owner-confirmed).
 - M10: [ISSUE-239-DEC-001](decisions/m10.md) (state extras API shape and conservative rules;
   coordinator-accepted technical defaults, not an owner decision);
+  [ISSUE-239-DEC-003](decisions/m10.md) (owner, reject a nightlight whose target equals the current brightness);
   [ISSUE-238-DEC-001](decisions/m10.md) and [ISSUE-239-DEC-002](decisions/m10.md) (human, bounded
-  selected-controller live runs of 2026-12-11).
+  selected-controller live runs of 2026-12-11); [ISSUE-239-DEC-002](decisions/m10.md) is acknowledged for the
+  between-runs continuation by [ISSUE-239-DEC-004](decisions/m10.md) (human).
 
 ## Still unresolved
 

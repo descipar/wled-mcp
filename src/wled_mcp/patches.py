@@ -631,6 +631,13 @@ def _nightlight_plan(
     mode = nl.mode or "fade"
     if mode == "sunrise" and nl.duration_minutes > SUNRISE_MAX_MINUTES:
         raise _fail(f"A sunrise nightlight lasts at most {SUNRISE_MAX_MINUTES} minutes.")
+    if mode != "sunrise" and nl.target_brightness == current_brightness:
+        # The firmware ends such a nightlight at once (colorUpdated, ISSUE-239-DEC-003).
+        raise _fail(
+            f"A {mode} nightlight whose target_brightness equals the current brightness "
+            f"({current_brightness}) cannot run: the firmware ends it at once. Choose a "
+            "different target_brightness or use mode 'sunrise'."
+        )
     wire_mode = NIGHTLIGHT_MODES[mode]
     wire: dict[str, JsonValue] = {
         "on": True,

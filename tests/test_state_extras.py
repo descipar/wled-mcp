@@ -107,6 +107,34 @@ async def test_nightlight_start_on_an_off_master_is_rejected(tmp_path):
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("mode", [None, "instant", "fade", "color_fade"])
+async def test_nightlight_target_equal_to_current_brightness_is_rejected(tmp_path, mode):
+    """The firmware ends such a nightlight at once (ISSUE-239-DEC-003): refuse before any write."""
+    router = fleet(state=make_state(bri=128))
+    start = {"on": True, "duration_minutes": 5, "target_brightness": 128}
+    if mode is not None:
+        start["mode"] = mode
+    async with open_resources(tmp_path, router) as resources:
+        live = await call_set_state(resources, nightlight=start)
+        dry = await call_set_state(resources, nightlight=start, dry_run=True)
+    for result in (live, dry):
+        assert result.error.code == "VALIDATION_ERROR" and result.application == "not_attempted"
+        assert "equals the current brightness (128)" in result.error.message
+        assert "different target_brightness" in result.error.message
+    assert router.method_counts()["POST"] == 0
+
+
+@pytest.mark.anyio
+async def test_sunrise_nightlight_may_target_the_current_brightness(tmp_path):
+    router = fleet(state=make_state(bri=128))
+    applying(router)
+    start = {"on": True, "duration_minutes": 5, "mode": "sunrise", "target_brightness": 128}
+    async with open_resources(tmp_path, router) as resources:
+        result = await call_set_state(resources, nightlight=start)
+    assert result.ok and len(posts(router)) == 1
+
+
+@pytest.mark.anyio
 async def test_next_playlist_step_is_exclusive(tmp_path):
     router = fleet(state=make_state(pl=2, ps=4))
     async with open_resources(tmp_path, router) as resources:
