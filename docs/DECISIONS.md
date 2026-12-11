@@ -727,6 +727,10 @@ delegated decision (not a human decision). Details are in the linked files.
   the target design; implementation not scheduled in M9, a spike comes first).
 - Backlog: [ISSUE-307-DEC-001](decisions/m7-m8.md) (start without an inventory file; owner decision,
   2026-11-30) and [ISSUE-307-DEC-002](decisions/m7-m8.md) (its design details, owner-confirmed).
+- M10: [ISSUE-239-DEC-001](decisions/m10.md) (state extras API shape and conservative rules;
+  coordinator-accepted technical defaults, not an owner decision);
+  [ISSUE-238-DEC-001](decisions/m10.md) and [ISSUE-239-DEC-002](decisions/m10.md) (human, bounded
+  selected-controller live runs of 2026-12-11).
 
 ## Still unresolved
 
@@ -749,5 +753,3 @@ Requirements analysis reports actual dependency readiness under the existing iss
    changes; do not retain PASS for an outdated contract or candidate.
 6. At handoff or resume, reload applicable entries and status. If saving is unavailable, report
    the exact unsaved decision; a future session cannot recall it automatically.
-- M10: [ISSUE-239-DEC-001](decisions/m10.md) (state extras API shape and conservative rules;
-  coordinator-accepted technical defaults, not an owner decision).

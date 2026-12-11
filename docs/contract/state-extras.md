@@ -42,7 +42,7 @@ without a warning; a malformed `nl` or value gives `null` for it
 and one warning, never an exception. `remaining_seconds` (plausible 0 to 15300, one shared bound for the state read and the explain indicator
 `state.nl.rem`) is `null` when the nightlight is inactive (the
 firmware reports `-1`) or unreadable. `dur`, `mode` and `tbri` echo the last set values while inactive
-(source-derived; to be confirmed on a controller). `transition` is read in tenths and reported as
+(confirmed on a controller, 2026-12-11). `transition` is read in tenths and reported as
 `default_transition_ms` = tenths x 100.
 
 `wled_explain_lighting`: `NIGHTLIGHT_ACTIVE` keeps its confidence (medium). With the new bounded integer
@@ -59,3 +59,9 @@ plan carries a warning (not a rejection, the write is unchanged) when a start is
 power" postcondition because the power is not verified there. The runtime default transition and nightlight are not persisted. Out of
 scope: `mainseg`, `lor`, configuration defaults (`/json/cfg` `nl`, `tr`), scenes carrying these fields,
 writing presets or playlists. The signal manager already refuses an active nightlight.
+
+Known gap (live finding, 2026-12-11, [validation](../validation/m10.md#live-run-record-issue-239-2026-12-11)):
+for `instant`, `fade` and `color_fade` the firmware deactivates a nightlight at once when its
+`target_brightness` equals the current brightness (`colorUpdated`, [SOURCES.md](../SOURCES.md)). The request is
+accepted but never runs, so the readback ends as `VERIFICATION_MISMATCH` / `unknown`. Choose a different target
+until the handling is decided (reject before the write, warn in the plan, or keep as documented).
