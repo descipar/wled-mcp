@@ -15,7 +15,7 @@ per-issue files.
 | [m3-m6.md](m3-m6.md) | #128, #130, #134, #147, #150, #151 |
 | [m7-m8.md](m7-m8.md) | #183, #198, #200 to #204, #236, #237, #258, #307 |
 | [workflow.md](workflow.md) | #292 |
-| [m10.md](m10.md) | #239 |
+| [m10.md](m10.md) | #238, #239 |
 
 Use [the decision template](../agent-workflow/decision.template.md) and stable
 IDs such as `ISSUE-10-DEC-001`. Keep entries chronological within a section and mark
