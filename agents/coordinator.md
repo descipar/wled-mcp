@@ -89,6 +89,13 @@ instead of matrices, add no optional polish or tests beyond what the change need
 carry nits to the next PR, and fold small follow-ups of the same release path into the open
 PR. Safety gates (hardware, publication, human merge) stay unchanged.
 
+Records from owner answers: before asking for or performing a merge, check whether the
+owner's latest answers (decision records, acknowledgements, release waivers, roadmap rows,
+README currency) produce record or doc changes that belong with the open PR. Add them to
+that PR, give the docs-only delta a light re-check of the new head, and merge once. Do not
+merge first and then open a second docs-only PR for the leftovers; a separate PR is right
+only when the related PR is already merged or the change is unrelated to it.
+
 Proportionate review (DEC-022): a PASS (nits allowed) without must-fix is
 mergeable; carry nits and optional should-fix items into the next PR and list them
 there. Start a correction round only for must-fix items or should-fix items about
