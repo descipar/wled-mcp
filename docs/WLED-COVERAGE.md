@@ -100,7 +100,7 @@ owning issue for planned rows and the decision for excluded rows.
 | W-STATE-04 | Default transition time | `transition` | supported | `wled_set_state`, `wled_get_state` | [state-extras](contract/state-extras.md) | Written as `default_transition_ms` (runtime only, not `/json/cfg`); read back in tenths (#239). |
 | W-STATE-05 | Main segment | `mainseg` | partial | `wled_get_state`, `wled_replace_layout` | - | Read; set only implicitly when a layout replacement removes the main segment. |
 | W-STATE-06 | Transition blending style | `bs` | unplanned | - | - | Preserved in saved presets; not settable. |
-| W-STATE-07 | Nightlight | `nl` (`on`, `dur`, `mode`, `tbri`) | supported | `wled_set_state`, `wled_get_state` | [state-extras](contract/state-extras.md) | Start or cancel; readback checks it is active with the set values, not its progress; configuration defaults are W-CFG-11 (#239). |
+| W-STATE-07 | Nightlight | `nl` (`on`, `dur`, `mode`, `tbri`) | supported | `wled_set_state`, `wled_get_state` | [state-extras](contract/state-extras.md) | Start or cancel; a non-sunrise target equal to the current brightness is rejected (the firmware ends it at once); readback checks it is active with the set values, not its progress; configuration defaults are W-CFG-11 (#239). |
 | W-STATE-08 | UDP sync send and groups | `udpn` (`send`, `sgrp`, `rgrp`, `nn`) | unplanned | - | - | Runtime toggles; sync settings are W-CFG-06. |
 | W-STATE-09 | Realtime override and live mode | `lor`, `live` | unplanned | - | - | Realtime input itself is excluded (RT rows). |
 | W-STATE-10 | Device time and effect timebase | `time`, `tb` | unplanned | - | - | - |
