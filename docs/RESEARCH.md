@@ -91,3 +91,4 @@ Implementation requires its own owner instruction under the normal workflow.
 ## Reports
 
 - [2026-11-25](research/2026-11-25.md): first full run (five known projects, adjacent leads, bounded search for new direct servers; one new direct alternative, one pending proposal). The earlier baseline (2026-11-19) remains in SOURCES.md.
+- [2026-12-12](research/2026-12-12.md): update pass (six direct alternatives, adjacent leads, bounded search, WLED firmware and MCP spec/SDK check); no new direct alternative, no proposal.
