@@ -745,6 +745,8 @@ delegated decision (not a human decision). Details are in the linked files.
   [ISSUE-238-DEC-001](decisions/m10.md) and [ISSUE-239-DEC-002](decisions/m10.md) (human, bounded
   selected-controller live runs of 2026-12-11); [ISSUE-239-DEC-002](decisions/m10.md) is acknowledged for the
   between-runs continuation by [ISSUE-239-DEC-004](decisions/m10.md) (human).
+- M11 (Workflow hardening): [ISSUE-278-DEC-001](decisions/m11.md) (review report as a PR comment;
+  coordinator-accepted technical defaults, not an owner decision).
 
 ## Still unresolved
 
