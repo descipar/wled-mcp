@@ -42,6 +42,14 @@ budget). The implementer makes these updates in the same PR without a separate o
 approval; a missing or wrong update is a should-fix, wording or length polish is a nit.
 Skip this check for changes without user-visible effect.
 
+The coordinator posts your report as a PR comment bound to the reviewed SHA
+(docs/AGENT-WORKFLOW.md, "Review report comment"); you do not post it and do not
+use the GitHub review API. Write the report so it can be posted verbatim: start
+with the template fields, state the reviewer model as passed in your delegation
+or self-reported (`unknown` if neither; never invent it; it is a claim, not
+proof), and list commands repo-relative, without absolute local paths, user or
+host names, secrets or device addresses.
+
 Use docs/agent-workflow/review.template.md. Record full reviewed SHA, requirements
 reference, actual commands/results, acceptance coverage and unrun checks. Findings
 need priority, file/line when available, trigger, impact and reproduction evidence.
