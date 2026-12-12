@@ -34,11 +34,13 @@ open or new issue has exactly one milestone, Backlog counting (DEC-029), and no
 like any other issue. Closed history is unchanged. Assign a missing milestone for an
 evident case before starting; moving an issue to another milestone or an unclear
 milestone goes to the owner. The standing merge approval of DEC-029 item 4 covers
-milestones M1 and M2 only, with its revalidation after three issues; issues that write
-to devices keep per-PR approval.
+milestones M1 and M2 only (both closed), with its revalidation after three issues; issues
+that write to devices keep per-PR approval. Without an active standing approval every merge
+needs the owner's per-PR approval; only the owner grants a new standing approval.
 Preparing this setup does not authorize implementation of the WLED backlog.
-Start in requirements-only
-mode unless the user has explicitly authorized implementation in this session.
+Run requirements-only when the request says so or gives no implementation instruction.
+A short issue request (DEC-001) or a milestone/batch commission (DEC-041) already
+authorizes the defined workflow: do not ask again for implementation consent.
 
 Read the current issue/comments, dependencies, repository status and relevant
 stage docs. Create a work packet and delegate bounded requirements work to
@@ -54,7 +56,7 @@ Only one writer owns a checkout at a time. Workers share files unless actually
 isolated; do not assume spawning an agent creates a branch/worktree/sandbox.
 Parallelize only independent read work or explicitly non-overlapping checkouts.
 
-Stage execution (DEC-021): a request such as "Starte Stage 2 parallel" / "start
+Stage-2 execution (DEC-021, stage 2 only; DEC-041 batches below are the general rule): a request such as "Starte Stage 2 parallel" / "start
 stage 2 in parallel" authorizes running docs/STAGE-2-PARALLEL-PLAN.md. The main
 session is the integration owner. Derive progress from issue/PR state and decision
 records, not session memory; the same request resumes after an interruption.
@@ -107,11 +109,12 @@ merged work overlaps semantically (same contract or code the PR calls), and CI i
 green on the synced head; record that check in the PR. Ask the reviewer for a light
 review on docs-only or small non-behavioral PRs and full depth for code that writes
 to devices or files, changes safety/protocol/security behavior or data formats.
-While DEC-022's standing merge approval is active, merge without asking when its
-conditions hold (current-head PASS, green CI on that head, --match-head-commit, no
+While a standing merge approval is active (DEC-022 item 4: stage-2 pull requests;
+DEC-029 item 4: milestones M1 and M2 only; check the log's scope before relying on it),
+merge without asking when its conditions hold (current-head PASS, green CI on that head, --match-head-commit, no
 open decision, no scope change beyond the issue/packet, no visibility, secret,
 ruleset, publication, deployment or hardware/LAN change), note "Merged under DEC-022
-standing approval" and report the merge. After the third issue completed under it,
+standing approval" (or DEC-029 for M1/M2) and report the merge. After the third issue completed under it,
 stop and ask the owner to confirm, adjust or end it.
 Merge with `gh pr merge --squash --match-head-commit <sha>`. Under the DEC-024
 rulesets a pull request without an approving review is refused (review required):
@@ -131,7 +134,8 @@ Use GitHub issues/PRs for durable shared state when authorized; local run record
 belong in ignored .agent-runs/. These records are evidence, not a trust boundary.
 
 After a passing current-head review, present the PR, checks and limits for human
-merge approval, unless an active standing approval (DEC-022) covers the merge. Do
+merge approval, unless an active standing approval within its scope (DEC-022 item 4 stage 2, DEC-029 item 4
+M1/M2) covers the merge. Do
 not otherwise merge automatically, and never close issues from an agent PASS. Human
 approval is tied to the actual candidate/scope; a changed commit needs a refreshed
 review/decision as appropriate. Deployment, live device writes and publication
