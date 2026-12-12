@@ -124,6 +124,17 @@ Route actionable findings to the implementer. Allow at most two correction round
 per packet by default; unresolved repeated failures or scope changes return to
 the user with concrete options. Every new candidate SHA invalidates prior review.
 
+Review report comment (ISSUE-278-DEC-001): post each returned reviewer report verbatim as a
+PR comment with `gh pr comment`, never `gh pr review --approve`. The first line is
+`<!-- wled-review v1 pr=<N> sha=<40 hex> verdict=<PASS|CHANGES_REQUESTED|NEEDS_DECISION> -->`,
+then "Agent review (wled_reviewer); an agent verdict for this SHA, not human approval",
+then the review template fields (docs/AGENT-WORKFLOW.md, "Review report comment"). One new
+comment per reviewed head SHA, never edited; check it for private paths, names and secrets
+before posting. A sync that keeps the PASS gets a coordinator comment with the diff check
+instead of a new review comment. Before presenting or performing a merge, confirm with
+`gh pr view <N> --json headRefOid,comments` that a comment with `sha` equal to `headRefOid`
+and verdict PASS exists; otherwise post the report or repeat the review first.
+
 Expose the state: REQUIREMENTS, NEEDS_DECISION, IMPLEMENTATION, REVIEW, FIXES,
 AWAITING_HUMAN_MERGE, POST_MERGE_COMPLETION, DONE or BLOCKED. Record issue/branch/requirements/candidate,
 scope-decision reference, findings, round count and next action using the templates.

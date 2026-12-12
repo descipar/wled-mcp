@@ -66,7 +66,7 @@ flowchart TD
 1. Read the issue, comments, dependencies and docs; derive milestone context from the issue.
 2. The requirements agent writes a bounded packet identifying behavior decisions, not extra approval gates; accepted scope is reused.
 3. The implementer owns one branch/checkout and adds meaningful tests. Missing device inventory does not block mockable work.
-4. After a candidate is committed, freeze its writes and review its full SHA. The reviewer inspects the diff and runs relevant checks; extra reproducers come back as patches, and the reviewer does not repair production code.
+4. After a candidate is committed, freeze its writes and review its full SHA. The reviewer inspects the diff and runs relevant checks; extra reproducers come back as patches, and the reviewer does not repair production code. The coordinator posts the report on the PR as a comment bound to that SHA (see "Review report comment").
 5. Route findings back for at most two correction rounds, then return findings/options to the maintainer. Never weaken requirements or remove tests to obtain PASS.
 6. Review and merge decisions refer to the actual candidate; new commits invalidate the review. No automatic merge from an agent verdict, except under an owner-granted standing approval and its conditions (DEC-022 item 4). With the DEC-024 rulesets the squash merge uses `--admin` (the owner's bypass), only for an owner-approved or covered merge.
 7. After verified merge, hand off to `wled_completion`; DONE needs full current acceptance and verified issue body/state. A merged PR alone is insufficient.
@@ -83,6 +83,17 @@ Implements [issue #34](https://github.com/descipar/wled-mcp/issues/34), PM-01 to
 - **PM-05/06:** Runs in an active session that observes the merge; no watcher or automatic merge exists. If the session ends, preserve a resumable handoff. Missing access or unverifiable state yields BLOCKED/NEEDS_DECISION, never DONE.
 
 Results: COMPLETED, INCOMPLETE, NEEDS_DECISION or BLOCKED; only COMPLETED with final readback lets the coordinator record DONE.
+
+## Review report comment
+
+[ISSUE-278-DEC-001](decisions/m11.md). Every reviewed PR carries the reviewer's report as a PR comment, so the reviewed SHA, the reviewer model and the commands actually run can be checked from the PR page.
+
+- **Who posts:** the coordinator posts the reviewer's returned report verbatim with `gh pr comment`. The reviewer stays read-only and does not post, approve or impersonate a human reviewer. Only comments are used, never `gh pr review --approve` (the DEC-024 review requirement stays human).
+- **Format:** the first line is `<!-- wled-review v1 pr=<N> sha=<40 hex> verdict=<PASS|CHANGES_REQUESTED|NEEDS_DECISION> -->`, then the line "Agent review (wled_reviewer); an agent verdict for this SHA, not human approval", then the fields of the [review template](agent-workflow/review.template.md). The marker grammar matches the `wled-handoff v1` comment.
+- **One comment per reviewed head SHA, never edited:** a fix round or a changed head gets a new review comment. Older comments stay as history; a comment whose `sha` differs from the current head is stale by construction. A sync that keeps the PASS under DEC-022 gets a coordinator comment with the diff check instead of a new review comment.
+- **Reviewer model:** taken from the delegation (in Claude Code the explicit Opus of DEC-008) or self-reported, `unknown` if neither. It is a claim, not proof.
+- **Privacy:** commands are written repo-relative; no absolute local paths, user or host names, secrets, device addresses or inventory details.
+- **Merge check:** before presenting or performing a merge the coordinator confirms with `gh pr view <N> --json headRefOid,comments` that a comment with `sha` equal to `headRefOid` and verdict `PASS` exists. A missing or stale comment blocks the merge request until the report is posted or the review is repeated. No script enforces this (DEC-028); PRs reviewed before adoption are not backfilled.
 
 ## Shared files, parallel work and branches
 
