@@ -10,6 +10,7 @@
 - Applicable decision IDs / log commit and issue-specific file references:
 - Newly answered questions saved / superseded entries / propagation to roles:
 - Dependencies ready / evidence:
+- Review depth forecast (the reviewer derives the binding depth from the diff paths; see "Reviewer independence" in docs/AGENT-WORKFLOW.md):
 - Scope exclusions:
 - README impact (affected section or "README unaffected"):
 - Assigned checkout / branch / writer-owned paths:

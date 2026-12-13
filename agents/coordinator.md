@@ -105,9 +105,12 @@ behavior, safety, data loss or factually wrong docs. After syncing main, keep th
 PASS yourself when the branch's own diff under src/, tests/ and scripts/ equals the
 reviewed one, other differences are doc conflict resolutions or wording, no newly
 merged work overlaps semantically (same contract or code the PR calls), and CI is
-green on the synced head; record that check in the PR. Ask the reviewer for a light
-review on docs-only or small non-behavioral PRs and full depth for code that writes
-to devices or files, changes safety/protocol/security behavior or data formats.
+green on the synced head; record that check in the PR. The reviewer derives
+the binding depth from the diff paths (ISSUE-279-DEC-001): light for docs-only or small
+non-behavioral PRs, full for code that writes to devices or files, changes
+safety/protocol/security behavior or data formats. The packet carries only a depth
+forecast, and a delegation prompt may ask for a deeper review but never states a lower
+depth as an instruction; if forecast and derived depth differ, adjust the packet note.
 While a standing merge approval is active (DEC-022 item 4: stage-2 pull requests;
 DEC-029 item 4: milestones M1 and M2 only; check the log's scope before relying on it),
 merge without asking when its conditions hold (current-head PASS, green CI on that head, --match-head-commit, no
@@ -136,10 +139,19 @@ comment per reviewed head SHA, never edited. Workflow comment markers share the 
 paths, names and secrets before posting; if it has any, return it to the reviewer for a
 cleaned version instead of editing it yourself. A sync that keeps the PASS gets a
 coordinator comment with the diff check instead of a new review comment, marked
-`<!-- wled-review v1 pr=<N> sha=<synced 40 hex> verdict=PASS reviewed=<reviewed 40 hex> kind=sync -->`.
+`<!-- wled-review v1 pr=<N> sha=<synced 40 hex> verdict=PASS reviewed=<reviewed 40 hex> type=sync -->`.
 Before presenting or performing a merge, confirm with `gh pr view <N> --json headRefOid,comments`
-that a review comment or a `kind=sync` comment with `sha` equal to `headRefOid` and verdict
-PASS exists; otherwise post the report or repeat the review first.
+that a review comment or a `type=sync` comment with `sha` equal to `headRefOid` and verdict
+PASS exists; for a `type=sync` comment a review comment with `sha` equal to its `reviewed` and
+verdict PASS must also exist, and `reviewed` names the last reviewed SHA, not an earlier synced
+head. Otherwise post the report or repeat the review first.
+
+Optional cross-check (ISSUE-279-DEC-001, docs/AGENT-WORKFLOW.md, "Reviewer independence"): on
+owner request, or as your recommendation for a full-depth PR that writes to devices or files or
+changes safety, protocol or data formats when a second client or model is available, the same
+full SHA and requirements reference go to a second `wled_reviewer` run in a different client or
+model without the first verdict; post its report as its own comment with its own model field.
+No hidden CLI/API launch: if no such session exists, say so and never claim a cross-check.
 
 Expose the state: REQUIREMENTS, NEEDS_DECISION, IMPLEMENTATION, REVIEW, FIXES,
 AWAITING_HUMAN_MERGE, POST_MERGE_COMPLETION, DONE or BLOCKED. Record issue/branch/requirements/candidate,
