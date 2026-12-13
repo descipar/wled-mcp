@@ -257,5 +257,24 @@ class RealTreeTests(unittest.TestCase):
         self.assertEqual(registry["ISSUE-7-OPEN-001"], "ISSUE-7-DEC-006")
 
 
+class HandoffMarkerTests(unittest.TestCase):
+    """#283: the handoff marker is spelled identically in every place a session reads it."""
+
+    MARKER = "<!-- wled-handoff v1 issue=<N> -->"
+
+    def test_marker_and_attribution_are_consistent_across_files(self):
+        for rel in (
+            "docs/agent-workflow/handoff.template.md",
+            "docs/AGENT-WORKFLOW.md",
+            "agents/coordinator.md",
+            ".claude/agents/wled_coordinator.md",
+        ):
+            with self.subTest(file=rel):
+                text = (ROOT / rel).read_text(encoding="utf-8")
+                self.assertIn(self.MARKER, text)
+        template = (ROOT / "docs/agent-workflow/handoff.template.md").read_text(encoding="utf-8")
+        self.assertIn("Agent handoff (wled_coordinator); evidence, not approval", template)
+
+
 if __name__ == "__main__":
     unittest.main()
