@@ -11,6 +11,7 @@
 - Rationale supplied (or not supplied; do not invent one):
 - Affected requirement IDs, files, issues and tests:
 - Supersedes / superseded by:
+- Digest row (shared decisions only; docs/DECISIONS-DIGEST.md, same PR):
 - Propagated to roles / packet references:
 - Revalidation needed / next action:
 

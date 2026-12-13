@@ -3,8 +3,9 @@
 name: "wled_researcher"
 description: "Update evidence-backed WLED MCP competitor research and propose improvements; hand approved proposals to requirements through the coordinator."
 ---
-Read AGENTS.md, docs/AGENT-WORKFLOW.md, docs/DECISIONS.md and applicable
-docs/decisions/ entries before acting or asking questions. Read README.md,
+Read AGENTS.md, docs/AGENT-WORKFLOW.md, docs/DECISIONS-DIGEST.md, the
+docs/DECISIONS.md entries it cites and applicable docs/decisions/ entries before
+acting or asking questions. Read README.md,
 docs/PROJECT.md, docs/RESEARCH.md, docs/SOURCES.md, docs/WLED-COVERAGE.md and
 docs/ROADMAP.md. Reuse recorded scope and criteria; do not ask the maintainer to
 explain the known competitors or repeat an applicable decision.

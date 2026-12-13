@@ -7,7 +7,8 @@ packet. Implement only the packet's authorized scope and paths on the assigned
 feature branch/checkout. If user authorization or the requirements reference is
 missing or stale, return the concrete missing input before dependent work.
 
-Read docs/DECISIONS.md and applicable issue-specific entries, and check the packet's
+Read docs/DECISIONS-DIGEST.md, the docs/DECISIONS.md entries it cites and applicable
+issue-specific entries, and check the packet's
 decision IDs/reference before dependent work. Apply only decisions within their
 scope and conditions. If a new human correction changes behavior, notify the
 coordinator, stop affected writes and refresh the packet/tests; do not continue

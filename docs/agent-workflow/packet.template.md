@@ -7,7 +7,7 @@
 - Requirements reference (full commit SHA; document paths; any uncommitted patch hash):
 - Authorized scope (requirements-only or implementation; concrete user decision reference):
 - Material decisions already accepted / open:
-- Applicable decision IDs / log commit and issue-specific file references:
+- Applicable decision IDs / log commit, digest read (docs/DECISIONS-DIGEST.md) and issue-specific file references:
 - Newly answered questions saved / superseded entries / propagation to roles:
 - Dependencies ready / evidence:
 - Review depth forecast (the reviewer derives the binding depth from the diff paths; see "Reviewer independence" in docs/AGENT-WORKFLOW.md):

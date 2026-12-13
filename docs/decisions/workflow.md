@@ -45,3 +45,27 @@
 - Affected: scripts/check_agent_setup.py, tests/test_check_agent_setup.py, agents/coordinator.md,
   AGENTS.md, docs/AGENT-WORKFLOW.md, docs/STAGE-2-PARALLEL-PLAN.md.
 - Supersedes / superseded by: none.
+
+## Issue #282 decisions
+
+### ISSUE-282-DEC-001 — Active-rules digest and drift check
+
+- Status: active for issue #282; coordinator-accepted technical default, not an owner decision.
+- Authority: technical proposal (requirements packet), accepted by the coordinator.
+- Source: [issue #282](https://github.com/descipar/wled-mcp/issues/282), project session,
+  2026-12-12.
+- Decision: (1) docs/DECISIONS-DIGEST.md holds one row `| ID | Scope | Rule | h:<8 hex> |` per active
+  shared decision of docs/DECISIONS.md (decisions in the superseded registry excluded), in at most
+  150 lines; roles and AGENTS.md read it first and open DECISIONS.md or issue-specific files only for
+  a cited entry, an unclear rule, history, or (always) the selected issue, milestone and dependencies.
+  Issue-specific records are not summarized. (2) `scripts/check_agent_setup.py` (CI step, also on
+  documentation-only pull requests) fails when the ID set differs from the log, a Scope cell differs,
+  a superseded ID is an active row, `h:` is not the first 8 hex digits of the sha256 of the log
+  row's Decision cell (so an edited rule forces a re-confirmed row; `--print-digest-hashes` prints
+  them), a row is malformed or duplicated, or the line budget is exceeded. (3) A new, changed or
+  superseded shared decision updates its digest row in the same PR. Limit: rule wording is a free
+  one-line paraphrase and is not machine-verified.
+- Applicability / conditions / expiry: workflow guidance; changes no decision's content.
+- Affected: docs/DECISIONS-DIGEST.md, scripts/check_agent_setup.py, tests/test_check_agent_setup.py,
+  AGENTS.md, agents/*.md, docs/AGENT-WORKFLOW.md, docs/DECISIONS.md (pointers only).
+- Supersedes / superseded by: none.
