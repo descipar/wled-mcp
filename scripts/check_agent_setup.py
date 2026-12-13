@@ -7,9 +7,95 @@ from pathlib import Path
 
 from sync_agents import SOURCE_STEMS, sync
 
+# Guidance files must not cite a superseded decision as active (issue #281). History
+# (the decision log, issue records, stage and validation documents) is not scanned.
+GUIDANCE_FILES = (
+    "AGENTS.md",
+    "agents/*.md",
+    "docs/AGENT-WORKFLOW.md",
+    "docs/STAGE-2-PARALLEL-PLAN.md",
+    "docs/agent-workflow/*.md",
+    "docs/ROADMAP.md",
+    "docs/DEVELOPMENT.md",
+    "CONTRIBUTING.md",
+)
+REGISTRY_HEADING = "## Superseded decisions"
+DECISION_ID = r"(?:ISSUE-\d+-)?(?:DEC|OPEN)-\d+"
+
+
+def _decision_headings(root: Path) -> set[str]:
+    files = [root / "docs/DECISIONS.md", *sorted((root / "docs/decisions").glob("*.md"))]
+    found: set[str] = set()
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        found.update(re.findall(rf"^#{{2,4}} ({DECISION_ID})\b", text, re.MULTILINE))
+    return found
+
+
+def _registry(root: Path) -> tuple[dict[str, str], list[str]]:
+    """Parse the `Superseded decisions` table of the decision log (ID -> replacement)."""
+    errors: list[str] = []
+    try:
+        lines = (root / "docs/DECISIONS.md").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        return {}, [f"docs/DECISIONS.md: {exc}"]
+    if REGISTRY_HEADING not in lines:
+        return {}, [f"docs/DECISIONS.md: missing section '{REGISTRY_HEADING}'"]
+    registry: dict[str, str] = {}
+    rows = 0
+    for line in lines[lines.index(REGISTRY_HEADING) + 1 :]:
+        if line.startswith("## "):
+            break
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if not line.startswith("|") or len(cells) < 3 or not re.fullmatch(DECISION_ID, cells[0]):
+            continue
+        rows += 1
+        if not re.fullmatch(DECISION_ID, cells[1]):
+            errors.append(f"docs/DECISIONS.md: superseded {cells[0]} has no replacing decision ID")
+            continue
+        registry[cells[0]] = cells[1]
+    if not rows:
+        errors.append(f"docs/DECISIONS.md: '{REGISTRY_HEADING}' lists no decisions")
+    return registry, errors
+
+
+def check_superseded(root: Path) -> list[str]:
+    """Flag a registered superseded decision cited as active in guidance files."""
+    registry, errors = _registry(root)
+    headings = _decision_headings(root)
+    for old, new in registry.items():
+        for decision in (old, new):
+            if decision not in headings:
+                errors.append(f"superseded registry: {decision} has no decision heading")
+    paths: set[Path] = set()
+    for pattern in GUIDANCE_FILES:
+        paths.update(path for path in root.glob(pattern) if path.is_file())
+    for path in sorted(paths):
+        relative = path.relative_to(root).as_posix()
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeError) as exc:
+            errors.append(f"{relative}: {exc}")
+            continue
+        for number, line in enumerate(lines, start=1):
+            for old, new in registry.items():
+                # A lookbehind keeps DEC-010 from matching inside ISSUE-12-DEC-010.
+                if not re.search(rf"(?<![A-Za-z0-9-]){re.escape(old)}(?![A-Za-z0-9-])", line):
+                    continue
+                if "supersed" in line.lower() or new in line:
+                    continue
+                errors.append(
+                    f"{relative}:{number}: superseded decision {old} cited as active "
+                    f"(replaced by {new})"
+                )
+    return errors
+
 
 def check(root: Path) -> list[str]:
-    errors: list[str] = []
+    errors: list[str] = check_superseded(root)
     try:
         for relative in sync(root, check=True):
             errors.append(f"generated adapter drift: {relative}; run python scripts/sync_agents.py")

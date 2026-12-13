@@ -37,6 +37,8 @@ before asking a question that may already have been answered.
   future operations or a substitute for the current human merge decision, unless
   an active owner decision explicitly grants a bounded standing approval with its
   conditions and expiry (currently DEC-022 item 4 for stage-2 merges and DEC-029 item 4 for milestones M1 and M2).
+- A decision superseded in full is listed in "Superseded decisions" below; CI rejects guidance
+  that cites it as active.
 - Keep names, private hosts, credentials and raw transcripts out of committed
   entries. If a sensitive detail is necessary at runtime, store only a neutral
   reference to its local/protected source; do not copy it into the log.
@@ -645,10 +647,27 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
   recorded as [ISSUE-198-DEC-001](decisions/m7-m8.md); the owner can override them
   ([contract/discovery.md](contract/discovery.md)).
 
+## Superseded decisions
+
+Decisions that no longer govern any current work. `scripts/check_agent_setup.py` (CI) fails when
+a guidance file (AGENTS.md, `agents/*.md`, `docs/AGENT-WORKFLOW.md`, the stage-2 plan, the
+workflow templates, ROADMAP, DEVELOPMENT, CONTRIBUTING) cites a listed ID without "supersed..." or
+the replacing ID on the same line ([ISSUE-281-DEC-001](decisions/workflow.md)). Partial
+supersession (DEC-018 item 3, ISSUE-7-DEC-006 over parts of ISSUE-7-DEC-003 to -005,
+ISSUE-12-DEC-002, ISSUE-16-DEC-001 and -002) is not listed: those entries stay active for the
+rest. Add a row when a decision is superseded in full; the entry keeps its history.
+
+| ID | Replaced by | Applies to |
+| --- | --- | --- |
+| DEC-010 | DEC-029 | open and new work (closed history keeps its stage numbering) |
+| ISSUE-7-OPEN-001 | ISSUE-7-DEC-006 | resolved question about #6/#7 divergences |
+
 ## Issue-specific decisions (index)
 
 - Workflow/tooling: [ISSUE-292-DEC-001](decisions/workflow.md) (human, competitor
-  researcher role and owner-selected requirements/issue handoff).
+  researcher role and owner-selected requirements/issue handoff);
+  [ISSUE-281-DEC-001](decisions/workflow.md) (coordinator technical default, superseded-decision
+  registry and CI check).
 
 Authority in parentheses: human = owner statement, coordinator/agent = technical proposal or
 delegated decision (not a human decision). Details are in the linked files.

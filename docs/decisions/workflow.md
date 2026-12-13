@@ -20,3 +20,28 @@
   research preferences remain unknown; comparison criteria are working defaults.
 - References: [issue #292](https://github.com/descipar/wled-mcp/issues/292),
   [research brief](../RESEARCH.md).
+
+## Issue #281 decisions
+
+### ISSUE-281-DEC-001 — Superseded-decision registry and CI check
+
+- Status: active for issue #281; coordinator-accepted technical default, not an owner decision.
+- Authority: technical proposal (requirements packet), accepted by the coordinator.
+- Source: [issue #281](https://github.com/descipar/wled-mcp/issues/281), project session,
+  2026-12-12.
+- Decision: (1) "superseded" means a decision superseded in full that no longer governs any
+  current work; it is listed in the `## Superseded decisions` table of docs/DECISIONS.md
+  (`ID | Replaced by | Applies to`). Partial or per-item supersession is not listed.
+  (2) `scripts/check_agent_setup.py` (a CI step, also on documentation-only pull requests) fails
+  when a guidance file cites a listed ID on a line that contains neither "supersed" nor the
+  replacing ID, and when a listed ID has no decision heading. (3) Scanned guidance: AGENTS.md,
+  `agents/*.md`, docs/AGENT-WORKFLOW.md, docs/STAGE-2-PARALLEL-PLAN.md,
+  `docs/agent-workflow/*.md`, docs/ROADMAP.md, docs/DEVELOPMENT.md, CONTRIBUTING.md; history
+  (decision log, issue records, stage and validation documents) is not scanned.
+  (4) Role text states the scope of each standing merge approval (DEC-022 item 4: stage-2 pull
+  requests; DEC-029 item 4: milestones M1 and M2 only, both closed); without an active one a
+  merge needs the owner's per-PR approval.
+- Applicability / conditions / expiry: workflow guidance; changes no decision's content.
+- Affected: scripts/check_agent_setup.py, tests/test_check_agent_setup.py, agents/coordinator.md,
+  AGENTS.md, docs/AGENT-WORKFLOW.md, docs/STAGE-2-PARALLEL-PLAN.md.
+- Supersedes / superseded by: none.

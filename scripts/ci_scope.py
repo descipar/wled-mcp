@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 # and ``DOC_READER_EXCLUSIONS`` complete with a static scan (drift guard).
 DOC_READER_TESTS: tuple[str, ...] = (
     "tests/test_acceptance_parity.py",
+    "tests/test_check_agent_setup.py",
     "tests/test_coverage.py",
     "tests/test_deployment_artifacts.py",
     "tests/test_diagnostics.py",
