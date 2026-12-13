@@ -1,0 +1,4 @@
+# Code owner of the whole repository. Prepared for issue #277 (merge approval gate): the rule
+# "Require review from Code Owners" is not switched on by this file; it takes effect only when
+# the repository owner enables it in the ruleset (docs/validation/m11.md, issue #277 runbook).
+* @descipar
