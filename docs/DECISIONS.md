@@ -765,7 +765,8 @@ delegated decision (not a human decision). Details are in the linked files.
   selected-controller live runs of 2026-12-11); [ISSUE-239-DEC-002](decisions/m10.md) is acknowledged for the
   between-runs continuation by [ISSUE-239-DEC-004](decisions/m10.md) (human).
 - M11 (Workflow hardening): [ISSUE-278-DEC-001](decisions/m11.md) (review report as a PR comment;
-  coordinator-accepted technical defaults, not an owner decision).
+  coordinator-accepted technical defaults, not an owner decision); [ISSUE-279-DEC-001](decisions/m11.md)
+  (derived review depth and optional cross-check; owner answers scoped to #279, rest coordinator-accepted).
 
 ## Still unresolved
 
