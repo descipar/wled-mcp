@@ -11,6 +11,7 @@
 - Acceptance criterion -> independent evidence:
 - Commands actually run / results (repo-relative; no absolute local paths, user or host names, secrets):
 - Findings (priority, trigger, file/line, impact, reproducer):
+- Finding counts (must-fix / should-fix / nits; the PR's metrics line uses must-fix plus should-fix):
 - README impact checked (result or not applicable):
 - Unrun checks / uncertainty / hardware limits:
 - Verdict: PASS, CHANGES_REQUESTED or NEEDS_DECISION

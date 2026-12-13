@@ -18,7 +18,7 @@ Agent handoff (wled_coordinator); evidence, not approval
 - Applicable decision IDs / decision log commit:
 - Authorization reference (which instruction or decision authorizes the work; merge gate: pending, or covered by which standing approval and scope):
 - Open decisions / owner gates (including hardware, release, publication):
-- Correction rounds used:
+- Correction rounds used (rounds after the first review, the same count as `rounds` in the `wled-metrics` PR line):
 - CI status (check names and result for the candidate SHA, or not run):
 - Next action (one concrete step and who performs it):
 - Updated (UTC, ISO 8601):

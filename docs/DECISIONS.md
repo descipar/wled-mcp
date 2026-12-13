@@ -771,6 +771,7 @@ delegated decision (not a human decision). Details are in the linked files.
 - M11 (Workflow hardening): [ISSUE-278-DEC-001](decisions/m11.md) (review report as a PR comment;
   coordinator-accepted technical defaults, not an owner decision); [ISSUE-279-DEC-001](decisions/m11.md)
   (derived review depth and optional cross-check; owner answers scoped to #279, rest coordinator-accepted);
+  [ISSUE-280-DEC-001](decisions/m11.md) (per-PR metrics line; owner answers scoped to #280);
   [ISSUE-283-DEC-001](decisions/m11.md) (coordinator handoff comment; coordinator-accepted technical defaults).
 
 ## Still unresolved
