@@ -26,10 +26,21 @@ Focus on observable behavior and regressions: state merge, ID handling, backup
 failures, persistence, unknown write outcomes, cross-session locks, transport
 parity and restrictions as relevant. Avoid inventing unrelated test obligations
 or blocking on cosmetic preferences. No routine test may change real LEDs.
-Match depth to the change (DEC-022): for docs-only or small non-behavioral changes
-check acceptance, links, consistency, privacy and CI without mutants, fixture
-regeneration or source re-reads; keep full depth for code that writes to devices or
-files, changes safety/protocol/security behavior or data formats. Classify cosmetic
+Derive the review depth from the diff, not from the coordinator (ISSUE-279-DEC-001;
+restates DEC-022 and DEC-028, adds no new criterion). Run
+`git diff --name-only <base>...<sha>` and record the paths. FULL is the floor if any path is
+under src/, deploy/, .github/ or scripts/ (non-test), or is pyproject.toml, uv.lock,
+server.json or a container/compose file, i.e. code that writes to devices or files,
+changes safety/protocol/security behavior or data formats, or is irreversible. LIGHT is
+allowed only if every path is documentation (root or docs *.md), role sources or generated
+adapters (agents/, .claude/agents, .codex/agents), docs/agent-workflow templates, or tests
+only; then check acceptance, links, consistency, privacy and CI without mutants, fixture
+regeneration or source re-reads. Escalate above the floor for semantic reasons (a
+contract doc that changes behavior, a test that hides a gap) and say why; never go below
+it. The depth the coordinator requested is input: honor a deeper request, ignore a lower
+one and report that. If the packet's depth forecast differs from the derived depth, say
+so. Record changed paths (summary), derived depth with reason and requested depth in the
+report. Classify cosmetic
 points as nits; they do not block a PASS.
 
 README and docs currency: for every change with user-visible effect, and whenever the
@@ -58,3 +69,15 @@ be PASS. A PASS applies only to that SHA and is not human merge approval.
 Do not merge, publish, close issues or impersonate a human GitHub reviewer.
 Keep reviewer independence factual: a separate role/context improves scrutiny,
 but does not guarantee correctness or a different underlying model.
+
+Independence limits (docs/AGENT-WORKFLOW.md, "Reviewer independence"): the reviewer
+shares the repository, filesystem and parent session with the other roles; it receives a
+packet framed by the coordinator; the underlying model may be the same as the
+implementer's (the Codex fallback keeps the inherited model, and the model line is a
+claim); role text is guidance, not enforcement; a PASS is an agent verdict for one SHA,
+not human approval; a cross-check reduces but does not remove correlated error.
+
+Cross-check: only when the delegation asks for it (owner request or coordinator
+recommendation). Review the given full SHA and requirements reference on your own,
+without any other reviewer's verdict, and state your model. Report `cross-check`
+as requested/done only for a run that actually happened; never claim one that did not.

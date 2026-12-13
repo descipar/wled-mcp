@@ -43,7 +43,7 @@ and the file stays within 150 lines.
 | DEC-023 | Stage 2 / release staging | First public release is a GitHub release installable from Git; PyPI and other publication are decided by the owner afterwards. | h:c59d57b4 |
 | DEC-024 | Project / main branch rules | Two rulesets on `main` (CI required; PR with one approval, owner bypass for PRs only); external PRs need owner approval to run. | h:440b80a6 |
 | DEC-026 | Project / deployment | Stage a release directory on the machine that will run it, from a clean checkout of the tag or commit; never stage elsewhere and copy. | h:2fe50a6b |
-| DEC-027 | Project / stages | Re-staged open work by value per effort (stage 2 close-out, stage 3 order); superseded in practice by milestones (DEC-029). | h:63a06141 |
+| DEC-027 | Project / stages | Re-staged open work by value per effort (stage 2 close-out, stage 3 order); stage order replaced by the milestone order of DEC-029; items 5 to 8 remain open coordinator defaults. | h:63a06141 |
 | DEC-028 | Project / workflow | Pragmatic delivery: good enough; bound scope, evidence (one or two runs) and review depth up front; nits go to the next PR; safety gates stay. | h:ee976424 |
 | DEC-030 | Project / roadmap | A milestone closes only after a minor release plus README update unless the owner waives it; each publication step needs an explicit owner instruction. | h:de95949c |
 | DEC-033 | Project / development platform | Windows is a supported development platform: Windows-only failures are defects to fix or skip with a stated reason; user tier unchanged. | h:c5cf0dba |
@@ -56,7 +56,7 @@ and the file stays within 150 lines.
 | ID | Scope | Rule | Hash |
 | --- | --- | --- | --- |
 | DEC-021 | Stage 2 / workflow | Stage-2 plan: at most two implementation tracks, one coordinator per issue in an isolated worktree, sync by merging `main`; closed with stage 2, DEC-041 is the general rule. | h:b22830b3 |
-| DEC-022 | Stage 2 / workflow | Proportionate review (nits do not start a round, sync keeps PASS after a diff check, light review for docs) always applies; the standing merge approval (item 4) covered stage-2 PRs only. | h:e3cbb625 |
+| DEC-022 | Stage 2 / workflow | Proportionate review (nits do not start a round, sync keeps PASS after a diff check, light review for docs) applies generally via DEC-028; the standing merge approval (item 4) covered stage-2 PRs only. | h:e3cbb625 |
 | DEC-029 | Project / roadmap | Milestones replace stages; item 4 standing merge approval covered M1 and M2 only (closed): other merges need per-PR owner approval; device-writing issues always do. | h:13aa5125 |
 | DEC-041 | Workflow / parallelism | A request for a milestone or several issues authorizes the coordinator to plan and start at most two parallel tracks without asking; merge, hardware and owner gates unchanged. | h:73f8a155 |
 
