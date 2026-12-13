@@ -2,7 +2,8 @@
 
 This is versioned project knowledge, not model training or an authorization
 service. All workflow roles read applicable active decisions before work and
-before asking a question that may already have been answered.
+before asking a question that may already have been answered. Start with the
+[decision digest](DECISIONS-DIGEST.md); this log is the source and keeps the history.
 
 ## Recording rules
 
@@ -36,9 +37,11 @@ before asking a question that may already have been answered.
   scope/candidate/conditions. A log entry is evidence, not standing permission for
   future operations or a substitute for the current human merge decision, unless
   an active owner decision explicitly grants a bounded standing approval with its
-  conditions and expiry (currently DEC-022 item 4 for stage-2 merges and DEC-029 item 4 for milestones M1 and M2).
+  conditions and expiry (DEC-022 item 4 covered stage-2 merges and DEC-029 item 4 milestones M1 and M2; both are closed).
 - A decision superseded in full is listed in "Superseded decisions" below; CI rejects guidance
   that cites it as active.
+- A new, changed or superseded shared decision updates its row in the
+  [decision digest](DECISIONS-DIGEST.md) in the same PR (scope and hash are checked by CI).
 - Keep names, private hosts, credentials and raw transcripts out of committed
   entries. If a sensitive detail is necessary at runtime, store only a neutral
   reference to its local/protected source; do not copy it into the log.
@@ -667,7 +670,8 @@ rest. Add a row when a decision is superseded in full; the entry keeps its histo
 - Workflow/tooling: [ISSUE-292-DEC-001](decisions/workflow.md) (human, competitor
   researcher role and owner-selected requirements/issue handoff);
   [ISSUE-281-DEC-001](decisions/workflow.md) (coordinator technical default, superseded-decision
-  registry and CI check).
+  registry and CI check); [ISSUE-282-DEC-001](decisions/workflow.md) (coordinator technical default,
+  active-rules digest and drift check).
 
 Authority in parentheses: human = owner statement, coordinator/agent = technical proposal or
 delegated decision (not a human decision). Details are in the linked files.
@@ -776,7 +780,8 @@ Requirements analysis reports actual dependency readiness under the existing iss
 
 ## Lookup and propagation
 
-1. Read this log and the issue-specific entries relevant to the selected issue, milestone and
+1. Read the [decision digest](DECISIONS-DIGEST.md), then the entries of this log it cites and
+   the issue-specific entries relevant to the selected issue, milestone and
    dependencies. Check current source and conditions, not keywords alone. Record applicable IDs
    and the log commit in the work packet.
 2. Before asking the owner, check whether an active decision answers it; apply and cite it.

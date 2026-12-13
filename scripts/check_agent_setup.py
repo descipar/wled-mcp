@@ -1,5 +1,6 @@
 """Validate repository agent definitions without launching models or network calls."""
 
+import hashlib
 import re
 import sys
 import tomllib
@@ -11,6 +12,7 @@ from sync_agents import SOURCE_STEMS, sync
 # (the decision log, issue records, stage and validation documents) is not scanned.
 GUIDANCE_FILES = (
     "AGENTS.md",
+    "docs/DECISIONS-DIGEST.md",
     "agents/*.md",
     "docs/AGENT-WORKFLOW.md",
     "docs/STAGE-2-PARALLEL-PLAN.md",
@@ -20,7 +22,21 @@ GUIDANCE_FILES = (
     "CONTRIBUTING.md",
 )
 REGISTRY_HEADING = "## Superseded decisions"
+ACTIVE_HEADING = "## Active shared decisions"
+DIGEST = "docs/DECISIONS-DIGEST.md"
+DIGEST_MAX_LINES = 150
 DECISION_ID = r"(?:ISSUE-\d+-)?(?:DEC|OPEN)-\d+"
+_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
+def _cell(text: str) -> str:
+    """A table cell without Markdown links, code ticks and surrounding space."""
+    return _LINK.sub(r"\1", text).replace("`", "").strip()
+
+
+def _cited(line: str, decision: str) -> bool:
+    """Whether the line names this exact ID (not a longer ID containing the text)."""
+    return re.search(rf"(?<![A-Za-z0-9-]){re.escape(decision)}(?![A-Za-z0-9-])", line) is not None
 
 
 def _decision_headings(root: Path) -> set[str]:
@@ -49,7 +65,7 @@ def _registry(root: Path) -> tuple[dict[str, str], list[str]]:
     for line in lines[lines.index(REGISTRY_HEADING) + 1 :]:
         if line.startswith("## "):
             break
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        cells = [_cell(cell) for cell in line.strip().strip("|").split("|")]
         if not line.startswith("|") or len(cells) < 3 or not re.fullmatch(DECISION_ID, cells[0]):
             continue
         rows += 1
@@ -82,10 +98,10 @@ def check_superseded(root: Path) -> list[str]:
             continue
         for number, line in enumerate(lines, start=1):
             for old, new in registry.items():
-                # A lookbehind keeps DEC-010 from matching inside ISSUE-12-DEC-010.
-                if not re.search(rf"(?<![A-Za-z0-9-]){re.escape(old)}(?![A-Za-z0-9-])", line):
+                # Boundaries keep DEC-010 from matching inside ISSUE-12-DEC-010.
+                if not _cited(line, old):
                     continue
-                if "supersed" in line.lower() or new in line:
+                if "supersed" in line.lower() or _cited(line, new):
                     continue
                 errors.append(
                     f"{relative}:{number}: superseded decision {old} cited as active "
@@ -94,8 +110,99 @@ def check_superseded(root: Path) -> list[str]:
     return errors
 
 
+def rule_hash(rule: str) -> str:
+    """First 8 hex digits of the sha256 of a log row's Decision cell."""
+    return hashlib.sha256(rule.strip().encode("utf-8")).hexdigest()[:8]
+
+
+def _active_rows(root: Path) -> tuple[dict[str, tuple[str, str]], list[str]]:
+    """Parse the log's `Active shared decisions` table: ID -> (scope, decision text)."""
+    try:
+        lines = (root / "docs/DECISIONS.md").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        return {}, [f"docs/DECISIONS.md: {exc}"]
+    if ACTIVE_HEADING not in lines:
+        return {}, [f"docs/DECISIONS.md: missing section '{ACTIVE_HEADING}'"]
+    rows: dict[str, tuple[str, str]] = {}
+    errors: list[str] = []
+    for line in lines[lines.index(ACTIVE_HEADING) + 1 :]:
+        if line.startswith("## "):
+            break
+        cells = [_cell(cell) for cell in line.strip().strip("|").split("|")]
+        if not line.startswith("|") or not re.fullmatch(DECISION_ID, cells[0]):
+            continue
+        if len(cells) != 4:
+            errors.append(f"docs/DECISIONS.md: row {cells[0]} must have exactly four cells")
+        elif cells[0] in rows:
+            errors.append(f"docs/DECISIONS.md: duplicate active row {cells[0]}")
+        else:
+            rows[cells[0]] = (cells[1], cells[2])
+    if not rows:
+        errors.append(f"docs/DECISIONS.md: '{ACTIVE_HEADING}' lists no decisions")
+    return rows, errors
+
+
+def digest_hashes(root: Path) -> list[str]:
+    """Stub digest rows (rule text left open) for every active shared decision."""
+    rows, _ = _active_rows(root)
+    registry, _ = _registry(root)
+    return [
+        f"| {decision} | {scope} | <rule> | h:{rule_hash(text)} |"
+        for decision, (scope, text) in rows.items()
+        if decision not in registry
+    ]
+
+
+def check_digest(root: Path) -> list[str]:
+    """Fail when the active-rules digest and the decision log drift apart (issue #282)."""
+    log, errors = _active_rows(root)
+    registry, _ = _registry(root)  # its own errors are reported by check_superseded
+    try:
+        lines = (root / DIGEST).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        return [*errors, f"{DIGEST}: {exc}"]
+    if len(lines) > DIGEST_MAX_LINES:
+        errors.append(f"{DIGEST}: {len(lines)} lines exceed the budget of {DIGEST_MAX_LINES}")
+    digest: dict[str, tuple[str, str]] = {}
+    for number, line in enumerate(lines, start=1):
+        cells = [_cell(cell) for cell in line.strip().strip("|").split("|")]
+        if not line.startswith("|") or not re.fullmatch(DECISION_ID, cells[0]):
+            continue
+        if len(cells) != 4 or not re.fullmatch(r"h:[0-9a-f]{8}", cells[3]):
+            errors.append(
+                f"{DIGEST}:{number}: row {cells[0]} must be | ID | Scope | Rule | h:<8 hex> |"
+            )
+        elif cells[0] in digest:
+            errors.append(f"{DIGEST}:{number}: duplicate digest row {cells[0]}")
+        else:
+            digest[cells[0]] = (cells[1], cells[3])
+    for decision in digest:
+        if decision in registry:
+            errors.append(f"{DIGEST}: superseded decision {decision} listed as an active row")
+        elif decision not in log:
+            errors.append(f"{DIGEST}: {decision} is not an active shared decision of the log")
+    for decision, (scope, text) in log.items():
+        if decision in registry:
+            continue
+        if decision not in digest:
+            errors.append(f"{DIGEST}: active decision {decision} has no digest row")
+            continue
+        digest_scope, digest_hash = digest[decision]
+        if digest_scope != scope:
+            errors.append(
+                f"{DIGEST}: {decision} scope '{digest_scope}' differs from the log's '{scope}'"
+            )
+        if digest_hash != f"h:{rule_hash(text)}":
+            errors.append(
+                f"{DIGEST}: {decision} rule changed in the log; re-confirm the digest row "
+                f"and set h:{rule_hash(text)} (python scripts/check_agent_setup.py "
+                "--print-digest-hashes)"
+            )
+    return errors
+
+
 def check(root: Path) -> list[str]:
-    errors: list[str] = check_superseded(root)
+    errors: list[str] = [*check_superseded(root), *check_digest(root)]
     try:
         for relative in sync(root, check=True):
             errors.append(f"generated adapter drift: {relative}; run python scripts/sync_agents.py")
@@ -130,7 +237,12 @@ def check(root: Path) -> list[str]:
             if path.stem != name:
                 errors.append(f"{path.name}: filename must match role name")
         instructions = data.get("developer_instructions")
-        for token in ("AGENTS.md", "docs/AGENT-WORKFLOW.md", "docs/DECISIONS.md"):
+        for token in (
+            "AGENTS.md",
+            "docs/AGENT-WORKFLOW.md",
+            "docs/DECISIONS-DIGEST.md",
+            "docs/DECISIONS.md",
+        ):
             if not isinstance(instructions, str) or token not in instructions:
                 errors.append(f"{path.name}: missing workflow reference {token}")
     if found != expected:
@@ -158,6 +270,7 @@ def check(root: Path) -> list[str]:
         root / "docs/AGENT-WORKFLOW.md",
         root / "docs/RESEARCH.md",
         root / "docs/DECISIONS.md",
+        root / DIGEST,
         root / "docs/decisions/README.md",
         root / "docs/agent-workflow/decision.template.md",
         root / "docs/agent-workflow/packet.template.md",
@@ -186,6 +299,9 @@ def check(root: Path) -> list[str]:
 
 
 if __name__ == "__main__":
+    if "--print-digest-hashes" in sys.argv[1:]:
+        print("\n".join(digest_hashes(Path(__file__).resolve().parents[1])))
+        raise SystemExit(0)
     failures = check(Path(__file__).resolve().parents[1])
     for failure in failures:
         print(f"ERROR: {failure}", file=sys.stderr)

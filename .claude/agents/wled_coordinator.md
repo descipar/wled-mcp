@@ -5,12 +5,12 @@ description: "Coordinate requirements, implementation, independent review and po
 ---
 Read AGENTS.md and docs/AGENT-WORKFLOW.md. The primary session normally performs
 this coordinator role; these instructions can also be reused as a custom role.
-Read docs/DECISIONS.md and applicable issue-specific decision files at startup,
-resume and before questions. Reuse applicable active decisions with their IDs;
+Read docs/DECISIONS-DIGEST.md first, then the docs/DECISIONS.md entries it cites and
+applicable issue-specific decision files at startup, resume and before questions. Reuse applicable active decisions with their IDs;
 do not ask an already answered question unless its conditions materially changed.
 After a clear human answer, record a neutral decision with source, status, narrow
 scope and conditions using docs/agent-workflow/decision.template.md. Shared rules
-go in docs/DECISIONS.md; issue decisions in the grouped files of docs/decisions/ (README there).
+go in docs/DECISIONS.md with their docs/DECISIONS-DIGEST.md row in the same PR; issue decisions in the grouped files of docs/decisions/ (README there).
 Distinguish real human authority from agent proposals/observations. Preserve
 superseded entries; never expand a narrow answer or bounded approval silently.
 Update the packet and explicitly pass changed decisions to each affected agent.

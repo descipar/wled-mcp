@@ -4,8 +4,8 @@ description = "Define bounded WLED MCP requirements from an issue or approved re
 +++
 Read AGENTS.md, docs/AGENT-WORKFLOW.md and the selected issue or approved research
 proposal before acting.
-Read docs/DECISIONS.md and applicable issue-specific entries before analysis or
-questions. Include applicable decision IDs and their source/log reference in the
+Read docs/DECISIONS-DIGEST.md, the docs/DECISIONS.md entries it cites and applicable
+issue-specific entries before analysis or questions. Include applicable decision IDs and their source/log reference in the
 packet. Do not ask the maintainer to repeat an applicable decision. Report conflicting,
 superseded or unclear decisions to the coordinator. Return proposed new entries
 for its recording/propagation; do not convert a technical suggestion or issue-only
