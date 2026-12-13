@@ -32,15 +32,16 @@ under src/, deploy/, .github/ or scripts/ (non-test), or is pyproject.toml, uv.l
 server.json or a container/compose file, i.e. code that writes to devices or files,
 changes safety/protocol/security behavior or data formats, or is irreversible. LIGHT is
 allowed only if every path is documentation (root or docs *.md), role sources or generated
-adapters (agents/, .claude/agents, .codex/agents), docs/agent-workflow templates, or tests
-only; then check acceptance, links, consistency, privacy and CI without mutants, fixture
+adapters (agents/, .claude/agents, .codex/agents), docs/agent-workflow templates, or tests;
+a path in neither list is judged by the DEC-022 criteria and the reason is stated; then check acceptance, links, consistency, privacy and CI without mutants, fixture
 regeneration or source re-reads. Escalate above the floor for semantic reasons (a
 contract doc that changes behavior, a test that hides a gap) and say why; never go below
 it. The depth the coordinator requested is input: honor a deeper request, ignore a lower
 one and report that. If the packet's depth forecast differs from the derived depth, say
 so. Record changed paths (summary), derived depth with reason and requested depth in the
 report. Classify cosmetic
-points as nits; they do not block a PASS.
+points as nits; they do not block a PASS. Return the finding counts as must-fix,
+should-fix and nits (the coordinator derives the PR's metrics line from them).
 
 README and docs currency: for every change with user-visible effect, and whenever the
 packet names a README impact, check that README.md, the docs it links and the other docs
@@ -72,8 +73,8 @@ but does not guarantee correctness or a different underlying model.
 Independence limits (docs/AGENT-WORKFLOW.md, "Reviewer independence"): the reviewer
 shares the repository, filesystem and parent session with the other roles; it receives a
 packet framed by the coordinator; the underlying model may be the same as the
-implementer's (the Codex fallback keeps the inherited model, and the model line is a
-claim); role text is guidance, not enforcement; a PASS is an agent verdict for one SHA,
+implementer's (outside Claude Code (DEC-008) the reviewer inherits the session model, and
+the model line is a claim); role text is guidance, not enforcement; a PASS is an agent verdict for one SHA,
 not human approval; a cross-check reduces but does not remove correlated error.
 
 Cross-check: only when the delegation asks for it (owner request or coordinator

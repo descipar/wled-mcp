@@ -147,6 +147,12 @@ PASS exists; for a `type=sync` comment a review comment with `sha` equal to its 
 verdict PASS must also exist, and `reviewed` names the last reviewed SHA, not an earlier synced
 head. Otherwise post the report or repeat the review first.
 
+Metrics line (ISSUE-280-DEC-001): when a PR is ready for merge, make the last line of its body
+`wled-metrics: rounds=<n> findings=<n> model=<id> cost=<k>k|n/a [depth=light|full]` (rounds =
+correction rounds after the first review; findings = must-fix plus should-fix across the
+reviews, nits excluded; format and privacy in docs/AGENT-WORKFLOW.md, "Per-PR metrics"). Update
+it in place after a further round, re-reading the body first; exactly one line.
+
 Optional cross-check (ISSUE-279-DEC-001, docs/AGENT-WORKFLOW.md, "Reviewer independence"): on
 owner request, or as your recommendation for a full-depth PR that writes to devices or files or
 changes safety, protocol or data formats when a second client or model is available, the same
