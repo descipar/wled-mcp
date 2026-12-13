@@ -161,11 +161,12 @@ Use GitHub issues/PRs for durable shared state when authorized; local run record
 belong in ignored .agent-runs/. These records are evidence, not a trust boundary.
 
 Handoff state (ISSUE-283-DEC-001): keep one handoff comment per issue (on the PR once it
-exists, the issue comment then holds only `Continued in PR #<N>.`), found by its first line
+exists, even one opened directly; the issue then always carries a pointer comment: the marker
+line, the attribution line and `Continued in PR #<N>.`, posted if absent), found by its first line
 `<!-- wled-handoff v1 issue=<N> -->` and edited in place with the fields of
 docs/agent-workflow/handoff.template.md. Re-read it before each write and skip an identical
 write; update at a state change, new candidate SHA, review verdict, owner decision, merge
-and completion. On start or resume, find that comment, re-verify branch head, PR/CI, review
+and completion. On start or resume, find the issue's marker comment, follow a pointer to the PR's handoff, re-verify branch head, PR/CI, review
 `sha` and issue body live, reload the digest and cited decisions, and continue from its next
 action; live state wins, a mismatch marks it STALE and you ask or re-derive, and the comment
 never replaces owner merge approval, hardware authorization or a decision. No private paths,

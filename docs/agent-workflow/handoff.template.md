@@ -27,5 +27,7 @@ Rules: no personal names, secrets, private hostnames, device addresses or invent
 authorization reference is a pointer to a real instruction or decision, never a replacement for it. The
 comment is not a trust boundary and never substitutes for owner merge approval or hardware authorization.
 
-The PR-side pointer on the issue comment, once a PR exists, is one replaced line:
-`Continued in PR #<N>.`
+Once a PR exists, the issue always carries a pointer comment instead of the full handoff (posted if
+absent, even when the PR was opened directly): the marker line, the attribution line and one line
+`Continued in PR #<N>.`. Resume starts at the issue's marker comment and follows the pointer to the
+handoff comment on the PR.
