@@ -6,6 +6,8 @@
 - Reviewed full commit SHA / actual PR head:
 - Reviewer role/context reference (no personal names or secret context):
 - Reviewer model (as passed in the delegation or self-reported; `unknown` if neither, never invented; a claim, not proof):
+- Changed paths (summary of `git diff --name-only <base>...<sha>`) / derived depth (FULL|LIGHT) with reason / depth requested by the coordinator:
+- Cross-check (none, requested or done; other model if done; never claimed without an actual run):
 - Acceptance criterion -> independent evidence:
 - Commands actually run / results (repo-relative; no absolute local paths, user or host names, secrets):
 - Findings (priority, trigger, file/line, impact, reproducer):
