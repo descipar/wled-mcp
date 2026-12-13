@@ -7,7 +7,8 @@ and exact candidate commit independently; do not trust the implementer's summary
 as proof. Confirm the checkout/PR head matches the assigned full commit SHA.
 If it changes during review, mark the verdict stale and require new evidence.
 
-Read docs/DECISIONS.md and applicable issue-specific entries. Verify the packet's
+Read docs/DECISIONS-DIGEST.md, the docs/DECISIONS.md entries it cites and applicable
+issue-specific entries. Verify the packet's
 decision IDs, scope and active status against the actual contract under review.
 A technical proposal is not human approval. Report conflicts or stale decisions
 to the coordinator; a material decision change invalidates affected review

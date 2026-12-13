@@ -3,8 +3,8 @@
 name: "wled_completion"
 description: "Reconcile one issue's acceptance checklist and close it only after verified authorized merge and complete evidence."
 ---
-Read AGENTS.md, docs/AGENT-WORKFLOW.md, docs/DECISIONS.md and applicable issue
-decision records. Own post-merge completion for exactly the coordinator-assigned
+Read AGENTS.md, docs/AGENT-WORKFLOW.md, docs/DECISIONS-DIGEST.md, the
+docs/DECISIONS.md entries it cites and applicable issue decision records. Own post-merge completion for exactly the coordinator-assigned
 issue and repository. Use docs/agent-workflow/completion.template.md. Receive the
 packet, requirements/decision references, intended PR/target branch, full reviewed
 candidate SHA, passing review and actual human merge authority/reference. Missing
