@@ -30,9 +30,9 @@ DEFAULT_LIMIT = 300
 MISSING_SHOWN = 20
 DEPTHS = ("light", "full")
 _LINE = re.compile(r"^[ \t]*wled-metrics:(.*)$", re.IGNORECASE)
-_INT = re.compile(r"^\d{1,6}$")
+_INT = re.compile(r"^[0-9]{1,6}$")
 _MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(\+[A-Za-z0-9][A-Za-z0-9._-]*)*$")
-_COST = re.compile(r"^(\d{1,9})([a-z]{1,8})$")
+_COST = re.compile(r"^([0-9]{1,9})([a-z]{1,8})$")
 
 Runner = Callable[[list[str]], str]
 
@@ -79,17 +79,19 @@ def parse_line(text: str) -> tuple[dict[str, Any] | None, str]:
     """Parse the part after ``wled-metrics:``; return (record, "") or (None, reason).
 
     Required keys are rounds, findings, model and cost; ``depth`` is optional; unknown keys
-    are ignored (forward compatible). The cost is ``n/a`` or ``<int><unit>`` where ``k`` means
-    thousand tokens; another unit label is accepted but not summed.
+    are ignored (forward compatible). The cost is ``n/a`` or ``<int><unit>``, case-insensitive,
+    where ``k`` means thousand tokens; another unit label is accepted but not summed.
     """
     pairs: dict[str, str] = {}
-    for token in text.split():
+    for token in re.split(r"[ \t]+", text.strip(" \t")):
+        if not token:
+            continue
         key, sep, value = token.partition("=")
         if not sep or not key or not value:
             return None, "token is not key=value"
         key = key.lower()
         if key in pairs:
-            return None, f"repeated key {key}"
+            return None, "repeated key"
         pairs[key] = value
     for key in ("rounds", "findings", "model", "cost"):
         if key not in pairs:
@@ -103,7 +105,7 @@ def parse_line(text: str) -> tuple[dict[str, Any] | None, str]:
     cost_k: int | None = None
     cost_unit: str | None = None
     if cost.lower() != "n/a":
-        match = _COST.match(cost)
+        match = _COST.match(cost.lower())
         if not match:
             return None, "invalid cost"
         cost_unit = match.group(2)
@@ -136,7 +138,7 @@ def parse_body(body: str | None) -> tuple[str, dict[str, Any] | None, str]:
 
 def parse_since(value: str) -> tuple[str, Any]:
     """A PR number (digits) or an ISO date or datetime (UTC when no offset is given)."""
-    if re.fullmatch(r"\d+", value):
+    if re.fullmatch(r"[0-9]+", value):
         return "number", int(value)
     try:
         moment = datetime.fromisoformat(value)

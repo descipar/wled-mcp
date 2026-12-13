@@ -59,6 +59,7 @@ def test_documented_example_line_parses() -> None:
         ("rounds=0 findings=0 model=opus cost=12calls", {"cost_k": None, "cost_unit": "calls"}),
         ("rounds=0 findings=0 model=unknown cost=1k future=x", {"depth": None}),
         ("cost=1k MODEL=Opus Rounds=2 findings=3", {"rounds": 2, "models": ["opus"]}),
+        ("rounds=0 findings=0 model=opus cost=420K", {"cost_k": 420}),
     ],
 )
 def test_valid_lines(text: str, expected: dict[str, Any]) -> None:
@@ -79,7 +80,11 @@ def test_valid_lines(text: str, expected: dict[str, Any]) -> None:
         ("rounds=1 findings=2 model=opus cost=$5", "invalid cost"),
         ("rounds=1 findings=2 model=opus cost=420", "invalid cost"),
         ("rounds=1 findings=2 model=opus cost=n/a depth=deep", "invalid depth"),
-        ("rounds=1 rounds=2 findings=2 model=opus cost=n/a", "repeated key rounds"),
+        ("rounds=\u0661 findings=2 model=opus cost=n/a", "invalid rounds"),
+        ("rounds=1 findings=2 model=opus cost=\u0663k", "invalid cost"),
+        ("rounds=1\u00a0findings=2 model=opus cost=n/a", "missing key findings"),
+        ("rounds=1 findings=2 findings=3 model=opus cost=n/a", "repeated key"),
+        ("rounds=1 rounds=2 findings=2 model=opus cost=n/a", "repeated key"),
         ("rounds=<n> findings=<n> model=<id> cost=<k>k|n/a", "invalid rounds"),
     ],
 )
