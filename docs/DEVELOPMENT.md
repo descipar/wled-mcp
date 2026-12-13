@@ -10,8 +10,8 @@ Install Python 3.13 and uv 0.11.14. PowerShell, from the repository root:
 $env:UV_CACHE_DIR = Join-Path (Get-Location) '.uv-cache'
 $env:UV_PYTHON_DOWNLOADS = 'never'
 uv sync --locked
-uv run --frozen ruff check src tests deploy scripts/check_lock.py scripts/check_distribution.py scripts/check_container.py scripts/check_traceability.py scripts/check_private_identifiers.py scripts/check_issue_content.py scripts/check_coverage.py scripts/ci_scope.py scripts/hw_http_probe.py
-uv run --frozen ruff format --check src tests deploy scripts/check_lock.py scripts/check_distribution.py scripts/check_container.py scripts/check_traceability.py scripts/check_private_identifiers.py scripts/check_issue_content.py scripts/check_coverage.py scripts/ci_scope.py scripts/hw_http_probe.py
+uv run --frozen ruff check src tests deploy scripts/check_lock.py scripts/check_distribution.py scripts/check_container.py scripts/check_traceability.py scripts/check_private_identifiers.py scripts/check_issue_content.py scripts/check_coverage.py scripts/ci_scope.py scripts/hw_http_probe.py scripts/pr_metrics.py
+uv run --frozen ruff format --check src tests deploy scripts/check_lock.py scripts/check_distribution.py scripts/check_container.py scripts/check_traceability.py scripts/check_private_identifiers.py scripts/check_issue_content.py scripts/check_coverage.py scripts/ci_scope.py scripts/hw_http_probe.py scripts/pr_metrics.py
 uv run --frozen ruff check src --select S --ignore S101
 uv run --frozen mypy
 uv run --frozen python scripts/check_agent_setup.py
@@ -21,7 +21,7 @@ uv run --frozen pytest
 uv run --frozen python scripts/check_distribution.py
 ```
 
-The Ruff file lists repeat those of the `checks` job in `.github/workflows/ci.yml`, which is authoritative. POSIX shells: `export UV_CACHE_DIR="$PWD/.uv-cache"` and `export UV_PYTHON_DOWNLOADS=never`; the rest is identical. Installation may access PyPI; tests use synthetic subprocesses, no LAN or devices.
+The Ruff file lists repeat those of the `checks` job in `.github/workflows/ci.yml`, which is authoritative. `python scripts/pr_metrics.py [--since <ISO date|PR number>] [--json]` summarizes the per-PR metrics line of merged PRs through one read-only `gh pr list` call (format: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md#per-pr-metrics)); it is not part of CI. POSIX shells: `export UV_CACHE_DIR="$PWD/.uv-cache"` and `export UV_PYTHON_DOWNLOADS=never`; the rest is identical. Installation may access PyPI; tests use synthetic subprocesses, no LAN or devices.
 
 CI runs the suite with `uv run --frozen pytest -n auto` (pytest-xdist, dev dependency); the same command is an optional local speed-up and plain `uv run --frozen pytest` stays supported. Each worker uses its own subdirectory of `.artifacts/pytest-temp`.
 
