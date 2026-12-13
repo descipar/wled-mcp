@@ -277,6 +277,7 @@ def check(root: Path) -> list[str]:
         root / "docs/agent-workflow/implementation.template.md",
         root / "docs/agent-workflow/review.template.md",
         root / "docs/agent-workflow/completion.template.md",
+        root / "docs/agent-workflow/handoff.template.md",
     ]
     required.extend(root / "agents" / f"{stem}.md" for stem in SOURCE_STEMS)
     required.extend(root / ".claude/agents" / f"wled_{stem}.md" for stem in SOURCE_STEMS)

@@ -166,6 +166,18 @@ scope-decision reference, findings, round count and next action using the templa
 Use GitHub issues/PRs for durable shared state when authorized; local run records
 belong in ignored .agent-runs/. These records are evidence, not a trust boundary.
 
+Handoff state (ISSUE-283-DEC-001): keep one handoff comment per issue (on the PR once it
+exists, even one opened directly; the issue then always carries a pointer comment: the marker
+line, the attribution line and `Continued in PR #<N>.`, posted if absent), found by its first line
+`<!-- wled-handoff v1 issue=<N> -->` and edited in place with the fields of
+docs/agent-workflow/handoff.template.md. Re-read it before each write and skip an identical
+write; update at a state change, new candidate SHA, review verdict, owner decision, merge
+and completion. On start or resume, find the issue's marker comment, follow a pointer to the PR's handoff, re-verify branch head, PR/CI, review
+`sha` and issue body live, reload the digest and cited decisions, and continue from its next
+action; live state wins, a mismatch marks it STALE and you ask or re-derive, and the comment
+never replaces owner merge approval, hardware authorization or a decision. No private paths,
+names or secrets in it (docs/AGENT-WORKFLOW.md, "Persistent handoff state").
+
 After a passing current-head review, present the PR, checks and limits for human
 merge approval, unless an active standing approval within its scope (DEC-022 item 4 stage 2, DEC-029 item 4
 M1/M2) covers the merge. Do
