@@ -131,7 +131,8 @@ wled-mcp --config /app/inventory/devices.toml --data-dir /app/data/wled-mcp \
   (a directory mount, not a single file, because an inventory rewrite replaces the file):
   `./data/wled-mcp-ro:/app/data/wled-mcp` and `<writing-deployment>/data/wled-mcp/config:/app/inventory:ro`.
   If the service rejects a read-only inventory directory at startup, copy the inventory instead and re-copy it
-  when the writing service's inventory changes;
+  when the writing service's inventory changes. The directory `./data/wled-mcp-ro` must exist and be writable
+  by UID 10001 (steps 2 and 3 of the quickstart below);
 - a new token file `./secrets/wled_mcp_http_token`, generated as in the
   [HTTP quickstart](QUICKSTARTS.md#quickstart-streamable-http-service), distinct from the writing service's,
   readable by UID 10001;
@@ -167,13 +168,22 @@ agent's endpoint or key to selected entries; this is unverified for the deployed
 the agent to `wled-ro`. If not, remove the writing WLED entry from the hub scope the agent uses and register
 the read-only service directly in the agent's client at local scope (nothing committed), for example
 `claude mcp add --transport http wled-ro http://<ro-service>/mcp --header "Authorization: Bearer <ro-token>"`,
-leaving the writing entry to the owner's own clients. Deny rules for the writing entry's tool names in the
+leaving the writing entry to the owner's own clients. Direct registration needs more than the R1 service
+provides: that service publishes no host port and accepts only the Host authority `wled-mcp-ro:8000`, so a
+client on another host cannot connect or is answered with 403. The service must be reachable from the agent
+host (a published port on a private interface, or the authenticating-proxy pattern of
+[DEPLOYMENT.md](DEPLOYMENT.md#streamable-http-service-configuration), "Bind and allowlists"), and its command
+needs one further `--allowed-host` entry for the exact authority the client uses (in addition to the checked
+`wled-mcp-ro:8000` entry; the hub path does not need it). The bearer token then crosses that network path, so use
+it only on a trusted private network. Deny rules for the writing entry's tool names in the
 agent's client settings are an optional addition (soft; check the exact tool-name pattern first and back up the
 settings file). They are not the barrier.
 
 **R4. Cap the writing instance (recommended).** In the writing service's inventory set `max_class = "read"`
-on every device except the designated test controller (this block is checked by the test), run
-`wled-mcp config validate`, restart that service (the cap is restart-applied):
+on every device except the designated test controller (this block is checked by the test). Follow
+[Changing the inventory](DEPLOYMENT.md#changing-the-inventory): keep a copy of the working file first, edit,
+validate with `wled-mcp config validate`, restart that service only when validation exits 0 (the cap is
+restart-applied), and restore the copy if anything fails:
 
 ```toml agent-write-caps-example
 schema_version = 1
@@ -191,7 +201,7 @@ max_class = "read"
 ```
 
 A write session then cannot change any other controller, even if misdirected. Roll back by restoring the
-backed-up inventory.
+copy and restarting.
 
 **R5. Verify (read-only).** Two checks, neither sends a device request or a write:
 
