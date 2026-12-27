@@ -92,4 +92,4 @@ Implementation requires its own owner instruction under the normal workflow.
 
 - [2026-11-25](research/2026-11-25.md): first full run (five known projects, adjacent leads, bounded search for new direct servers; one new direct alternative, one pending proposal). The earlier baseline (2026-11-19) remains in SOURCES.md.
 - [2026-12-12](research/2026-12-12.md): update pass (six direct alternatives, adjacent leads, bounded search, WLED firmware and MCP spec/SDK check); no new direct alternative, no proposal.
-- [2026-12-27](research/2026-12-27.md): update pass; one new direct alternative, WLED 16.1.0 released and not yet reviewed, five proposals pending selection.
+- [2026-12-27](research/2026-12-27.md): update pass; one new direct alternative, WLED 16.1.0 released and not yet reviewed, five proposals: four accepted for requirements, one deferred.
