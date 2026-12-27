@@ -435,12 +435,14 @@ def _is_name(host: str) -> bool:
     return False
 
 
-def _resolve_names(
+def _start_name_lookup(
     known: Sequence[KnownDevice], resolver: Callable[[str], Sequence[str]], timeout: float
-) -> dict[str, tuple[str, ...]]:
-    """Addresses of the first ``MAX_RESOLVED_NAMES`` configured host names, in parallel.
+) -> Callable[[], dict[str, tuple[str, ...]]]:
+    """Start resolving the first ``MAX_RESOLVED_NAMES`` configured host names in parallel.
 
-    A name that fails, is not answered within ``timeout`` or is over the bound is absent.
+    Returns the collector of their addresses, so that the wait can overlap the mDNS
+    listening. A name that fails, is not answered within ``timeout`` from this call or is
+    over the bound is absent.
     """
     names = list(dict.fromkeys(d.host for d in known if _is_name(d.host)))[:MAX_RESOLVED_NAMES]
     finished: queue.Queue[tuple[str, tuple[str, ...]]] = queue.Queue()
@@ -450,20 +452,24 @@ def _resolve_names(
             addresses = tuple(resolver(name))
         except Exception:  # any resolver failure means: not resolved
             addresses = ()
-        finished.put((name, addresses))
+        finished.put((name, addresses if monotonic() <= end else ()))  # late: not resolved
 
     end = monotonic() + timeout  # threads wait in real time, whatever ``clock`` is injected
     for name in names:  # daemon threads: a hung resolver never keeps the process alive
         threading.Thread(target=work, args=(name,), daemon=True).start()
-    resolved: dict[str, tuple[str, ...]] = {}
-    for _ in names:
-        try:
-            name, addresses = finished.get(timeout=max(0.0, end - monotonic()))
-        except queue.Empty:
-            break
-        if addresses:
-            resolved[name] = addresses
-    return resolved
+
+    def collect() -> dict[str, tuple[str, ...]]:
+        resolved: dict[str, tuple[str, ...]] = {}
+        for _ in names:
+            try:
+                name, addresses = finished.get(timeout=max(0.0, end - monotonic()))
+            except queue.Empty:
+                break
+            if addresses:
+                resolved[name] = addresses
+        return resolved
+
+    return collect
 
 
 # -- mDNS
@@ -618,10 +624,17 @@ def run_discovery(
     sightings: list[_Sighting] = []
     warnings: list[str] = []
     internal_error = {"mdns": False, "unicast": False}
-    # Once per run, before any request; at most half of a lowered deadline.
-    resolved = _resolve_names(
+    collector = Collector()
+    # Names are looked up once per run while mDNS listens, so the lookup takes no time from
+    # an mDNS run; without one it takes at most half of the deadline before probing.
+    lookup = _start_name_lookup(
         known_list, resolver or resolve_ipv4, min(HOST_TIMEOUT, call_timeout / 2)
     )
+    window = min(MDNS_WINDOW, call_timeout)
+    phase = (
+        _mdns_phase(opener, interface, clock, collector, window) if "mdns" in requested else None
+    )
+    resolved = lookup()
     scope: _Scope | None = None
     if configured_only:
         scope = _Scope(
@@ -629,16 +642,13 @@ def run_discovery(
             | frozenset(a for addresses in resolved.values() for a in addresses),
             frozenset(d.mac for d in known_list if d.mac),
         )
-    collector = Collector()
     mdns_report: dict[str, Any] | None = None
     follow_ups_sent = 0
     unicast_report: dict[str, Any] | None = None
     not_probed_total = 0
 
-    if "mdns" in requested:
+    if phase is not None:
         state = states["mdns"]
-        window = min(MDNS_WINDOW, max(0.0, call_deadline - clock()))
-        phase = _mdns_phase(opener, interface, clock, collector, window)
         if isinstance(phase, str):
             state.status, state.reason = "failed", phase
         else:

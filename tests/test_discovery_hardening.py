@@ -21,8 +21,10 @@ from mcp.client import Client
 from tests.discovery_support import FakeEngine, make_resources
 from tests.test_discovery import (
     DEFAULT_INTERFACE,
+    SOURCE,
     AutoTransport,
     FakeNetwork,
+    FakeSocket,
     answer_first,
     device,
     install,
@@ -251,6 +253,47 @@ def test_a_hanging_resolver_is_cut_off_and_counts_as_unresolved():
     assert statuses(result) == {"10.0.2.21": ("address_changed", "shelf")}
 
 
+class RealTimeSocket(FakeSocket):
+    """Waits in real time, so that the engine's clock and the resolver bound share a time."""
+
+    def recvfrom(self, size: int, /) -> tuple[bytes, Any]:
+        if self.network.queue:
+            return self.network.queue.pop(0)[1], SOURCE
+        assert self.timeout is not None
+        time.sleep(self.timeout)
+        raise TimeoutError
+
+
+@pytest.mark.parametrize("methods", [("mdns",), ("unicast",)])
+def test_a_resolver_that_uses_up_its_bound_leaves_time_to_verify(monkeypatch, methods):
+    # A deadline that is shorter than the listening window plus the resolver bound.
+    monkeypatch.setattr(discovery_engine, "MDNS_WINDOW", 0.8)
+    monkeypatch.setattr(discovery_engine, "MDNS_ROUND_GAP", 0.2)
+    monkeypatch.setattr(discovery_engine, "HOST_TIMEOUT", 0.6)
+    release = threading.Event()
+
+    def hang(host: str) -> list[str]:
+        release.wait(30)
+        return []
+
+    network, transport = one_announcement()
+    try:
+        result = run_discovery(
+            methods=methods,
+            ranges=["10.0.2.0/27"],  # contains the controller
+            known=[NAMED_MAC],
+            timeout=1.2,
+            transport=transport,
+            opener=lambda interface: RealTimeSocket(network),
+            resolver=hang,
+        )
+    finally:
+        release.set()
+    assert "10.0.2.21" in transport.addresses
+    assert [c.address for c in result.candidates] == ["10.0.2.21"]
+    assert result.coverage["unresolved_device_ids"] == ["shelf"]
+
+
 def test_at_most_16_names_are_resolved_and_literals_need_no_resolver():
     names = Names({f"c{n}.invalid": ["10.0.9.9"] for n in range(20)})
     known = [KnownDevice(f"c{n}", f"c{n}.invalid") for n in range(20)]
@@ -428,11 +471,15 @@ def test_an_empty_intersection_reads_nothing():
 
 
 def test_configured_only_makes_no_extra_known_device_reads():
-    # Moved and without a stored MAC: not detected, and the configured address is not read.
+    # The announced MAC is forged, so an answer stays unmatched while an entry without a
+    # stored MAC exists: a default run would read that entry, this mode does not.
+    network = FakeNetwork(answer_first(device("forged", "10.0.2.9", mac=MAC_A)))
     transport = lan_answers()
-    moved = KnownDevice("desk", "10.0.3.3")
-    result = discover(busy_lan(), transport, moved, configured_only=True)
-    assert transport.calls == [] and result.coverage["known_devices_checked"] == 0
+    stored = KnownDevice("desk", "10.0.3.3", MAC_A)
+    unstored = KnownDevice("shelf", "10.0.2.3")
+    result = discover(network, transport, stored, unstored, configured_only=True)
+    assert [address for address, _, _ in transport.calls] == ["10.0.2.9"]
+    assert result.coverage["known_devices_checked"] == 0
 
 
 def test_a_forged_txt_mac_costs_one_read_and_lists_nothing():

@@ -246,9 +246,12 @@ listening window (at most 6 s).
 
 **DISC-17.** Once per run the host names of inventory entries (not IP literals) are resolved with the OS resolver, IPv4
 only: at most 16 names, in inventory order, in parallel, waiting at most 1.5 s (and at most half of a lowered call
-deadline). Nothing is resolved when there are no names. A name entry matches a candidate when any resolved address equals
-the candidate's address or an alternate; a stored-MAC match wins, then an address literal, then inventory order. A
-resolved match needs no extra device read. A MAC match whose name does not resolve stays `address_changed`. The IDs of
+deadline) from the start of the run. The names are resolved while mDNS listens, so this takes no time from an mDNS run;
+without a listening window (`unicast` only, or mDNS cannot open) the wait comes before the probe. A lookup that the OS
+resolver does not finish keeps its background thread after the run, so repeated runs against a stuck resolver can
+accumulate up to 16 threads each until it gives up. Nothing is resolved when there are no names. A name entry matches a
+candidate when any resolved address equals the candidate's address or an alternate; a stored-MAC match wins, then an
+address literal, then inventory order. A resolved match needs no extra device read. A MAC match whose name does not resolve stays `address_changed`. The IDs of
 all entries whose name was not resolved (failed, too slow or beyond the 16) are listed in
 `coverage.unresolved_device_ids`, present only when not empty; host names are not listed. A resolved address is compared
 and used for range proposals, never added as a probe target. The OS resolver is not tied to the selected interface.
@@ -343,6 +346,11 @@ Rule (DISC-04), evaluated in this order:
 first (ISSUE-200-DEC-001). That a run which could not look never reports that nothing was found is an owner requirement
 of 2026-11-12 (DEC-035).
 
+**Short call deadlines.** The mDNS listening window is the smaller of 6 s and the call deadline, and reads start after
+it. With a deadline of 6 s or less (`timeout_seconds`, `--timeout`) a run that listens on mDNS therefore reads nothing,
+neither announced nor range hosts; a method with unread targets is `partial` with `deadline_reached`. A `unicast`-only
+run, or one whose mDNS socket cannot be opened, is not affected.
+
 ## Configuration
 
 **TP-11.** The inventory TOML gains the optional table `[discovery]` with `ranges = ["<private-network>/24"]` (0 to 4
@@ -415,7 +423,8 @@ for 0.6.0.
 - Stdio and HTTP use the same operations. mDNS from a container on a bridge network usually hears nothing
   (`multicast_unavailable` or `no_answers`); unicast probing works from a container to its routed network (DEC-035 item
   3). The write tools need a writable configuration directory.
-- `wled_mcp.discovery_engine.run_discovery(methods, ranges, known, timeout, max_candidates, transport, opener, clock)`
+- `wled_mcp.discovery_engine.run_discovery(methods, ranges, known, timeout, max_candidates, transport, opener, clock,
+  interface, configured_only, resolver)`
   is the single entry point for the CLI and, through a worker thread, the tool; it reads no configuration and never
   writes. `wled_mcp.discovery_tools` reads `Resources.discovery_ranges` and the inventory per call, passes only
   configured ranges (never a proposal) and adds `proposed_ranges`, `coverage.proposed_ranges_omitted` and
