@@ -1,6 +1,6 @@
 # Agent access: read-only by default, writes only in an authorized run
 
-**Status: prepared, not active.** This page is the repo-side preparation of
+**Status: not active, not planned** ([ISSUE-284-DEC-002](decisions/m11.md)); kept as optional documentation. This page is the repo-side preparation of
 [#284](https://github.com/descipar/wled-mcp/issues/284). Nothing described under "Owner runbook" has been
 applied: no hub entry, client configuration, service or inventory was changed, and no live check of an agent
 context was made. The page does not claim that any agent context is restricted today. The choices it leaves
