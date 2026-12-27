@@ -21,6 +21,10 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from wled_mcp.address_start import ADDRESS_ENV, CONFIG_ENV, DATA_ENV, load_startup
+from wled_mcp.cli import build_parser
+from wled_mcp.config import ConfigurationError
+
 ROOT = Path(__file__).resolve().parents[1]
 SERVER_JSON = ROOT / "server.json"
 README = ROOT / "README.md"
@@ -35,6 +39,21 @@ SCHEMA_URL = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.s
 NAME = re.compile(r"[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+")
 MARKER = re.compile(r"<!--\s*mcp-name:\s*(\S+)\s*-->")
 KEBAB = re.compile(r"(@[a-z0-9-]+/)?[a-z0-9]+(-[a-z0-9]+)*")
+# #312 (ISSUE-312-DEC-001): the registry offers the start forms as optional environment variables.
+# name: (format, what its description must tell the user)
+ENVIRONMENT = {
+    "WLED_MCP_CONTROLLER_ADDRESS": ("string", ("Leave empty when WLED_MCP_CONFIG is set",)),
+    "WLED_MCP_CONFIG": (
+        "filepath",
+        ("Needs WLED_MCP_DATA_DIR", "Leave empty when a controller address is set"),
+    ),
+    "WLED_MCP_DATA_DIR": (
+        "filepath",
+        ("Required with WLED_MCP_CONFIG", "otherwise empty selects a per-user default"),
+    ),
+}
+# No ``default``, ``value`` or ``placeholder``: a client would prefill one and set the variable.
+VARIABLE_KEYS = {"name", "description", "isRequired", "format", "isSecret"}
 STATES = ("draft", "validated locally", "submitted", "accepted", "visible", "install-tested")
 # Hosts a listing file may link to. Everything else (a LAN or private address, a
 # placeholder, a hosted endpoint of ours) must not appear in a listing.
@@ -123,17 +142,13 @@ def test_marker_check_reports_a_mutated_readme(mutate: Callable[[str], str], exp
 
 
 def compose(arguments: list[dict[str, Any]]) -> list[str]:
-    """The command line a client builds from ``server.json`` arguments (variables -> paths)."""
+    """The command line a client builds from ``server.json`` arguments."""
     line: list[str] = []
     for argument in arguments:
-        value = argument.get("value")
-        for key in argument.get("variables", {}):
-            if value is not None:
-                value = value.replace("{" + key + "}", f"/synthetic/{key}")
         if argument["type"] == "named":
             line.append(argument["name"])
-        if value is not None:
-            line.append(value)
+        if "value" in argument:
+            line.append(argument["value"])
     return line
 
 
@@ -170,27 +185,28 @@ def server_problems(document: dict[str, Any], meta: dict[str, Any]) -> list[str]
     for key, want in expected.items():
         if package.get(key) != want:
             problems.append(f"package.{key} is {package.get(key)!r}, not {want!r}")
-    if package.get("environmentVariables"):
-        problems.append("environmentVariables present: the inventory is passed by path")
-    if compose(package.get("packageArguments", [])) != [
-        "--transport",
-        "stdio",
-        "--config",
-        "/synthetic/config_path",
-        "--data-dir",
-        "/synthetic/data_dir",
-    ]:
-        problems.append("packageArguments do not compose to the stdio launch")
-    for argument in package.get("packageArguments", []):
-        for key, variable in argument.get("variables", {}).items():
-            if not (
-                variable.get("isRequired") is True
-                and variable.get("format") == "filepath"
-                and variable.get("isSecret") is False
-                and variable.get("description")
-                and not {"default", "value", "placeholder"} & variable.keys()
-            ):
-                problems.append(f"variable {key} is not a required, non-secret filepath")
+    if "packageArguments" in package:
+        problems.append("packageArguments present: a client would compose a fixed start form")
+    variables = package.get("environmentVariables", [])
+    if [variable.get("name") for variable in variables] != list(ENVIRONMENT):
+        problems.append("environmentVariables are not exactly the three start variables")
+    for variable in variables:
+        name = variable.get("name")
+        if name not in ENVIRONMENT:
+            continue
+        form, phrases = ENVIRONMENT[name]
+        if not (
+            variable.keys() == VARIABLE_KEYS
+            and variable["isRequired"] is False
+            and variable["isSecret"] is False
+            and variable["format"] == form
+        ):
+            problems.append(f"variable {name} is not an optional, non-secret, unfilled {form}")
+        problems += [
+            f"variable {name} description lacks {phrase!r}"
+            for phrase in phrases
+            if phrase not in variable.get("description", "")
+        ]
     for key, value in strings({k: v for k, v in document.items() if k != "$schema"}):
         if PRIVATE_VALUE.search(value):
             problems.append(f"{key} looks like a private value: {value!r}")
@@ -210,8 +226,10 @@ def test_server_json_is_valid_for_this_project():
 def test_server_json_launch_composes_to_the_documented_stdio_command():
     package = load(SERVER_JSON)["packages"][0]
     assert compose(package["runtimeArguments"]) == ["--isolated", "--python", "3.13"]
+    # Without package arguments the launch relies on the parser default for stdio (#312).
+    assert build_parser().parse_args([]).transport == package["transport"]["type"] == "stdio"
     # The README step 2 (address start, the primary path since #307) and the hub example pass
-    # exactly these runtime and package flags; the inventory-file route names the other two.
+    # these runtime flags; the inventory-file route names the two path options.
     readme = README.read_text("utf-8")
     step = next(
         line for line in readme.splitlines() if "--transport stdio --controller-address" in line
@@ -222,11 +240,30 @@ def test_server_json_launch_composes_to_the_documented_stdio_command():
         assert flag in step
     file_route = next(line for line in readme.splitlines() if "--config <absolute path>" in line)
     assert "--data-dir" in file_route, file_route
-    assert [a["name"] for a in package["packageArguments"] if a["type"] == "named"] == [
-        "--transport",
-        "--config",
-        "--data-dir",
-    ]
+
+
+def test_registry_variables_select_each_start_form(tmp_path: Path):
+    """The names ``server.json`` offers, fed to the server's own startup resolution."""
+    names = [v["name"] for v in load(SERVER_JSON)["packages"][0]["environmentVariables"]]
+    assert names == [ADDRESS_ENV, CONFIG_ENV, DATA_ENV]
+    inventory = tmp_path / "devices.toml"
+    inventory.write_text("schema_version = 1\ndevices = []\n", encoding="utf-8")
+    home = dict.fromkeys(("HOME", "USERPROFILE", "LOCALAPPDATA"), str(tmp_path))
+
+    def start(**values: str):
+        # A client may pass every unfilled field as an empty string.
+        return load_startup(None, None, None, {**home, **dict.fromkeys(names, ""), **values})
+
+    address = {ADDRESS_ENV: "192.0.2.10"}
+    paths = {CONFIG_ENV: str(inventory), DATA_ENV: str(tmp_path)}
+    assert start().inventory_source == "none"
+    assert start(**address).inventory_source == "address"
+    assert start(**address).create_data_dir  # empty data directory: the per-user default
+    assert start(**paths).inventory_source == "file"
+    with pytest.raises(ConfigurationError):
+        start(**address, **paths)
+    with pytest.raises(ConfigurationError):
+        start(**{CONFIG_ENV: str(inventory)})  # a file needs the data directory
 
 
 def test_https_urls_only_in_the_links_and_no_hosted_endpoint():
@@ -241,6 +278,10 @@ def mutated(*edits: Callable[[dict[str, Any]], object]) -> dict[str, Any]:
     for edit in edits:
         edit(document)
     return document
+
+
+def env(document: dict[str, Any], index: int) -> dict[str, Any]:
+    return document["packages"][0]["environmentVariables"][index]
 
 
 @pytest.mark.parametrize(
@@ -273,38 +314,27 @@ def mutated(*edits: Callable[[dict[str, Any]], object]) -> dict[str, Any]:
             "package.transport",
         ),
         (
-            lambda d: d["packages"][0].update(environmentVariables=[{"name": "X"}]),
-            "environmentVariables",
-        ),
-        (lambda d: d["packages"][0]["packageArguments"].pop(0), "do not compose"),
-        (
-            lambda d: d["packages"][0]["packageArguments"][1].update(value="/srv/x/devices.toml"),
-            "do not compose",
-        ),
-        (
-            lambda d: d["packages"][0]["packageArguments"][1]["variables"]["config_path"].update(
-                isSecret=True
+            lambda d: d["packages"][0].update(
+                packageArguments=[{"type": "named", "name": "--transport", "value": "stdio"}]
             ),
-            "non-secret",
+            "packageArguments present",
         ),
+        (lambda d: d["packages"][0].pop("environmentVariables"), "not exactly the three"),
+        (lambda d: env(d, 0).update(name="WLED_MCP_ADDRESS"), "not exactly the three"),
         (
-            lambda d: d["packages"][0]["packageArguments"][1]["variables"]["config_path"].update(
-                isRequired=False
-            ),
-            "required",
+            lambda d: d["packages"][0]["environmentVariables"].append({"name": "X"}),
+            "not exactly the three",
         ),
-        (
-            lambda d: d["packages"][0]["packageArguments"][1]["variables"]["config_path"].update(
-                format="string"
-            ),
-            "filepath",
-        ),
-        (
-            lambda d: d["packages"][0]["packageArguments"][2]["variables"]["data_dir"].update(
-                default="/data/wled"
-            ),
-            "variable data_dir",
-        ),
+        (lambda d: env(d, 0).update(isRequired=True), "WLED_MCP_CONTROLLER_ADDRESS is not"),
+        (lambda d: env(d, 1).update(isSecret=True), "WLED_MCP_CONFIG is not"),
+        (lambda d: env(d, 0).update(format="filepath"), "unfilled string"),
+        (lambda d: env(d, 1).update(format="string"), "unfilled filepath"),
+        (lambda d: env(d, 0).update(placeholder="host"), "WLED_MCP_CONTROLLER_ADDRESS is not"),
+        (lambda d: env(d, 1).update(value="{path}"), "WLED_MCP_CONFIG is not"),
+        (lambda d: env(d, 2).update(default="wled"), "WLED_MCP_DATA_DIR is not"),
+        (lambda d: env(d, 0).update(description="A controller."), "WLED_MCP_CONFIG is set"),
+        (lambda d: env(d, 1).update(description="An inventory."), "Needs WLED_MCP_DATA_DIR"),
+        (lambda d: env(d, 2).update(description="A directory."), "Required with WLED_MCP_CONFIG"),
         (lambda d: d.update(websiteUrl="http://192.0.2.10/readme"), "private value"),
         (lambda d: d.update(websiteUrl="https://example.com/wled-mcp"), "links to 'example.com'"),
         (

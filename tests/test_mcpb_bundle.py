@@ -287,11 +287,15 @@ def test_the_author_comes_from_pyproject_and_is_not_tracked_elsewhere():
 def test_the_launch_is_the_documented_pinned_uvx_stdio_command():
     config = manifest()["server"]["mcp_config"]
     package = load(SERVER_JSON)["packages"][0]
+    # The registry entry configures its start by environment variables (#312); the bundle keeps
+    # the inventory-file arguments and shares the runtime arguments with the entry.
     mapped = [
-        arg.replace("/synthetic/config_path", "${user_config.config_path}").replace(
-            "/synthetic/data_dir", "${user_config.data_dir}"
-        )
-        for arg in compose(package["packageArguments"])
+        "--transport",
+        "stdio",
+        "--config",
+        "${user_config.config_path}",
+        "--data-dir",
+        "${user_config.data_dir}",
     ]
     assert config["command"] == "uvx"
     assert config["args"] == [
@@ -301,7 +305,6 @@ def test_the_launch_is_the_documented_pinned_uvx_stdio_command():
         "wled-mcp",
         *mapped,
     ]
-    assert mapped[:2] == ["--transport", "stdio"]
 
 
 def test_the_launch_has_no_http_option_no_token_and_no_environment():

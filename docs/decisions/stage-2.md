@@ -586,6 +586,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09. Human sources ar
   10. `docs/PUBLISHING.md` documents registry steps after the PyPI release; no automation; `mcp-publisher validate` not used.
   11. Currently true wording (README "no registry entry", Status paragraph) stays.
 - Conditions: until the owner changes it or the work is merged.
+- Update 2026-12-27: item 4 is superseded in part by [ISSUE-312-DEC-001](m7-m8.md) (package arguments and environment
+  variables, for later releases); the rest of item 4 stands.
 
 ### ISSUE-24-DEC-003 — Official MCP Registry only; no MCPM or hosted-directory submission for now
 
