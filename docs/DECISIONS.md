@@ -772,7 +772,9 @@ delegated decision (not a human decision). Details are in the linked files.
   coordinator-accepted technical defaults, not an owner decision); [ISSUE-279-DEC-001](decisions/m11.md)
   (derived review depth and optional cross-check; owner answers scoped to #279, rest coordinator-accepted);
   [ISSUE-280-DEC-001](decisions/m11.md) (per-PR metrics line; owner answers scoped to #280);
-  [ISSUE-283-DEC-001](decisions/m11.md) (coordinator handoff comment; coordinator-accepted technical defaults).
+  [ISSUE-283-DEC-001](decisions/m11.md) (coordinator handoff comment; coordinator-accepted technical defaults);
+  [ISSUE-277-DEC-002, ISSUE-284-DEC-002](decisions/m11.md) (owner; merge approval gate and read-only agent
+  context dropped, not activated).
 
 ## Still unresolved
 
