@@ -331,3 +331,27 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
   1021 s) with the device lock held; an MCP client may give up earlier. Writes stay individually bounded.
 - Affected: REL-01, R18-IMP-08, [presets contract](../contract/presets.md#import-wled_import_presets).
   Supersedes: no recorded decision.
+
+## Issue #223 decisions
+
+Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
+
+### ISSUE-223-DEC-001 — Which caller input a rejection may name
+
+- ID: ISSUE-223-DEC-001
+- Status: active for issue #223.
+- Authority: the owner accepted the recommendations in the main session on 2026-12-27, verbatim:
+  "empfehlungen sind ok, zu 3 leve open" (English: "recommendations are ok, leave 3 open"), recorded in the
+  [issue comment](https://github.com/descipar/wled-mcp/issues/223#issuecomment-8130236515): name the caller's
+  own argument only from a known-key allowlist, list the supported protocol versions, never echo unknown input.
+  D1 to D4 below are coordinator technical defaults, not owner statements.
+- Scope: the unknown `target_map` key, the invalid catalog key of a preset bundle and the HTTP 400 for a bad
+  protocol version. No other error site.
+- Decision:
+  - D1: an unknown `target_map` key is named only if it is a server-generated placeholder, `t1` to `t16`.
+  - D2: an invalid catalog key is never named (no valid-key allowlist applies to a rejected key); the message
+    gives its 1-based position in the submitted object.
+  - D3: a 400 with code -32022, or with an unsupported `MCP-Protocol-Version` header value, lists the SDK's
+    supported versions. The SDK `data` stays dropped, because its model requires the requested version.
+  - D4: no rejected or unknown input appears in these messages or in logs.
+- Affected: [HTTP contract](../TOOL-CONTRACT.md). Supersedes: no recorded decision.
