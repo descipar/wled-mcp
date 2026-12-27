@@ -220,6 +220,7 @@ class Progress:
     step: str | None = None  # None until the device lock is held
     bound: float = 0.0  # time bound of that step in seconds
     occupied: int = 0  # snapshots this import has to take
+    call_bound: float | None = None  # set when the lock scope itself expired
 
     @property
     def backup_ids(self) -> list[str]:
@@ -235,10 +236,13 @@ def _preparation_timeout(progress: Progress, failure: ClientFailure) -> ClientFa
     step = progress.step
     if step == SNAPSHOTS:
         step = f"{step} ({len(progress.records)} of {progress.occupied} taken)"
+    limit = f"Time bound of this step: {progress.bound:g} s."
+    if progress.call_bound is not None:  # the step's own bound was not what ended it
+        limit = f"The call's bound of {progress.call_bound:g} s, lock wait included, expired."
     return ClientFailure(
         "TIMEOUT",
         f"The import timed out while {step}, before the first write; nothing was sent. "
-        f"Time bound of this step: {progress.bound:g} s. Cause: {failure.error.message}",
+        f"{limit} Cause: {failure.error.message}",
         retryable=failure.error.read_retryable,
         reconciliation=PREPARATION_RECONCILE,
     )
@@ -266,13 +270,17 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
         return resources.poll_interval_seconds
 
     @asynccontextmanager
-    async def locked(device: Device, seconds: float) -> AsyncIterator[None]:
+    async def locked(
+        context: OperationContext, seconds: float, progress: Progress
+    ) -> AsyncIterator[None]:
         """The device lock for one import, bounded by its longest overall deadline."""
         try:
             with anyio.fail_after(seconds):
-                async with resources.locks[device.id]:
-                    yield
+                async with resources.locks[context.device.id]:
+                    with resources.holding(context):  # the import's snapshots (#138)
+                        yield
         except TimeoutError:
+            progress.call_bound = seconds
             raise ClientFailure("TIMEOUT", "Operation deadline expired.", retryable=True) from None
 
     def context_for(device: Device, deadline: Deadline) -> OperationContext:
@@ -692,10 +700,11 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
         progress = Progress()
         plan: ImportPlan | None = None
         warnings: list[str] = []
+        context = context_for(device, Deadline(0.0))  # deadline set once the lock is held
         try:
-            async with locked(device, locked_seconds):
+            async with locked(context, locked_seconds, progress):
                 start = anyio.current_time()
-                context = context_for(device, Deadline(start + per_write))
+                context.deadline = Deadline(start + per_write)
                 progress.records = context.backup_records
                 progress.step, progress.bound = READING, per_write
                 target, firmware = await read_target(context, bundle)

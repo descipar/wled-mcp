@@ -1,8 +1,8 @@
 """One process resource graph; future sessions share clients, caches and device locks."""
 
 import threading
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, Literal
@@ -189,6 +189,8 @@ class Resources:
         # without it one could overwrite the other's update (ADDR-T14). Held for memory-only
         # sections, never across I/O.
         self._view_lock = threading.Lock()
+        # The context of the call that owns each device lock (#138), see ``holding``.
+        self._holders: dict[str, OperationContext] = {}
         self._writer: InventoryWriter | None = None
         # Entries that came from the startup address (not from a file); fixed for the process.
         self._startup_ids = frozenset(
@@ -446,9 +448,27 @@ class Resources:
         try:
             with anyio.fail_after(deadline.remaining()):
                 async with self.locks[device_id]:
-                    yield OperationContext(device, self.client, deadline, store=self.backups)
+                    context = OperationContext(device, self.client, deadline, store=self.backups)
+                    with self.holding(context):
+                        yield context
         except TimeoutError:
             raise ClientFailure("TIMEOUT", "Operation deadline expired.", retryable=True) from None
+
+    @contextmanager
+    def holding(self, context: OperationContext) -> Iterator[None]:
+        """Publish the lock owner's snapshot use; call only while holding its device lock."""
+        self._holders[context.device.id] = context
+        try:
+            yield
+        finally:
+            del self._holders[context.device.id]
+
+    def held_backups(self, device_id: str) -> frozenset[str]:
+        """Snapshot IDs the running call of this device uses or took (#138)."""
+        context = self._holders.get(device_id)
+        if context is None:
+            return frozenset()
+        return frozenset(context.protected_backups) | {r.backup_id for r in context.backup_records}
 
     async def load_snapshot(self, device_id: str, backup_id: str) -> Snapshot:
         """Validated read of one snapshot; unknown devices fail before any filesystem access."""

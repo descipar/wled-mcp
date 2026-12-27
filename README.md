@@ -142,7 +142,7 @@ once ([evidence](https://github.com/descipar/wled-mcp/blob/main/docs/validation/
 CCT, RGBW or 2D controllers have no hardware run, and temporary signals ran only twice
 on one controller; details are in [docs/VALIDATION.md](https://github.com/descipar/wled-mcp/blob/main/docs/VALIDATION.md#known-limitations).
 
-- No tool deletes a snapshot on request; retention pruning keeps 20 per controller.
+- Snapshots can be deleted on request (`wled_delete_snapshots`, irreversible); retention keeps 20 per controller.
 - On WLED 16, storing, restoring or importing a preset changes the live output, and saving a
   playlist may start it.
 - One writer per controller: locks are per process.

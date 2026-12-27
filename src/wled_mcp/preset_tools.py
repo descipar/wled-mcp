@@ -1,5 +1,6 @@
 """Preset workflow tools of issue #18: snapshot listing, restore, supplied-state save,
-playlist authoring and (through ``bundle_tools``) bundle export and import.
+playlist authoring and (through ``bundle_tools``) bundle export and import. Explicit
+snapshot deletion (issue #138) is here too.
 
 The single-entry writers use the single-entry routes of ``preset_writes`` on the shared
 ``Resources.write_polled`` engine: planned and rechecked inside the device lock, a
@@ -16,13 +17,14 @@ from functools import partial
 from typing import Annotated, Any
 
 import anyio
+import anyio.lowlevel
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
 from wled_mcp.access import ToolClass
-from wled_mcp.backups import Firmware, Snapshot
+from wled_mcp.backups import DeleteResult, Firmware, Snapshot
 from wled_mcp.client import ClientFailure, Endpoint
-from wled_mcp.models import Outcome
+from wled_mcp.models import DomainError, Outcome
 from wled_mcp.playlists import SavePlaylistRequest, playback_notes, playlist_object
 from wled_mcp.preset_writes import (
     WRITE_RECONCILE,
@@ -78,6 +80,22 @@ class ListSnapshotsRequest(BaseModel):
     preset_id: PresetId | None = None
 
 
+class DeleteSnapshotsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    device_id: DeviceId
+    backup_id: BackupId | None = None
+    preset_id: PresetId | None = None
+    all_snapshots: bool = False
+    dry_run: bool = False
+
+    @model_validator(mode="after")
+    def exactly_one_selector(self) -> DeleteSnapshotsRequest:
+        chosen = (self.backup_id is not None, self.preset_id is not None, self.all_snapshots)
+        if sum(chosen) != 1:
+            raise ValueError("give exactly one of backup_id, preset_id or all_snapshots=true")
+        return self
+
+
 class RestorePresetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     device_id: DeviceId
@@ -110,11 +128,14 @@ class StorePresetRequest(BaseModel):
         return self
 
 
-def _not_attempted(name: str, device_id: str | None, failure: ClientFailure) -> Outcome:
+def _not_attempted(
+    name: str, device_id: str | None, failure: ClientFailure, dry_run: bool = False
+) -> Outcome:
     return Outcome(
         ok=False,
         operation=name,
         device_id=device_id,
+        dry_run=dry_run,
         application="not_attempted",
         verification="not_requested",
         error=failure.error,
@@ -146,8 +167,8 @@ Planner = Callable[[OperationContext, bool], Awaitable[WritePlan]]
 
 
 def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, ...]:
-    """Issue #18 tools in registry order: list snapshots, restore, store, save playlist,
-    export, import."""
+    """Preset tools in registry order: list and delete snapshots, restore, store, save
+    playlist, export, import."""
     from wled_mcp.bundle_tools import build_bundle_operations  # imports this module
 
     def known(device_id: str) -> str | None:
@@ -273,6 +294,92 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
             warnings=list(listing.warnings),
         )
 
+    # ------------------------------------------------------------ delete snapshots
+
+    async def delete_snapshots(arguments: dict[str, Any]) -> Outcome:
+        name = "wled_delete_snapshots"
+        request = DeleteSnapshotsRequest.model_validate(arguments)
+        device_id = request.device_id
+        try:
+            resources.resolve(device_id)
+            # Refused before the lock wait: queueing behind the call that uses a snapshot
+            # would delete it right after (ISSUE-138-DEC-001).
+            held = resources.held_backups(device_id)
+            if held and (request.backup_id is None or request.backup_id in held):
+                raise ClientFailure(
+                    "PRESET_CONFLICT",
+                    "A running call on this device is using preset snapshots; nothing was removed.",
+                    reconciliation="Retry after the running call has finished.",
+                )
+            async with resources.operation(device_id):
+                listing = await anyio.to_thread.run_sync(
+                    resources.backups.list_snapshots, device_id
+                )
+                if request.backup_id is not None:
+                    selected = [s for s in listing.snapshots if s.backup_id == request.backup_id]
+                    if not selected:
+                        # Raises PRESET_NOT_FOUND, or VALIDATION_ERROR for an invalid ID or file.
+                        selected = [await load_snapshot(device_id, request.backup_id)]
+                elif request.preset_id is not None:
+                    selected = [s for s in listing.snapshots if s.preset_id == request.preset_id]
+                else:
+                    selected = list(listing.snapshots)
+                selected.sort(key=lambda s: (s.created_at, s.backup_id), reverse=True)
+                ids = [s.backup_id for s in selected]
+                if request.dry_run:
+                    result = DeleteResult((), (), ())
+                else:
+                    await anyio.lowlevel.checkpoint_if_cancelled()  # expired: remove nothing
+                    # From here nothing awaits until the return, so a deadline that expires
+                    # during the unlinks cannot turn real removals into a timeout.
+                    with anyio.CancelScope(shield=True):
+                        result = await anyio.to_thread.run_sync(
+                            resources.backups.delete, device_id, ids
+                        )
+        except ClientFailure as failure:
+            return _not_attempted(name, known(device_id), failure, request.dry_run)
+        reported = set(ids if request.dry_run else result.removed)
+        items: list[JsonValue] = [
+            {
+                "backup_id": s.backup_id,
+                "preset_id": s.preset_id,
+                "created_at": s.created_at,
+                "name": entry_name(s.preset),
+            }
+            for s in selected
+            if s.backup_id in reported
+        ]
+        gone = {*result.removed, *result.already_absent}
+        data: dict[str, JsonValue] = {
+            "would_remove" if request.dry_run else "removed": items,
+            "removed_count": len(result.removed),
+            "remaining_count": sum(1 for s in listing.snapshots if s.backup_id not in gone),
+            "invalid_count": listing.invalid_count,
+        }
+        if result.already_absent:
+            data["already_absent"] = list(result.already_absent)
+        error = None
+        if result.failed:
+            data["failed"] = list(result.failed)
+            error = DomainError(
+                code="STORAGE_FAILED",
+                message="Some snapshot files could not be removed (data.failed); only those "
+                "in data.removed were removed.",
+                reconciliation="Repair the data directory, then list with wled_list_snapshots "
+                "before a new call.",
+            )
+        return Outcome(
+            ok=error is None,
+            operation=name,
+            device_id=device_id,
+            dry_run=request.dry_run,
+            application="not_attempted",
+            verification="not_requested",
+            data=data,
+            warnings=list(listing.warnings),
+            error=error,
+        )
+
     # --------------------------------------------------------------------- restore
 
     async def load_snapshot(device_id: str, backup_id: str) -> Snapshot:
@@ -282,9 +389,10 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
         device_id = request.device_id
 
         async def planner(context: OperationContext, executing: bool) -> WritePlan:
+            # Before the load: the source is neither pruned by the prior snapshot of an
+            # occupied destination nor deleted by a concurrent call (#138).
+            context.protected_backups.add(request.backup_id)
             snapshot = await load_snapshot(device_id, request.backup_id)
-            # The prior snapshot of an occupied destination must not prune the source.
-            context.protected_backups.add(snapshot.backup_id)
             kind, _malformed = classify(snapshot.preset)
             if kind not in ("state", "playlist"):
                 raise ClientFailure(
@@ -468,6 +576,21 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
             request_model=ListSnapshotsRequest,
             execute=list_snapshots,
             annotations=READ_ONLY,
+        ),
+        Operation(
+            name="wled_delete_snapshots",
+            tool_class=ToolClass.MANAGE,
+            group="presets",
+            description=(
+                "Irreversibly delete the server's stored preset snapshots of one configured "
+                "device: exactly one of backup_id, preset_id or all_snapshots=true. Removes "
+                "server files only, never a preset on the device; invalid files are kept. "
+                "Refused while a running call uses snapshots."
+                " Use dry_run=true when the requested replacement or deletion is unclear."
+            ),
+            request_model=DeleteSnapshotsRequest,
+            execute=delete_snapshots,
+            annotations=DESTRUCTIVE,
         ),
         Operation(
             name="wled_restore_preset",

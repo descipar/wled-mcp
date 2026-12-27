@@ -31,7 +31,7 @@ tools where one exists.
 | --- | --- | --- |
 | `read` | No live, storage or local file mutation | `wled_list_devices`, `wled_get_state`, `wled_get_effects`, `wled_get_palettes`, `wled_search_effects`, `wled_list_presets`, `wled_get_preset`, `wled_list_snapshots`, `wled_export_presets`, `wled_list_groups`, `wled_list_scenes`, `wled_plan_scene`, `wled_list_zones`, `wled_plan_zone`, `wled_preview_layout`, `wled_get_signal_status`, `wled_discover_devices` |
 | `control` | Live device output only; never device storage or a local persistent artifact | `wled_set_state`, `wled_patch_segments`, `wled_replace_layout`, `wled_activate_preset`, `wled_apply_scene`, `wled_apply_zone`, `wled_apply_room`, `wled_start_signal`, `wled_cancel_signal` |
-| `manage` | Device storage or local persistent artifacts | `wled_save_preset`, `wled_delete_preset`, `wled_restore_preset`, `wled_store_preset`, `wled_save_playlist`, `wled_import_presets`, `wled_save_group`, `wled_delete_group`, `wled_save_scene`, `wled_delete_scene`, `wled_set_discovery_ranges`, `wled_add_device` |
+| `manage` | Device storage or local persistent artifacts | `wled_save_preset`, `wled_delete_preset`, `wled_delete_snapshots`, `wled_restore_preset`, `wled_store_preset`, `wled_save_playlist`, `wled_import_presets`, `wled_save_group`, `wled_delete_group`, `wled_save_scene`, `wled_delete_scene`, `wled_set_discovery_ranges`, `wled_add_device` |
 
 `wled_replace_layout` is `control` (ISSUE-20-DEC-001, D1): the live segment layout is device
 output, although the call is destructive for the current layout. `wled_import_presets` and
@@ -113,7 +113,7 @@ expectation is `tests/tool_contract.py`).
 | Group | Tools (class) | n |
 | --- | --- | --- |
 | `core` | `wled_list_devices` r, `wled_get_service_status` r, `wled_get_state` r, `wled_get_effects` r, `wled_get_palettes` r, `wled_search_effects` r, `wled_set_state` c, `wled_patch_segments` c | 8 |
-| `presets` | `wled_list_presets` r, `wled_get_preset` r, `wled_activate_preset` c, `wled_list_snapshots` r, `wled_export_presets` r, `wled_save_preset` m, `wled_delete_preset` m, `wled_restore_preset` m, `wled_store_preset` m, `wled_save_playlist` m, `wled_import_presets` m | 11 |
+| `presets` | `wled_list_presets` r, `wled_get_preset` r, `wled_activate_preset` c, `wled_list_snapshots` r, `wled_export_presets` r, `wled_save_preset` m, `wled_delete_preset` m, `wled_delete_snapshots` m, `wled_restore_preset` m, `wled_store_preset` m, `wled_save_playlist` m, `wled_import_presets` m | 12 |
 | `scenes` | `wled_list_groups` r, `wled_list_scenes` r, `wled_plan_scene` r, `wled_list_zones` r, `wled_plan_zone` r, `wled_apply_scene` c, `wled_apply_zone` c, `wled_apply_room` c, `wled_save_group` m, `wled_delete_group` m, `wled_save_scene` m, `wled_delete_scene` m | 12 |
 | `layout` | `wled_preview_layout` r, `wled_replace_layout` c | 2 |
 | `signals` | `wled_get_signal_status` r, `wled_start_signal` c, `wled_cancel_signal` c | 3 |
@@ -135,7 +135,7 @@ write the inventory.
   usual usage error. A restart applies a change; there is no reload.
 - Every group holds a `read` tool, so no profile removes a whole group and the result is never
   empty. A group whose write tools the profile excludes is still served read-only (for example
-  `control` with `presets`: 5 of 11 tools). That is not an error.
+  `control` with `presets`: 5 of 12 tools). That is not an error.
 - Errors (exit 2, stderr `Startup configuration error: ...`, positional, the value is never
   echoed; the valid names are project vocabulary): `access.tool_groups: invalid (expected a
   non-empty list of at most 16 group names: core, presets, scenes, layout, signals, diagnostics,
@@ -202,23 +202,24 @@ characters of the compact JSON of name, description and input schema of the tool
 so a selection adds up its column values. `tests/test_tool_groups_docs.py` compares every figure
 with the live registry (tool counts exactly, characters and tokens within 3 %) and fails with the
 new numbers: a deliberate update of test and table, as for the tool budget. The `discovery` and
-`all groups` figures were remeasured with #287 (`configured_only`).
+`all groups` figures were remeasured with #287 (`configured_only`), `presets` and `all groups` in
+`full` with #138 (`wled_delete_snapshots`).
 
 <!-- group-cost:start -->
 | Group | `full` tools | `full` chars (tokens) | `control` tools | `control` chars (tokens) | `read-only` tools | `read-only` chars (tokens) |
 | --- | --- | --- | --- | --- | --- | --- |
 | core | 8 | 12011 (3432) | 8 | 12011 (3432) | 6 | 4014 (1147) |
-| presets | 11 | 14110 (4031) | 5 | 2790 (797) | 4 | 2232 (638) |
+| presets | 12 | 14899 (4257) | 5 | 2790 (797) | 4 | 2232 (638) |
 | scenes | 12 | 16561 (4732) | 8 | 10987 (3139) | 5 | 5100 (1457) |
 | layout | 2 | 12314 (3518) | 2 | 12314 (3518) | 1 | 6188 (1768) |
 | signals | 3 | 4038 (1154) | 3 | 4038 (1154) | 1 | 765 (219) |
 | diagnostics | 2 | 1919 (548) | 2 | 1919 (548) | 2 | 1919 (548) |
 | discovery | 3 | 3192 (912) | 1 | 1071 (306) | 1 | 1071 (306) |
-| all groups | 41 | 64148 (18328) | 29 | 45130 (12894) | 20 | 21289 (6083) |
+| all groups | 42 | 64912 (18546) | 29 | 45130 (12894) | 20 | 21289 (6083) |
 <!-- group-cost:end -->
 
-`core` alone is about 82 % smaller than the unfiltered `full` list (3432 against 17975 tokens);
-`core,presets` costs 26121 characters (7463 tokens) in `full`, 14801 (4229) in `control` and 6246
+`core` alone is about 81 % smaller than the unfiltered `full` list (3432 against 18546 tokens);
+`core,presets` costs 26910 characters (7689 tokens) in `full`, 14801 (4229) in `control` and 6246
 (1785) in `read-only`. `core` is dominated by `wled_patch_segments` (about 5785 characters) and
 `layout` (two segment-schema tools) is the second-largest cost for its tool count; splitting or
 slimming them is a separate issue (#290).

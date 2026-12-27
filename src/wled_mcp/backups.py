@@ -13,7 +13,7 @@ import os
 import re
 import secrets
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -88,6 +88,15 @@ class SnapshotListing:
     snapshots: tuple[Snapshot, ...]
     invalid_count: int
     warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DeleteResult:
+    """What one explicit deletion really did, by backup ID (issue #138)."""
+
+    removed: tuple[str, ...]
+    already_absent: tuple[str, ...]
+    failed: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -537,6 +546,37 @@ class SnapshotStore:
                 "snapshot prune failure device=%s class=%s", device_id, type(error).__name__
             )
             return 0, ("Retention pruning was skipped; the new snapshot is intact.",)
+
+    # -- explicit deletion (#138) ------------------------------------------
+
+    def delete(self, device_id: str, backup_ids: Sequence[str]) -> DeleteResult:
+        """Unlink snapshots the caller resolved as valid while holding the device lock.
+
+        Only a regular file is unlinked. A file that is already gone is reported apart,
+        never as removed; a failure does not stop the remaining ones.
+        """
+        device_dir = self._device_dir(device_id)
+        for backup_id in backup_ids:
+            self._check_backup_id(backup_id)
+        removed: list[str] = []
+        absent: list[str] = []
+        failed: list[str] = []
+        for backup_id in backup_ids:
+            path = device_dir / f"{backup_id}.json"
+            try:
+                if not stat.S_ISREG(path.lstat().st_mode):
+                    raise OSError("not a regular file")  # symlinks are never deleted
+                path.unlink()
+            except FileNotFoundError:
+                absent.append(backup_id)
+            except OSError:
+                LOGGER.warning("snapshot delete failure device=%s", device_id)
+                failed.append(backup_id)
+            else:
+                removed.append(backup_id)
+        if removed:
+            self._fsync_directory(device_dir)
+        return DeleteResult(tuple(removed), tuple(absent), tuple(failed))
 
     # -- restoration planning (read-only, no device I/O, no writes) --------
 

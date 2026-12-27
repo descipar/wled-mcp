@@ -43,6 +43,7 @@ TOOL_BUDGET = {
     "wled_save_preset": 1150,
     "wled_delete_preset": 700,
     "wled_list_snapshots": 600,
+    "wled_delete_snapshots": 800,  # #138 (measured 777)
     "wled_restore_preset": 1100,
     "wled_store_preset": 4600,
     "wled_save_playlist": 2150,
@@ -69,13 +70,13 @@ TOOL_BUDGET = {
     "wled_add_device": 1400,  # #307: persist property and sentence (measured 1356)
 }
 # The same measure summed over the tools a profile serves.
-PROFILE_BUDGET = {"full": 64850, "control": 45450, "read-only": 21850}
+PROFILE_BUDGET = {"full": 64950, "control": 45450, "read-only": 21850}
 
 # The same measure summed over the tools of one group in the ``full`` profile (#236). Groups
 # are disjoint, so a selection costs the sum of its groups.
 GROUP_BUDGET = {
     "core": 12400,
-    "presets": 14850,
+    "presets": 14950,
     "scenes": 17450,
     "layout": 12950,
     "signals": 4250,

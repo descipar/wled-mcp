@@ -55,6 +55,7 @@ EXPECTED_TOOLS: tuple[ExpectedTool, ...] = (
     ExpectedTool("wled_save_preset", MANAGE, destructive=True, group="presets"),
     ExpectedTool("wled_delete_preset", MANAGE, destructive=True, group="presets"),
     ExpectedTool("wled_list_snapshots", READ, destructive=False, group="presets"),
+    ExpectedTool("wled_delete_snapshots", MANAGE, destructive=True, group="presets"),
     ExpectedTool("wled_restore_preset", MANAGE, destructive=True, group="presets"),
     ExpectedTool("wled_store_preset", MANAGE, destructive=True, group="presets"),
     ExpectedTool("wled_save_playlist", MANAGE, destructive=True, group="presets"),

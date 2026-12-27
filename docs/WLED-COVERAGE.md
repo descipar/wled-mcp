@@ -260,6 +260,8 @@ counted.
   changes geometry or master state.
 - `wled_list_snapshots`: lists the server's own preset snapshots in the data directory;
   no WLED feature is involved.
+- `wled_delete_snapshots`: deletes the server's own preset snapshots from the data directory
+  (#138); no device is contacted and no WLED feature is involved.
 - `wled_list_groups`: lists the server's own device groups (local files in the data
   directory, #17); WLED's own sync groups are a different feature (W-STATE-08).
 - `wled_save_group`: stores a device group as a local file; no device is contacted.
