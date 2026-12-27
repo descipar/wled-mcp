@@ -34,11 +34,14 @@ areas, not an exhaustive audit or a security guarantee.
   shared by every client of one HTTP service and cannot be removed before a restart; at most 16 exist and each logs one
   count-only line on stderr. It adds no reach beyond a persistent enrollment (same RFC 1918 literal, one read, client
   confirmation, profile `full`).
-- Run explicit CLI discovery only on trusted networks. Its temporary IPv4 mDNS reply
-  socket binds to all interfaces for the requested 0.5–10 second window and accepts
-  untrusted responses from IPv4 peers using the mDNS source port. Parsing is bounded;
-  discovery does not probe, enroll or write candidates. Interface selection remains a
-  medium-risk follow-up ([#222](https://github.com/descipar/wled-mcp/issues/222)).
+- Run explicit discovery (CLI or `wled_discover_devices`) only on trusted networks. Its
+  temporary IPv4 mDNS reply socket is bound to one local RFC 1918 address (not to all
+  interfaces) for at most 6 seconds and accepts untrusted, unauthenticated responses from
+  any peer that reaches that address from the mDNS source port; binding an address is not
+  binding a network device, and the OS default may be a private VPN interface. Parsing is
+  bounded. Announced private hosts are read with one `GET /json/info`
+  (`configured_only` narrows this to configured controllers); discovery never enrolls a
+  candidate or writes to a device ([contract](docs/contract/discovery.md#interface-selection-mdns)).
 - Keep configuration, token files and the data directory private and operator-owned.
   Created storage files use 0600 and directories 0700 on POSIX; existing permissions
   are not repaired and Windows permission semantics differ. Shared storage with a
@@ -51,7 +54,9 @@ areas, not an exhaustive audit or a security guarantee.
   is not a general-purpose content scrubber.
 
 Ruff security rules and CodeQL supplement review; a green workflow does not mean zero
-findings. The bounded review retains one open medium CodeQL finding for discovery
-interface binding ([record](docs/validation/m3-m6.md)). Dependabot proposes monthly grouped
+findings. The medium CodeQL finding for discovery interface binding
+([first record](docs/validation/m3-m6.md)) was reassessed with the change to a single bound
+address ([record](docs/validation/m7-m8.md#issue-287-validation-interface-host-names-configured-only));
+the alert is neither dismissed nor suppressed, and its state is what the code scan reports. Dependabot proposes monthly grouped
 dependency and action updates for review; updates are not automatically merged or deployed. These
 checks do not create security support or a commitment to triage or respond.
