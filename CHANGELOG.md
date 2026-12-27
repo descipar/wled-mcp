@@ -9,6 +9,9 @@ this file. Fixes are made for the latest release only. See
 
 ### Added
 
+- **Delete stored snapshots (#138).** New tool `wled_delete_snapshots` (profile `full`, destructive) removes one
+  snapshot, those of one preset or all of one controller, with `dry_run`. Irreversible; server files only. See
+  [presets](docs/contract/presets.md#snapshot-deletion-wled_delete_snapshots).
 - **Runtime diagnostics and palette colours (#238).** `wled_get_state` gains a top-level `runtime` object
   (uptime, free and minimum free heap, Wi-Fi signal, RSSI and channel, filesystem usage) built from the
   `/json/info` it already reads; `wled_get_palettes` gains the optional `include_colors` (default `false`)

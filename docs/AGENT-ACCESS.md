@@ -13,7 +13,7 @@ them on the actual installation, and never commit or print a token ([DEPLOYMENT.
 The server enforces the access profile inside the process, identically for stdio and Streamable HTTP
 ([profiles](contract/profiles.md), "Enforcement"). Nothing new has to be built for this page.
 
-- Profile `read-only` registers only the class `read`: 20 of the 41 tools at the time of writing. A write
+- Profile `read-only` registers only the class `read`: 20 of the 42 tools at the time of writing. A write
   tool is absent from `tools/list`, and a direct `tools/call` of its name fails as an unknown tool
   (`-32602`) before any device or file access.
 - Profile `control` is **not** read-only: its class writes live device output (`wled_set_state`,
@@ -55,7 +55,7 @@ wled_get_signal_status
 wled_discover_devices
 ```
 
-The 21 tools that must be absent (class `control` or `manage`):
+The 22 tools that must be absent (class `control` or `manage`):
 
 ```text agent-write-tools
 wled_set_state
@@ -64,6 +64,7 @@ wled_replace_layout
 wled_activate_preset
 wled_save_preset
 wled_delete_preset
+wled_delete_snapshots
 wled_restore_preset
 wled_store_preset
 wled_save_playlist
@@ -226,7 +227,7 @@ copy and restarting.
    EOF
    ```
 
-   Expected: `20` followed by exactly the 20 names of the first list above, and none of the 21 names of the
+   Expected: `20` followed by exactly the 20 names of the first list above, and none of the 22 names of the
    second list.
 2. From the agent session after R1 to R4: list the WLED tools the session sees (expected: the same 20, no
    `control` or `manage` name) and call `wled_get_service_status` once (expected `access.profile` of

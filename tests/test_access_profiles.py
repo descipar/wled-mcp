@@ -258,6 +258,7 @@ MANAGE_TOOLS = frozenset(
     {
         "wled_save_preset",
         "wled_delete_preset",
+        "wled_delete_snapshots",
         "wled_restore_preset",
         "wled_store_preset",
         "wled_save_playlist",
@@ -469,6 +470,7 @@ WRITE_CALLS: dict[str, dict[str, Any]] = {
     **{k: v for k, v in CONTROL_CALLS.items() if k not in DEVICELESS_CONTROL_TOOLS},
     "wled_save_preset": {"device_id": "desk", "name": "Mine"},
     "wled_delete_preset": {"device_id": "desk", "preset_id": 1},
+    "wled_delete_snapshots": {"device_id": "desk", "all_snapshots": True},
     "wled_restore_preset": {"device_id": "desk", "backup_id": "b-20260101T000000Z-aaaaaaaaaaaa"},
     "wled_store_preset": {"device_id": "desk", "name": "Mine", "state": {"on": True}},
     "wled_save_playlist": {

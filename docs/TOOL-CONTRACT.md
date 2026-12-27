@@ -78,6 +78,7 @@ essential inputs of each tool.
 | `wled_save_preset` | destructive | Save the current live state as a preset; overwriting needs `overwrite=true` |
 | `wled_delete_preset` | destructive | Delete one preset after a durable snapshot |
 | `wled_list_snapshots` | read-only | Stored preset snapshots, newest first; no device read |
+| `wled_delete_snapshots` | destructive | Irreversibly delete stored snapshots; server files only |
 | `wled_restore_preset` | destructive | Restore one snapshot entry live, then store it |
 | `wled_store_preset` | destructive | Store a supplied, validated state as a preset |
 | `wled_save_playlist` | destructive | Create or replace a playlist of existing state presets |
@@ -124,6 +125,7 @@ essential inputs of each tool.
 | `wled_save_preset` | `device_id`, `name`, optional `preset_id`, `overwrite=false`, `dry_run` | Save current state; lowest free ID if omitted; persistent verification | Must |
 | `wled_delete_preset` | `device_id`, `preset_id`, `dry_run` | Snapshot first; delete exactly that ID; verify absence | Must |
 | `wled_list_snapshots` | `device_id`, optional `preset_id` | Server snapshot metadata, newest first; no device I/O | Should; #18 ([presets](contract/presets.md)) |
+| `wled_delete_snapshots` | `device_id`, exactly one of `backup_id`, `preset_id`, `all_snapshots=true`; `dry_run` | Delete that device's valid snapshots; refused while a running call uses them; no device I/O | Should; #138 ([presets](contract/presets.md#snapshot-deletion-wled_delete_snapshots)) |
 | `wled_restore_preset` | `device_id`, `backup_id`, optional `preset_id`, `overwrite=false`, `dry_run` | Explicit single-entry storage restoration; applies the entry live (or starts the playlist), then stores it | Should; #18 |
 | `wled_store_preset` | `device_id`, `name`, `state`, optional `preset_id`, `overwrite=false`, `dry_run` | Supplied, validated light state; applied live, then stored | Should; #18 |
 | `wled_save_playlist` | `device_id`, `name`, `entries`, `repeat`, `shuffle`, optional `end_preset_id`, `preset_id`, `overwrite=false`, `dry_run` | Native playlist of existing state presets; saving starts it, then it is stored | Should; #18 |
@@ -553,6 +555,10 @@ durable, the oldest valid recognized snapshots beyond the limit are deleted, ord
 new snapshot and the source snapshot of a running `wled_restore_preset` are never deleted. Invalid, temporary,
 foreign-named, symlink and other devices' files are never deleted nor counted. Prune failure is a warning on the result,
 never a failure of the operation. Listing/pruning examines at most 10,000 directory entries.
+
+Deletion on request: `wled_delete_snapshots` (#138) removes one snapshot, those of one preset or all of one device,
+under the same device lock and with the same rule for which files may go. It is irreversible and refused while a
+running call uses snapshots ([contract](contract/presets.md#snapshot-deletion-wled_delete_snapshots)).
 
 Errors (no new codes): `BACKUP_FAILED` for storage/durability/read failure, `VALIDATION_ERROR` for malformed or unsafe
 IDs, corrupt, unknown-version or mismatched-device snapshots and unrepresentable preset objects, `PRESET_NOT_FOUND` for

@@ -582,7 +582,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 - Device-writing code: asked whether the approval covers a pull request that changes code writing
   to devices (raised for #117), the owner chose on 2026-12-27 "Ja, und allgemein so" (English:
   "yes, and generally so"): such pull requests of this run are covered. Running anything against a
-  real device stays a separate authorization.
+  real device stays a separate authorization. For this run it is a bounded exception to the
+  per-PR approval of device-writing changes (DEC-029 item 4, AGENTS.md).
 - Scope: the issues open in the Backlog milestone when the run was commissioned (#117, #138,
   #156, #220, #222, #223, #244, #264, #265, #287, #300, #312, #330) and the Windows follow-up
   #333 filed during the run. #156 is skipped on the owner's answer. No other work.
@@ -787,6 +788,8 @@ delegated decision (not a human decision). Details are in the linked files.
   2026-11-30) and [ISSUE-307-DEC-002](decisions/m7-m8.md) (its design details, owner-confirmed).
 - Backlog: [ISSUE-287-DEC-001](decisions/m7-m8.md) (discovery interface selection, host-name entries and
   configured-only run; coordinator defaults, not an owner decision).
+- Backlog: [ISSUE-138-DEC-001](decisions/m7-m8.md) (deletion of stored preset snapshots; coordinator
+  defaults, not an owner decision).
 - Backlog: [ISSUE-117-DEC-001](decisions/hardening.md) (time bounds of the bundle import before the first
   write; coordinator defaults, not an owner decision).
 - M10: [ISSUE-239-DEC-001](decisions/m10.md) (state extras API shape and conservative rules;

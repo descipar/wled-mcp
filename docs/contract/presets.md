@@ -15,6 +15,7 @@ Evidence: [validation/stage-2-core.md](../validation/stage-2-core.md) (mock only
 | Tool | Class | Inputs | Behavior |
 | --- | --- | --- | --- |
 | `wled_list_snapshots` | read | `device_id`, optional `preset_id` | Valid snapshots of the device, newest first; no device I/O |
+| `wled_delete_snapshots` | manage, destructive | `device_id`, one of `backup_id`, `preset_id`, `all_snapshots=true`; `dry_run=false` | Deletes stored snapshots ([deletion](#snapshot-deletion-wled_delete_snapshots), #138); no device I/O |
 | `wled_restore_preset` | manage, destructive | `device_id`, `backup_id`, optional `preset_id`, `overwrite=false`, `dry_run=false` | Writes one snapshot entry back through the state or playlist route |
 | `wled_store_preset` | manage, destructive | `device_id`, `name`, `state`, optional `preset_id`, `overwrite=false`, `dry_run=false` | Stores a supplied, validated light-state object through the state route |
 | `wled_save_playlist` | manage, destructive | `device_id`, `name`, `entries`, `repeat`, `shuffle`, optional `end_preset_id`, `preset_id`, `overwrite=false`, `dry_run=false` | Creates or replaces one playlist through the playlist route |
@@ -134,7 +135,8 @@ playlist (`state.pl` > 0), and again if one is running when the state is re-read
 `loadPlaylist` can keep a running playlist, and the save would then store it in the destination instead of the
 snapshot's.
 
-The restore's source snapshot is protected from retention pruning for the whole operation.
+The restore's source snapshot is protected from retention pruning and from
+[deletion](#snapshot-deletion-wled_delete_snapshots) for the whole operation.
 
 ## Snapshot listing (`wled_list_snapshots`)
 
@@ -142,6 +144,39 @@ Reads only the server's data directory under the device lock; the device is neve
 first by `created_at`, then `backup_id`), each with `backup_id`, `preset_id`, `created_at`, `firmware_version`, `type`,
 `name` and `restorable` (`state` or `playlist`), plus `count` and `invalid_count`. Invalid files are counted with a
 warning, never named or changed. `preset_id` filters the list. An unknown device fails before any filesystem access.
+
+## Snapshot deletion (`wled_delete_snapshots`)
+
+Issue #138, [ISSUE-138-DEC-001](../decisions/m7-m8.md). Removes stored snapshots from the server's data directory. It is
+irreversible; the device is never contacted and no preset on it changes. Class `manage` with the destructive annotation
+(not idempotent), group `presets`: only profile `full` serves it, and a lower device `max_class` refuses it, dry run
+included. There is no in-plugin confirmation and no configuration key.
+
+- **Selector:** exactly one of `backup_id`, `preset_id` (every snapshot of that preset) or `all_snapshots=true`; zero or
+  two are `VALIDATION_ERROR`. No ID list, age filter or cross-device form.
+- **What can be removed:** the set `wled_list_snapshots` shows (valid regular files of that device). Invalid, temporary,
+  foreign-named and symlinked files stay and `invalid_count` is reported; the `backup_id` of an invalid file is
+  `VALIDATION_ERROR`, an unknown one `PRESET_NOT_FOUND`. A `preset_id` or all selector that matches nothing is `ok` with
+  nothing removed. A partial directory scan is named in the warnings.
+- **Coordination:** the set is resolved and deleted under the device lock, so it is serialized with writes and retention
+  pruning. A lock wait past the deadline is `TIMEOUT` with nothing removed. Once unlinking starts it is not interrupted,
+  and the result reports what was removed even if the deadline passed meanwhile.
+- **Snapshots in use:** while a call that holds the device lock uses or has taken snapshots (a restore's source, the
+  snapshots of an import, save, store or delete), an explicit `backup_id` among them and every `preset_id` or all
+  selector is refused whole with `PRESET_CONFLICT`, dry run included; retry after that call. This is checked before
+  waiting for the lock. A call that has not yet taken or registered a snapshot holds nothing: the deletion waits for the
+  lock and then lists what exists. A deletion that runs before a queued restore of the same snapshot ends that restore
+  in `PRESET_NOT_FOUND` with nothing sent.
+- **Result:** `data.removed` (items `backup_id`, `preset_id`, `created_at`, `name`, newest first), `removed_count`,
+  `remaining_count` (valid snapshots still stored), `invalid_count` and the listing warnings; `application=not_attempted`,
+  `verification=not_requested` (no device write).
+- **Dry run:** the same resolution and refusals; `data.would_remove`, `removed_count=0`, nothing unlinked. A preview of
+  that moment, not a reservation.
+- **Partial failure:** the remaining files are still processed. `ok=false`, `STORAGE_FAILED`, `data.failed` (IDs);
+  `removed` lists only successful removals. A file that is already gone is listed in `data.already_absent`, never as
+  removed, and is not a failure. No path or operating-system text is returned.
+- **Limits:** snapshots of devices no longer configured and invalid or temporary files are not reachable; two services
+  sharing one data directory are not locked against each other; there is no undo.
 
 ## Playlist authoring (`wled_save_playlist`)
 
@@ -237,7 +272,8 @@ destination). Unless stated otherwise they are counted from the moment the devic
 - Overall: `W * (n + s + 2)`. Each entry's write and verification has at most `W`, so a slow preparation does not
   shorten the write windows.
 - The lock scope, including the wait for the lock, is bounded at `W * (n + 2 + min(number of overwrite_ids, n)) + 1`
-  seconds; only a running snapshot, which is never interrupted, can overrun it. With `W` = 10 and 50 overwritten entries that is up to 1021 seconds; an MCP client may give up earlier.
+  seconds; only a running snapshot, which is never interrupted, can overrun it. With `W` = 10 and 50 overwritten
+  entries that is up to 1021 seconds; an MCP client may give up earlier.
 
 Planning rules:
 
@@ -284,7 +320,8 @@ Execution (R18-IMP-08):
    other's retention pruning. `BACKUP_FAILED` sends nothing; snapshots already taken are kept and returned in
    `data.backup_ids`. A `TIMEOUT` before the first POST (`not_attempted`, `not_requested`) says where it stopped
    (reading the target, taking snapshots with the number taken, rechecking destinations or checking the first entry),
-   that nothing was sent, the time bound of that step and the cause. `data.backup_ids` lists every completed snapshot.
+   that nothing was sent, the time bound of that step (or the lock-scope bound, when that expired first) and the
+   cause. `data.backup_ids` lists every completed snapshot.
    A new call plans afresh; for slow snapshot storage raise `http.operation_timeout_seconds` or overwrite fewer
    entries. A timeout while waiting for the device lock keeps the plain deadline message.
 2. Re-read `/presets.json`; a destination that changed since planning is `PRESET_CONFLICT` before any POST.

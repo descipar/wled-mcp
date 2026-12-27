@@ -34,6 +34,7 @@ from tests.bundle_support import (
     stored_playlist,
 )
 from tests.test_presets import snapshot_files
+from tests.test_restore import assert_delete_refused, gate
 from wled_mcp import bundle_tools
 from wled_mcp.bundles import (
     MAX_BUNDLE_BYTES,
@@ -687,15 +688,32 @@ async def test_import_snapshots_survive_each_others_retention_pruning(tmp_path, 
     freeze_deadline_clock(monkeypatch)  # three snapshot files must not race the 1 s window
     bundle = bundle_with(*[item(i, state_preset(f"P{i}")) for i in (1, 2, 3)])
     desk = BundleDevice({str(i): state_preset(f"Old {i}") for i in (1, 2, 3)})
+    done: list[Any] = []
     async with open_resources(tmp_path, fleet_of(desk)) as resources:
         resources.backups.retain_per_device = 1
-        outcome = await call(
-            resources,
-            "wled_import_presets",
-            bundle=bundle,
-            id_map={"1": 1, "2": 2, "3": 3},
-            overwrite_ids=[1, 2, 3],
-        )
+        entered, release = gate(monkeypatch, resources.client, "post_state")
+
+        async def run_import() -> None:
+            done.append(
+                await call(
+                    resources,
+                    "wled_import_presets",
+                    bundle=bundle,
+                    id_map={"1": 1, "2": 2, "3": 3},
+                    overwrite_ids=[1, 2, 3],
+                )
+            )
+
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(run_import)
+            await entered.wait()
+            # 138-A4: the import's own snapshots cannot be deleted while it runs.
+            held = sorted(resources.held_backups("desk"))
+            assert [f"{backup_id}.json" for backup_id in held] == snapshot_files(tmp_path)
+            await assert_delete_refused(resources, tmp_path, held[0])
+            release.set()
+        assert resources.held_backups("desk") == frozenset()
+    [outcome] = done
     assert outcome.ok and len(outcome.data["backup_ids"]) == 3
     files = snapshot_files(tmp_path)
     assert all(f"{backup_id}.json" in files for backup_id in outcome.data["backup_ids"])
@@ -907,6 +925,9 @@ async def test_snapshot_finishing_as_the_lock_scope_expires_is_reported(tmp_path
     )
     assert_nothing_sent(outcome, fleet, "taking snapshots (1 of 1 taken)")
     assert len(taken) == 1 and outcome.data["backup_ids"] == taken
+    # The lock scope expired, so the step's own (unreached) bound is not named.
+    assert f"bound of {lock_seconds:g} s, lock wait included, expired" in outcome.error.message
+    assert "Time bound of this step" not in outcome.error.message
 
 
 @pytest.mark.anyio

@@ -1,5 +1,7 @@
 """Restore of one snapshot entry (A18-03, A18-04) and snapshot listing (A18-06), issue #18.
 
+Explicit snapshot deletion (issue #138, 138-A1 to 138-A5) is at the end of this module.
+
 Mock transport and ``tmp_path`` only. Snapshots are created through the real store with
 an explicit firmware identity; the fake device models the WLED v16.0.1 routes of
 docs/SOURCES.md "Issue-18 WLED 16 preset write evidence".
@@ -9,12 +11,18 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from typing import Any
 
+import anyio
+import anyio.from_thread
+import anyio.lowlevel
 import pytest
+from pydantic import ValidationError
 
 from tests.preset_support import PresetDevice, playlist_entry, state_entry
 from tests.state_catalog_support import FakeClock, make_info, make_state
+from tests.symlink_support import symlink_or_skip
 from tests.test_inventory_client import config, device
 from tests.test_presets import call, fleet_of, snapshot_files
 from wled_mcp.backups import Firmware
@@ -414,8 +422,9 @@ async def test_unusable_stored_playlist_values_are_a_mismatch_not_a_crash(tmp_pa
 
 
 @pytest.mark.anyio
-async def test_restore_at_the_retention_limit_keeps_its_source_snapshot(tmp_path):
+async def test_restore_at_the_retention_limit_keeps_its_source_snapshot(tmp_path, monkeypatch):
     # M-1: the prior snapshot of the occupied destination must not prune the source.
+    # 138-A4: nor may a concurrent delete remove it while the restore runs.
     desk = wled16({"5": state_entry("Current")})
     resources, clock = open_resources(tmp_path, fleet_of(desk))
     async with resources:
@@ -427,7 +436,21 @@ async def test_restore_at_the_retention_limit_keeps_its_source_snapshot(tmp_path
             others.append(snapshot(resources, state_entry(f"Other {index}"), preset_id=7))
         clock.advance(1)
         assert len(snapshot_files(tmp_path)) == retain
-        outcome = await call(resources, "wled_restore_preset", backup_id=source, overwrite=True)
+        entered, release = gate(monkeypatch, resources.client, "post_state")
+        done: list[Any] = []
+
+        async def restore() -> None:
+            done.append(
+                await call(resources, "wled_restore_preset", backup_id=source, overwrite=True)
+            )
+
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(restore)
+            await entered.wait()
+            await assert_delete_refused(resources, tmp_path, source)
+            release.set()
+        [outcome] = done
+        assert resources.held_backups("desk") == frozenset()
         files = snapshot_files(tmp_path)
     assert outcome.ok and (outcome.application, outcome.verification) == ("applied", "verified")
     assert len(desk.posts) == 1 and desk.store["5"] == STORED
@@ -551,3 +574,294 @@ async def test_overwriting_a_playlist_member_names_the_referencing_playlists(tmp
             resources, "wled_restore_preset", backup_id=source, overwrite=True, dry_run=True
         )
     assert any("Playlist(s) [7] reference this preset" in w for w in outcome.warnings)
+
+
+# ====================================================== #138 explicit snapshot deletion
+
+DELETE = "wled_delete_snapshots"
+
+
+def gate(monkeypatch, target: Any, name: str) -> tuple[anyio.Event, anyio.Event]:
+    """Block ``target.name`` until released; ``entered`` is set once a call reaches it."""
+    entered, release = anyio.Event(), anyio.Event()
+    real = getattr(target, name)
+
+    async def blocked(*args: Any, **kwargs: Any) -> Any:
+        entered.set()
+        await release.wait()
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(target, name, blocked)
+    return entered, release
+
+
+async def assert_delete_refused(resources: Resources, tmp_path, held: str) -> None:
+    """A held ID and every bulk selector are refused whole, dry run included."""
+    before = snapshot_files(tmp_path)
+    for arguments in ({"backup_id": held}, {"preset_id": 250}, {"all_snapshots": True}):
+        for dry_run in (False, True):
+            with anyio.fail_after(0.9):  # refused at once, not after the lock wait
+                refused = await call(resources, DELETE, dry_run=dry_run, **arguments)
+            assert refused.error.code == "PRESET_CONFLICT", (arguments, dry_run)
+            assert (refused.application, refused.dry_run) == ("not_attempted", dry_run)
+            assert "Retry after the running call" in refused.error.reconciliation
+    assert snapshot_files(tmp_path) == before
+
+
+def stock(tmp_path, resources: Resources, clock: FakeClock) -> dict[str, str]:
+    """Three valid desk snapshots, another device's one and three files never deleted."""
+    ids = {}
+    for key, preset_id in (("first", 5), ("second", 7), ("third", 5)):
+        ids[key] = snapshot(resources, state_entry(key), preset_id=preset_id)
+        clock.advance(1)
+    ids["lamp"] = snapshot(resources, state_entry("lamp"), device_id="lamp")
+    directory = tmp_path / "backups/desk"
+    ids["invalid"] = "b-20260101T000000Z-000000000000"
+    (directory / f"{ids['invalid']}.json").write_text("{not json", encoding="utf-8")
+    (directory / ".b-20260101T000000Z-111111111111.tmp").write_text("x", encoding="utf-8")
+    (directory / "notes.txt").write_text("foreign", encoding="utf-8")
+    return ids
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("selector", "expected"),
+    [
+        ({"backup_id": "first"}, ["first"]),
+        ({"preset_id": 5}, ["third", "first"]),
+        ({"all_snapshots": True}, ["third", "second", "first"]),
+        ({"preset_id": 99}, []),
+    ],
+)
+async def test_delete_removes_exactly_what_its_dry_run_names(tmp_path, selector, expected):
+    fleet = fleet_of(wled16())
+    resources, clock = open_resources(tmp_path, fleet)
+    async with resources:
+        ids = stock(tmp_path, resources, clock)
+        arguments = {
+            key: ids[value] if key == "backup_id" else value for key, value in selector.items()
+        }
+        before, lamp = snapshot_files(tmp_path), snapshot_files(tmp_path, "lamp")
+        preview = await call(resources, DELETE, dry_run=True, **arguments)
+        assert snapshot_files(tmp_path) == before
+        outcome = await call(resources, DELETE, **arguments)
+    removed = [ids[key] for key in expected]
+    assert preview.ok and preview.dry_run and "removed" not in preview.data
+    assert (preview.data["removed_count"], preview.data["remaining_count"]) == (0, 3)
+    assert outcome.ok and (outcome.application, outcome.verification) == (
+        "not_attempted",
+        "not_requested",
+    )
+    assert preview.data["would_remove"] == outcome.data["removed"]
+    assert [item["backup_id"] for item in outcome.data["removed"]] == removed
+    for item, key in zip(outcome.data["removed"], expected, strict=True):
+        assert set(item) == {"backup_id", "preset_id", "created_at", "name"}
+        assert (item["name"], item["preset_id"]) == (key, 7 if key == "second" else 5)
+    assert outcome.data["removed_count"] == len(removed)
+    assert outcome.data["remaining_count"] == 3 - len(removed)
+    assert outcome.data["invalid_count"] == 1
+    assert any("invalid snapshot file" in warning for warning in outcome.warnings)
+    assert snapshot_files(tmp_path) == sorted(set(before) - {f"{i}.json" for i in removed})
+    assert snapshot_files(tmp_path, "lamp") == lamp and fleet.calls == []
+
+
+@pytest.mark.anyio
+async def test_delete_refusals_remove_nothing(tmp_path):
+    fleet = fleet_of(wled16())
+    resources, clock = open_resources(tmp_path, fleet)
+    async with resources:
+        ids = stock(tmp_path, resources, clock)
+        before = snapshot_files(tmp_path)
+        for backup_id, code in (
+            ("b-20260101T000000Z-ffffffffffff", "PRESET_NOT_FOUND"),
+            (ids["lamp"], "PRESET_NOT_FOUND"),
+            ("../lamp/x", "VALIDATION_ERROR"),
+            (ids["invalid"], "VALIDATION_ERROR"),
+        ):
+            for dry_run in (False, True):
+                refused = await call(resources, DELETE, backup_id=backup_id, dry_run=dry_run)
+                assert refused.error.code == code, (backup_id, dry_run)
+        unknown = await call(resources, DELETE, device_id="absent", all_snapshots=True)
+        assert unknown.error.code == "UNKNOWN_DEVICE" and unknown.device_id is None
+        for arguments in (
+            {},
+            {"all_snapshots": False},
+            {"backup_id": ids["first"], "preset_id": 5},
+            {"preset_id": 5, "all_snapshots": True},
+        ):
+            with pytest.raises(ValidationError, match="exactly one"):
+                await call(resources, DELETE, **arguments)
+    assert snapshot_files(tmp_path) == before and fleet.calls == []
+
+
+@pytest.mark.anyio
+async def test_delete_never_removes_a_symlinked_file(tmp_path):
+    resources, _clock = open_resources(tmp_path, fleet_of(wled16()))
+    async with resources:
+        target_id = snapshot(resources, state_entry("lamp"), device_id="lamp")
+        (tmp_path / "backups/desk").mkdir()
+        link = tmp_path / "backups/desk" / f"{target_id}.json"
+        symlink_or_skip(link, tmp_path / "backups/lamp" / f"{target_id}.json")
+        outcome = await call(resources, DELETE, all_snapshots=True)
+    assert outcome.ok and outcome.data["removed"] == [] and outcome.data["invalid_count"] == 1
+    assert link.is_symlink() and snapshot_files(tmp_path, "lamp") == [f"{target_id}.json"]
+
+
+@pytest.mark.anyio
+async def test_delete_reports_partial_failure_and_vanished_files_honestly(tmp_path, monkeypatch):
+    resources, clock = open_resources(tmp_path, fleet_of(wled16()))
+    async with resources:
+        ids = stock(tmp_path, resources, clock)
+        real = Path.unlink
+
+        def flaky(path: Path, missing_ok: bool = False) -> None:
+            if path.name == f"{ids['second']}.json":
+                raise PermissionError(13, "synthetic-os-text", str(path))
+            real(path, missing_ok=missing_ok)
+            if path.name == f"{ids['third']}.json":
+                raise FileNotFoundError(2, "synthetic-os-text", str(path))
+
+        monkeypatch.setattr(Path, "unlink", flaky)
+        outcome = await call(resources, DELETE, all_snapshots=True)
+        monkeypatch.undo()
+    assert not outcome.ok and outcome.error.code == "STORAGE_FAILED"
+    assert [item["backup_id"] for item in outcome.data["removed"]] == [ids["first"]]
+    assert outcome.data["failed"] == [ids["second"]]
+    assert outcome.data["already_absent"] == [ids["third"]]
+    assert (outcome.data["removed_count"], outcome.data["remaining_count"]) == (1, 1)
+    assert f"{ids['second']}.json" in snapshot_files(tmp_path)
+    dumped = json.dumps(outcome.model_dump(mode="json"))
+    assert "synthetic-os-text" not in dumped and tmp_path.name not in dumped
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("blocked_at", ["read", "post_state"])
+async def test_delete_is_serialized_with_a_write_that_prunes(tmp_path, monkeypatch, blocked_at):
+    # 138-A5. Blocked before its snapshot the write holds nothing: the delete waits for the
+    # lock and lists afterwards. Blocked after it, the delete is refused.
+    desk = wled16({"5": state_entry("Current")})
+    resources, clock = open_resources(tmp_path, fleet_of(desk))
+    async with resources:
+        resources.backups.retain_per_device = 1
+        old = snapshot(resources, STORED)
+        clock.advance(1)
+        entered, release = gate(monkeypatch, resources.client, blocked_at)
+        done: dict[str, Any] = {}
+
+        async def run(key: str, tool: str, **arguments: Any) -> None:
+            done[key] = await call(resources, tool, **arguments)
+
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(lambda: run("write", "wled_delete_preset", preset_id=5))
+            await entered.wait()
+            tasks.start_soon(lambda: run("delete", DELETE, all_snapshots=True))
+            await anyio.wait_all_tasks_blocked()
+            release.set()
+        files = snapshot_files(tmp_path)
+    assert done["write"].ok
+    taken = done["write"].data["backup_id"]
+    assert taken != old
+    if blocked_at == "read":
+        assert done["delete"].ok and files == []
+        assert [item["backup_id"] for item in done["delete"].data["removed"]] == [taken]
+        assert "already_absent" not in done["delete"].data
+    else:
+        assert done["delete"].error.code == "PRESET_CONFLICT" and files == [f"{taken}.json"]
+
+
+@pytest.mark.anyio
+async def test_delete_before_a_queued_restore_leaves_the_restore_nothing_to_send(tmp_path):
+    fleet = fleet_of(wled16())
+    resources, _clock = open_resources(tmp_path, fleet)
+    async with resources:
+        source = snapshot(resources, STORED)
+        done: dict[str, Any] = {}
+
+        async def run(tool: str, **arguments: Any) -> None:
+            done[tool] = await call(resources, tool, **arguments)
+
+        async with anyio.create_task_group() as tasks:
+            async with resources.locks["desk"]:
+                for tool in (DELETE, "wled_restore_preset"):
+                    tasks.start_soon(lambda tool=tool: run(tool, backup_id=source))
+                    await anyio.wait_all_tasks_blocked()
+        assert resources.held_backups("desk") == frozenset()  # released after the failure
+    assert done[DELETE].ok and done[DELETE].data["removed_count"] == 1
+    assert done["wled_restore_preset"].error.code == "PRESET_NOT_FOUND"
+    assert fleet.post_count() == 0
+
+
+@pytest.mark.anyio
+async def test_restore_holds_its_source_before_loading_it(tmp_path, monkeypatch):
+    resources, _clock = open_resources(tmp_path, fleet_of(wled16()))
+    seen: list[frozenset[str]] = []
+    async with resources:
+        source = snapshot(resources, STORED)
+        real = resources.backups.load
+
+        def load(device_id: str, backup_id: str):
+            seen.append(resources.held_backups(device_id))
+            return real(device_id, backup_id)
+
+        monkeypatch.setattr(resources.backups, "load", load)
+        await call(resources, "wled_restore_preset", backup_id=source, dry_run=True)
+        assert resources.held_backups("desk") == frozenset()
+    assert seen[0] == {source}
+
+
+@pytest.mark.anyio
+async def test_delete_that_waits_past_the_deadline_removes_nothing(tmp_path):
+    resources = Resources(
+        config(tmp_path, operation_timeout_seconds=0.05), fleet_of(wled16()).transport()
+    )
+    async with resources:
+        snapshot(resources, STORED)
+        done: list[Any] = []
+
+        async def delete() -> None:
+            done.append(await call(resources, DELETE, all_snapshots=True))
+
+        async with resources.locks["desk"]:
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(delete)
+    assert done[0].error.code == "TIMEOUT" and len(snapshot_files(tmp_path)) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("expire_in", "removed"), [("list_snapshots", False), ("delete", True)])
+async def test_delete_deadline_never_hides_a_real_removal(
+    tmp_path, monkeypatch, expire_in, removed
+):
+    resources, _clock = open_resources(tmp_path, fleet_of(wled16()))
+    async with resources:
+        snapshot(resources, STORED)
+        scopes: list[Any] = []
+        real_fail_after = anyio.fail_after
+        real = getattr(resources.backups, expire_in)
+
+        def fail_after(delay, shield=False):
+            context = real_fail_after(delay, shield)
+
+            class Recording:
+                def __enter__(self):
+                    scopes.append(context.__enter__())
+                    return scopes[-1]
+
+                def __exit__(self, *exc):
+                    return context.__exit__(*exc)
+
+            return Recording()
+
+        def expiring(*args: Any):
+            result = real(*args)
+            anyio.from_thread.run_sync(setattr, scopes[0], "deadline", 0.0)  # the operation's
+            return result
+
+        monkeypatch.setattr(anyio, "fail_after", fail_after)
+        monkeypatch.setattr(resources.backups, expire_in, expiring)
+        outcome = await call(resources, DELETE, all_snapshots=True)
+    if removed:
+        assert outcome.ok and outcome.data["removed_count"] == 1
+        assert snapshot_files(tmp_path) == []
+    else:
+        assert outcome.error.code == "TIMEOUT" and len(snapshot_files(tmp_path)) == 1
