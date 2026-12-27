@@ -11,6 +11,10 @@ merges both by MAC, marks each candidate ``new``, ``known`` or ``address_changed
 against a caller-supplied inventory snapshot (never modified) and returns a coverage
 report that says so when it could not look.
 
+mDNS listens on exactly one local RFC 1918 address. Inventory host names are resolved
+once per run, within bounds, only to compare addresses; a resolved address is never a probe
+target. ``configured_only`` only removes requests from a default run.
+
 The engine is a library: it reads no configuration, registers nothing, writes nothing to
 the inventory or to a device, and sends nothing to an address that was not passed in as a
 range, announced by an mDNS answer (and then only if it is an RFC 1918 address) or listed
@@ -27,7 +31,7 @@ import queue
 import re
 import socket
 import threading
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any, Literal, Protocol
@@ -42,6 +46,7 @@ from wled_mcp.discovery import (
     TYPE_PTR,
     Collector,
     DatagramSocket,
+    InterfaceUnavailable,
     build_query,
     follow_up_query,
     name_key,
@@ -68,6 +73,8 @@ MDNS_WINDOW = caps.MDNS_WINDOW
 MAX_CANDIDATES = caps.MAX_CANDIDATES
 MAX_KNOWN_READS = caps.MAX_KNOWN_READS
 MAX_ALTERNATE_ADDRESSES = 4
+MAX_RESOLVED_NAMES = MAX_KNOWN_READS
+MAX_ADDRESSES_PER_MAC = 4  # configured_only: reads allowed by an announced TXT MAC
 USER_AGENT = "wled-mcp-discovery"
 
 CAPS = caps.CAPS
@@ -81,6 +88,13 @@ LIMITS = (
     "A controller with an empty mDNS name does not announce itself.",
     "A probe reaches only the configured ranges.",
     "Hosts that did not answer in time are unknown, not absent.",
+)
+LIMIT_ONE_INTERFACE = (
+    "mDNS used one local interface address; other interfaces and their networks were not searched."
+)
+LIMIT_CONFIGURED_ONLY = (
+    "This run was limited to configured controllers: other hosts were not read, so it was "
+    "not exhaustive."
 )
 LIMIT_NOT_EXHAUSTIVE = (
     "This run was not exhaustive: a method was skipped, partial or failed, or a deadline "
@@ -354,6 +368,8 @@ class DiscoveryResult:
     queries_sent: int = 0  # mDNS datagrams sent (rounds plus follow-ups)
     follow_up_sent: bool = False
     truncated: bool = False  # more mDNS instances answered than were examined
+    # Inventory host name -> resolved IPv4 addresses of this run; not part of ``as_dict``.
+    resolved: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def conclusion(self) -> str:
@@ -402,27 +418,93 @@ def _clamp(value: float | None, cap: float) -> float:
     return min(float(value), cap)
 
 
+# -- host names
+
+
+def resolve_ipv4(host: str) -> list[str]:
+    """IPv4 addresses of a host name from the OS resolver (blocking; the caller bounds it)."""
+    found = socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(item[4][0]) for item in found))
+
+
+def _is_name(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return True
+    return False
+
+
+def _start_name_lookup(
+    known: Sequence[KnownDevice], resolver: Callable[[str], Sequence[str]], timeout: float
+) -> Callable[[], dict[str, tuple[str, ...]]]:
+    """Start resolving the first ``MAX_RESOLVED_NAMES`` configured host names in parallel.
+
+    Returns the collector of their addresses, so that the wait can overlap the mDNS
+    listening. A name that fails, is not answered within ``timeout`` from this call or is
+    over the bound is absent.
+    """
+    names = list(dict.fromkeys(d.host for d in known if _is_name(d.host)))[:MAX_RESOLVED_NAMES]
+    finished: queue.Queue[tuple[str, tuple[str, ...]]] = queue.Queue()
+
+    def work(name: str) -> None:
+        try:
+            addresses = tuple(resolver(name))
+        except Exception:  # any resolver failure means: not resolved
+            addresses = ()
+        finished.put((name, addresses if monotonic() <= end else ()))  # late: not resolved
+
+    end = monotonic() + timeout  # threads wait in real time, whatever ``clock`` is injected
+    for name in names:  # daemon threads: a hung resolver never keeps the process alive
+        threading.Thread(target=work, args=(name,), daemon=True).start()
+
+    def collect() -> dict[str, tuple[str, ...]]:
+        resolved: dict[str, tuple[str, ...]] = {}
+        for _ in names:
+            try:
+                name, addresses = finished.get(timeout=max(0.0, end - monotonic()))
+            except queue.Empty:
+                break
+            if addresses:
+                resolved[name] = addresses
+        return resolved
+
+    return collect
+
+
 # -- mDNS
 
 
+@dataclass(frozen=True)
+class _Scope:
+    """``configured_only``: what a configured entry allows to be read."""
+
+    addresses: frozenset[str]
+    macs: frozenset[str]
+
+
 def _mdns_phase(
-    opener: Callable[[], DatagramSocket],
+    opener: Callable[[str | None], DatagramSocket],
+    interface: str | None,
     clock: Callable[[], float],
     collector: Collector,
     window: float,
-) -> tuple[int, int] | None:
+) -> tuple[int, int, str] | str:
     """Up to ``MDNS_ROUNDS`` rounds ``MDNS_ROUND_GAP`` apart inside ``window``.
 
-    Returns the rounds and follow-up datagrams sent, or ``None`` when the socket could not
-    be opened or the first query could not be sent.
+    Returns the rounds and follow-up datagrams sent and the local address used, or the
+    failure reason when the socket could not be opened or the first query not sent.
     """
     destination = (MDNS_GROUP, MDNS_PORT)
     try:
-        sock = opener()
+        sock = opener(interface)
+    except InterfaceUnavailable:
+        return "interface_unavailable"
     except OSError:
-        return None
+        return "multicast_unavailable"
     sent = follow_ups = 0
     try:
+        address = str(sock.getsockname()[0])
         start = clock()
         query = build_query([(service, TYPE_PTR) for service in SERVICES])
         for number in range(MDNS_ROUNDS):
@@ -435,7 +517,7 @@ def _mdns_phase(
                 sock.sendto(query, destination)
             except OSError:
                 if number == 0:
-                    return None
+                    return "multicast_unavailable"
                 break
             sent += 1
             follow_up = follow_up_query(collector.missing_questions()) if number else None
@@ -448,15 +530,25 @@ def _mdns_phase(
         discovery.listen(sock, start + window, clock, collector)
     finally:
         sock.close()
-    return sent, follow_ups
+    return sent, follow_ups, address
+
+
+def _txt_mac(collector: Collector, key: tuple[str, ...]) -> str | None:
+    """The announced TXT ``mac`` (docs/SOURCES.md), unauthenticated."""
+    raw = collector.texts.get(key, {}).get("mac", b"")
+    value = raw.decode("ascii", errors="replace").lower().replace(":", "")
+    return value if _MAC.fullmatch(value) else None
 
 
 def _mdns_targets(
-    collector: Collector,
-) -> tuple[list[tuple[str, str, int]], int, int]:
-    """(instance, address, port) probe targets, responders and unusable answers."""
+    collector: Collector, scope: _Scope | None = None
+) -> tuple[list[tuple[str, str, int]], int, int, int]:
+    """(instance, address, port) probe targets, responders, unusable answers and the
+    number of announced addresses that ``scope`` left unread."""
     targets: list[tuple[str, str, int]] = []
     rejected = 0
+    skipped: set[str] = set()
+    by_mac: dict[str, set[str]] = {}
     for key, name in collector.instances.items():
         service = collector.services.get(key)
         port = service[0] if service is not None else None
@@ -469,8 +561,21 @@ def _mdns_targets(
         if port != PROBE_PORT or not usable:
             rejected += 1
             continue
+        if scope is not None:
+            mac = _txt_mac(collector, key)
+            permitted = []
+            for address in usable:
+                if address not in scope.addresses:
+                    seen = by_mac.setdefault(mac, set()) if mac in scope.macs else None
+                    if seen is None or (address not in seen and len(seen) >= MAX_ADDRESSES_PER_MAC):
+                        skipped.add(address)
+                        continue
+                    seen.add(address)
+                permitted.append(address)
+            usable = permitted
         targets.extend((safe_text(name[0]), address, PROBE_PORT) for address in usable)
-    return targets, len(collector.instances), rejected
+    unread = skipped - {address for _, address, _ in targets}
+    return targets, len(collector.instances), rejected, len(unread)
 
 
 # -- the run
@@ -484,14 +589,20 @@ def run_discovery(
     timeout: float | None = None,
     max_candidates: int | None = None,
     transport: Transport | None = None,
-    opener: Callable[[], DatagramSocket] = open_multicast_socket,
+    opener: Callable[[str | None], DatagramSocket] = open_multicast_socket,
     clock: Callable[[], float] = monotonic,
+    interface: str | None = None,
+    configured_only: bool = False,
+    resolver: Callable[[str], Sequence[str]] | None = None,
 ) -> DiscoveryResult:
     """Run discovery once and return candidates plus the coverage report.
 
     ``ranges`` are probed as given after re-validation against the hard caps
     (``DiscoveryRangeError`` before anything is sent). ``known`` is a snapshot that is
     only read. ``timeout`` and ``max_candidates`` can only lower the caps.
+
+    ``interface`` is the local address mDNS listens on (``None``: the OS choice).
+    ``configured_only`` reads and lists only what matches ``known`` (DISC-16).
     """
     requested = {m for m in methods if m in METHODS}
     networks = validate_ranges(ranges) if "unicast" in requested else []
@@ -514,20 +625,35 @@ def run_discovery(
     warnings: list[str] = []
     internal_error = {"mdns": False, "unicast": False}
     collector = Collector()
+    # Names are looked up once per run while mDNS listens, so the lookup takes no time from
+    # an mDNS run; without one it takes at most half of the deadline before probing.
+    lookup = _start_name_lookup(
+        known_list, resolver or resolve_ipv4, min(HOST_TIMEOUT, call_timeout / 2)
+    )
+    window = min(MDNS_WINDOW, call_timeout)
+    phase = (
+        _mdns_phase(opener, interface, clock, collector, window) if "mdns" in requested else None
+    )
+    resolved = lookup()
+    scope: _Scope | None = None
+    if configured_only:
+        scope = _Scope(
+            frozenset(d.host for d in known_list if not _is_name(d.host))
+            | frozenset(a for addresses in resolved.values() for a in addresses),
+            frozenset(d.mac for d in known_list if d.mac),
+        )
     mdns_report: dict[str, Any] | None = None
     follow_ups_sent = 0
     unicast_report: dict[str, Any] | None = None
     not_probed_total = 0
 
-    if "mdns" in requested:
+    if phase is not None:
         state = states["mdns"]
-        window = min(MDNS_WINDOW, call_timeout)
-        phase = _mdns_phase(opener, clock, collector, window)
-        if phase is None:
-            state.status, state.reason = "failed", "multicast_unavailable"
+        if isinstance(phase, str):
+            state.status, state.reason = "failed", phase
         else:
-            rounds, follow_ups_sent = phase
-            targets, responders, rejected = _mdns_targets(collector)
+            rounds, follow_ups_sent, used_address = phase
+            targets, responders, rejected, unread = _mdns_targets(collector, scope)
             results = probe_many(
                 [(address, port) for _, address, port in targets],
                 http_transport,
@@ -567,7 +693,10 @@ def run_discovery(
                 "responders": responders,
                 "answers_verified": len(verified_instances),
                 "answers_rejected": rejected,
+                "interface": used_address,
             }
+            if scope is not None:
+                mdns_report["skipped_unconfigured"] = unread
 
     if "unicast" in requested:
         state = states["unicast"]
@@ -592,40 +721,58 @@ def run_discovery(
                         "not_probed": 0,
                     }
                 )
+                if scope is not None:
+                    selected = [host for host in hosts if host in scope.addresses]
+                    counters[-1]["skipped_unconfigured"] = len(hosts) - len(selected)
+                    hosts = selected
                 targets_u.extend((host, PROBE_PORT) for host in hosts)
                 owners.extend([index] * len(hosts))
-            results_u = probe_many(targets_u, http_transport, host_timeout, phase_deadline, clock)
-            for (address, _), owner, result in zip(targets_u, owners, results_u, strict=True):
-                row = counters[owner]
-                if result is None:
-                    row["not_probed"] += 1
-                    not_probed_total += 1
-                    continue
-                row["hosts_probed"] += 1
-                if result.kind == "wled" and result.mac is not None:
-                    row["answered_wled"] += 1
-                    sightings.append(_Sighting(result.mac, address, result, "unicast"))
-                elif result.kind == "other":
-                    row["answered_other"] += 1
-                elif result.kind == "refused":
-                    row["refused"] += 1
-                elif result.kind == "timeout":
-                    row["timed_out"] += 1
-                else:
-                    internal_error["unicast"] = True
-            deadline_hit = any(row["not_probed"] for row in counters)
-            state.status = "completed"
-            if deadline_hit:
-                state.status, state.reason = "partial", "deadline_reached"
-            if internal_error["unicast"]:
-                state.status, state.reason = "partial", "internal_error"
-            unicast_report = {"ranges": counters, "deadline_reached": deadline_hit}
+            if scope is not None and not targets_u:
+                state.reason = "no_configured_targets"
+            else:
+                results_u = probe_many(
+                    targets_u, http_transport, host_timeout, phase_deadline, clock
+                )
+                for (address, _), owner, result in zip(targets_u, owners, results_u, strict=True):
+                    row = counters[owner]
+                    if result is None:
+                        row["not_probed"] += 1
+                        not_probed_total += 1
+                        continue
+                    row["hosts_probed"] += 1
+                    if result.kind == "wled" and result.mac is not None:
+                        row["answered_wled"] += 1
+                        sightings.append(_Sighting(result.mac, address, result, "unicast"))
+                    elif result.kind == "other":
+                        row["answered_other"] += 1
+                    elif result.kind == "refused":
+                        row["refused"] += 1
+                    elif result.kind == "timeout":
+                        row["timed_out"] += 1
+                    else:
+                        internal_error["unicast"] = True
+                deadline_hit = any(row["not_probed"] for row in counters)
+                state.status = "completed"
+                if deadline_hit:
+                    state.status, state.reason = "partial", "deadline_reached"
+                if internal_error["unicast"]:
+                    state.status, state.reason = "partial", "internal_error"
+                unicast_report = {"ranges": counters, "deadline_reached": deadline_hit}
 
     candidates = _merge(sightings)
     # Known-controller marking: reads only configured hosts, never rewrites anything.
     checked, unmatched = _mark_known(
-        candidates, known_list, http_transport, host_timeout, call_deadline, clock
+        candidates,
+        known_list,
+        resolved,
+        http_transport,
+        host_timeout,
+        call_deadline,
+        clock,
+        read=not configured_only,
     )
+    if configured_only:
+        candidates = [c for c in candidates if c.status != "new"]
     taken = {device.id for device in known_list}
     labels: dict[str, str] = {}
     for sighting in sightings:  # the first label seen per MAC; a generic name is no label
@@ -645,7 +792,8 @@ def run_discovery(
 
     ran = [s for s in states.values() if s.requested and s.status in ("completed", "partial")]
     complete = (
-        len(requested) == len(METHODS)
+        not configured_only
+        and len(requested) == len(METHODS)
         and all(s.status == "completed" for s in states.values())
         and not_probed_total == 0
     )
@@ -671,9 +819,20 @@ def run_discovery(
             "known_devices_checked": checked,
             "known_devices_unmatched": unmatched,
             "caps": dict(CAPS),
-            "limits": [*LIMITS, *([] if coverage["complete"] else [LIMIT_NOT_EXHAUSTIVE])],
         }
     )
+    unresolved = [d.id for d in known_list if _is_name(d.host) and d.host not in resolved]
+    if unresolved:
+        coverage["unresolved_device_ids"] = unresolved
+    limits = list(LIMITS)
+    if mdns_report is not None:
+        limits.append(LIMIT_ONE_INTERFACE)
+    if configured_only:  # kept last: the CLI prints the last sentence of an incomplete run
+        coverage["configured_only"] = True
+        limits.append(LIMIT_CONFIGURED_ONLY)
+    elif not coverage["complete"]:
+        limits.append(LIMIT_NOT_EXHAUSTIVE)
+    coverage["limits"] = limits
     queries_sent = (mdns_report["rounds_sent"] + follow_ups_sent) if mdns_report else 0
     return DiscoveryResult(
         candidates,
@@ -684,6 +843,7 @@ def run_discovery(
         queries_sent,
         follow_ups_sent > 0,
         collector.truncated,
+        resolved,
     )
 
 
@@ -719,14 +879,26 @@ def _merge(sightings: list[_Sighting]) -> list[FoundDevice]:
 def _mark_known(
     candidates: list[FoundDevice],
     known: list[KnownDevice],
+    resolved: Mapping[str, tuple[str, ...]],
     transport: Transport,
     timeout: float,
     deadline: float,
     clock: Callable[[], float],
+    *,
+    read: bool,
 ) -> tuple[int, int]:
-    """Set status and known fields; returns ``(known_devices_checked, _unmatched)``."""
+    """Set status and known fields; returns ``(known_devices_checked, _unmatched)``.
+
+    A MAC match wins, then a configured address literal, then the resolved address of a
+    host-name entry (inventory order). ``read`` allows the extra reads of entries without
+    a stored MAC.
+    """
     by_mac = {device.mac: device for device in known if device.mac}
     by_host = {device.host: device for device in known}
+    by_resolved: dict[str, KnownDevice] = {}
+    for device in known:
+        for address in resolved.get(device.host, ()):
+            by_resolved.setdefault(address, device)
     pending: list[FoundDevice] = []
     for candidate in candidates:
         addresses = [candidate.address, *candidate.alternate_addresses]
@@ -734,13 +906,15 @@ def _mark_known(
         if entry is None:
             entry = next((by_host[a] for a in addresses if a in by_host), None)
         if entry is None:
+            entry = next((by_resolved[a] for a in addresses if a in by_resolved), None)
+        if entry is None:
             pending.append(candidate)
             continue
-        _apply(candidate, entry, addresses)
+        _apply(candidate, entry, addresses, resolved)
     checked = unmatched = 0
     matched = {c.known_device_id for c in candidates if c.known_device_id}
     unread = [d for d in known if not d.mac and d.id not in matched]
-    if pending and unread:
+    if read and pending and unread:
         reads = unread[:MAX_KNOWN_READS]
         results = probe_many([(d.host, d.port) for d in reads], transport, timeout, deadline, clock)
         checked = sum(1 for result in results if result is not None)
@@ -750,13 +924,19 @@ def _mark_known(
                 continue
             for candidate in pending:
                 if candidate.mac == result.mac and candidate.status == "new":
-                    _apply(candidate, entry, [candidate.address, *candidate.alternate_addresses])
+                    addresses = [candidate.address, *candidate.alternate_addresses]
+                    _apply(candidate, entry, addresses, resolved)
     return checked, unmatched
 
 
-def _apply(candidate: FoundDevice, entry: KnownDevice, addresses: list[str]) -> None:
+def _apply(
+    candidate: FoundDevice,
+    entry: KnownDevice,
+    addresses: list[str],
+    resolved: Mapping[str, tuple[str, ...]],
+) -> None:
     candidate.known_device_id = entry.id
-    if entry.host in addresses:
+    if any(a in addresses for a in (entry.host, *resolved.get(entry.host, ()))):
         candidate.status = "known"
     else:
         candidate.status = "address_changed"

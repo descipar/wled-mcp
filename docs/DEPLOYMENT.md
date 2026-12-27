@@ -227,6 +227,21 @@ From M8 an agent can also discover controllers through the MCP tool `wled_discov
 - mDNS: every announced private host is verified on port 80 with one `GET /json/info`.
 - Unicast: one `GET /json/info` to each host of each range stored with `wled_set_discovery_ranges` (or `[discovery] ranges` in the inventory). Only RFC 1918 ranges, at most a /24 each and a few ranges, with fixed timeouts and concurrency; no parameter, key or environment variable raises these caps, and nothing is scanned that was not configured.
 
+mDNS uses one local RFC 1918 address: by default the source address the OS picks for multicast, or the one set by hand in
+the inventory ([contract](contract/discovery.md#interface-selection-mdns); restart after the edit):
+
+```toml
+[discovery]
+interface = "<local address of this host>"
+```
+
+Set it on a multi-homed host (a second network, a private VPN that holds the default route); other interfaces are not
+searched, use unicast ranges for other subnets. In a container the address must be one of the container, not of the host;
+an address that does not exist there shows `interface_unavailable`. A build older than 0.6.0 rejects the key at startup
+(exit 2). Host names in the inventory are resolved by the OS resolver of the server's context. To read only the
+configured controllers, pass `configured_only` to the tool or `--configured-only` to `wled-mcp discover`; the mDNS query
+is still multicast to the segment ([reach](contract/discovery.md#configured-only-run)).
+
 In a container on a Docker bridge network mDNS usually sees nothing; the report says so and does not claim that no controller exists. The unicast probe works only if the container can route to the LAN range (host network setup, firewall or VLAN rules; not assumed). Docker Desktop on macOS runs containers in a VM: treat mDNS as unavailable and expect unicast reach to depend on the VM's networking. Both facts were checked once on 2026-11-20 on Docker Desktop for macOS with a default bridge network: mDNS saw no responder, and the unicast probe of a configured /24 reached the test controller ([validation/m7-m8.md](validation/m7-m8.md#live-runs-2026-11-20)). That is one environment; others can differ.
 
 M8 is part of the release described in the [changelog](../CHANGELOG.md); the release record is in [validation/releases.md](validation/releases.md#release-041-milestones-m7-and-m8-and-all-work-merged-since-040). Deploying a version that contains M8 stays an owner-gated step of its own.

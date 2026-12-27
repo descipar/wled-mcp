@@ -39,7 +39,7 @@ Primary user: a person operating one or more WLED controllers who asks an agent 
 
 ### Device selection and reads
 
-Discovery and enrollment requirements DISC-01 to DISC-14: [contract/discovery.md](contract/discovery.md).
+Discovery and enrollment requirements DISC-01 to DISC-17: [contract/discovery.md](contract/discovery.md).
 
 Room requirements ROOM-01 to ROOM-06: [contract/rooms.md](contract/rooms.md).
 

@@ -1,4 +1,4 @@
-# Discovery and enrollment (DISC-01 to DISC-14, #198 to #204)
+# Discovery and enrollment (DISC-01 to DISC-17, #198 to #204, #222, #264, #265)
 
 Contract for milestone M8. The shared engine (`src/wled_mcp/discovery_engine.py`), the CLI `discover`, the inventory
 writer with in-process reload, `wled_discover_devices`, `wled_set_discovery_ranges` (with `[discovery].ranges` and the
@@ -8,7 +8,9 @@ mocked tests plus the live runs of [validation/m7-m8.md](../validation/m7-m8.md)
 
 Decisions: [DEC-035](../DECISIONS.md#dec-035--agent-driven-discovery-and-enrollment) is the owner decision (confirmed
 part). [ISSUE-198-DEC-001](../decisions/m7-m8.md) records the technical proposals; every value or rule marked
-**TP-n** is such a proposal, not a human decision, and the owner can override it. Both transports share these operations
+**TP-n** is such a proposal, not a human decision, and the owner can override it. The interface, host-name and
+configured-only rules (DISC-15 to DISC-17, #222, #264, #265) follow [ISSUE-287-DEC-001](../decisions/m7-m8.md),
+also a technical proposal. Both transports share these operations
 and schemas. The contract names no concrete addresses (DEC-005); examples use `<private-network>/24`.
 
 ## Requirements
@@ -31,6 +33,9 @@ and schemas. The contract names no concrete addresses (DEC-005); examples use `<
 | DISC-12 | Standard library only, no extra service, the same code in the `uvx` package and the container image (OPS-01); works over stdio and HTTP. | confirmed | #199 to #203 |
 | DISC-13 | Tests use mocks and fake sockets; ordinary CI never contacts a LAN device or opens a real multicast or unicast probe; new tests also pass on Windows (DEC-033). | confirmed | #199 to #203 |
 | DISC-14 | Evidence: one authorized read-only discovery run per deployment mode (stdio on the host, HTTP in a container, including a case where mDNS finds nothing and the unicast probe does) and one authorized enrollment on the test controller that changes only the inventory; documentation, README and the minor release are prepared; publication stays owner-gated. | confirmed | #204 |
+| DISC-15 | mDNS listens on exactly one local RFC 1918 address, configured by `[discovery].interface` or else the OS multicast source address. It never binds the wildcard address and never falls back from an unusable selection; coverage says so. | proposed | #222 |
+| DISC-16 | `configured_only` limits `GET /json/info` to configured controllers. It only removes requests from a default run, and such a run is never exhaustive. | proposed | #265 |
+| DISC-17 | Inventory host names are resolved once per run within bounds. A resolved address is compared and used for proposals, never added as a probe target. | proposed | #264 |
 
 ## Acceptance scenarios
 
@@ -44,6 +49,9 @@ and schemas. The contract names no concrete addresses (DEC-005); examples use `<
 | DISC-T06 | Writer and reload: atomic replace, concurrent writers including the CLI, rollback on an invalid result, unwritable file or directory, an in-flight request keeps the old inventory, a hand edit after startup refuses with `INVENTORY_CONFLICT` `file_changed`, an `[access]` mismatch refuses the reload. | mocked |
 | DISC-T07 | Tool gating: profile registration filter, `Unknown tool`, annotations, class equal to `tests/tool_contract.py`, identical stdio and HTTP descriptors. | mocked |
 | DISC-T08 | Live (authorized only, #200, #203, #204): read-only discovery runs in both deployment modes and the single enrollment, each restoring the inventory afterwards. | hardware, separate evidence |
+| DISC-T09 | Interface: default, configured and unusable selection; a non-private default; no route; sockets closed on setup failure, send failure and normal end; no wildcard bind; a range write keeps `interface`. | mocked |
+| DISC-T10 | `configured_only`: unrelated announced and range hosts receive no request; match by address, resolved name and TXT MAC; a forged TXT MAC; an empty intersection; default output unchanged. | mocked |
+| DISC-T11 | Host names: resolves to the address, elsewhere, fails, times out; more than 16 names; proposals; no extra read on a resolved match. | mocked |
 
 ## Tools
 
@@ -67,7 +75,8 @@ write, no reload) and stays `manage` (TD-20-2).
 ## `wled_discover_devices`
 
 Request (**TP-12** for the bounds). `methods`: optional subset of `["mdns","unicast"]`, default both. `timeout_seconds`:
-optional, 1 to 30, lowers the deadline only. `max_candidates`: optional, 1 to 64, lowers the cap only. There is no
+optional, 1 to 30, lowers the deadline only. `max_candidates`: optional, 1 to 64, lowers the cap only.
+`configured_only`: boolean, default `false`, narrows the run ([Configured-only run](#configured-only-run)). There is no
 range, host, port, interface or cap parameter: ranges come only from the stored configuration, and the hard caps win
 over any parameter. Unknown fields are rejected.
 
@@ -123,7 +132,8 @@ the startup validator or the reload; the previous file is restored and the worki
 Implementation (#202): caps and range checker in `src/wled_mcp/discovery_caps.py`, shared by startup validator, tool and
 probe. A `dry_run` is snapshot based (TP-202-5): it compares with `Resources.discovery_ranges`, takes no lock and reads
 no file, so a real call may still answer `INVENTORY_CONFLICT`. A real call writes through the shared `InventoryWriter`:
-the `[discovery]` table is replaced as a whole (comments inside it dropped), inserted before the first `[[devices]]`
+the `[discovery]` table is replaced as a whole (comments inside it dropped; a stored `interface` is kept, also when the
+ranges are cleared), inserted before the first `[[devices]]`
 when absent; all other bytes and the line ending are kept. If the parsed result differs from the request (for example a
 hand-written dotted key or inline table), the edit refuses with `INVENTORY_RELOAD_FAILED` stage `validation` and writes
 nothing. Startup locators: `discovery.ranges[i]: invalid`, `discovery.ranges: invalid` (not an array or more than 4
@@ -164,7 +174,7 @@ Rules ([ISSUE-203-DEC-001](../decisions/m7-m8.md)):
 - `dry_run` reads once, checks the same conflicts, returns the would-be entry with `written` and `reloaded` false and
   touches no file.
 - Host names are added by hand; an entry added by host name and the same controller added later by IP is caught only
-  when the earlier entry stores a `mac` (backlog #264, #265).
+  when the earlier entry stores a `mac` (`wled_add_device` resolves no name).
 - Without an inventory file (a start with `--controller-address` or a bare start, #307) `persist=true` is refused first,
   also for a `dry_run` and before any read: `STORAGE_FAILED` with `data.reason` `no_inventory_file`, `not_attempted`.
 - **Session entry (`persist=false`, #307).** The same request and verification; the entry is added to this process's
@@ -195,7 +205,9 @@ raises them; a lower tool value is allowed. The values are **TP-4**.
 
 - Address space: IPv4 only; 10/8, 172.16/12 and 192.168/16 only. Loopback, 169.254/16 link-local, 100.64/10, multicast,
   broadcast and the network and broadcast addresses of a range are never probed. The check is on the numeric address
-  after parsing: no hostname, no DNS, no redirect target, no `http://user@` form.
+  after parsing: a probe target from a range or an announcement is never a host name, a DNS result, a redirect target or
+  an `http://user@` form (the extra read of a configured entry uses its configured URL, and name resolution for
+  comparison adds no target, [Host names](#host-names-in-the-inventory)).
 - At most a /24 per range (prefix 24 or longer) and at most 4 ranges (1016 hosts per run).
 - Per host: one `GET /json/info` on TCP port 80 only; 1.5 s connect plus read in total; a body of at most 64 KiB; the
   JSON depth and node bounds of `client.py`; no redirects, no proxy environment, no connection reuse across hosts; a
@@ -212,11 +224,63 @@ Operators may set the ranges by hand in the same `[discovery]` table. The startu
 over-broad range stops startup with exit code 2 and a positional message (`discovery.ranges[i]: invalid`), with no value
 echoed.
 
+## Interface selection (mDNS)
+
+**DISC-15.** The optional `[discovery] interface = "<local IPv4>"` (one string) names the local address mDNS uses; there
+is no tool parameter, environment variable, CLI flag or interface name. Without the key the run takes the source address
+the operating system picks for 224.0.0.251:5353 (`connect` plus `getsockname` on a short-lived UDP socket that sends
+nothing); that default route may be a private VPN interface, so set the key on such a host. Only RFC 1918 addresses are
+usable, configured or default; a configured value outside it stops startup with `discovery.interface: invalid` (the value
+is not echoed). The key is fixed at startup; an in-process reload does not change it.
+
+The run uses exactly one interface; other subnets are reached through unicast ranges. The reply socket is bound to that
+address and an ephemeral port and sends its queries through it (`IP_MULTICAST_IF`, TTL unchanged); at most one probe and
+one reply socket exist per run, closed on every path, and nothing binds the wildcard address. A selection that is not
+private or cannot be bound makes `mdns` `failed` with `interface_unavailable`, without a fallback; no route and a send
+failure stay `multicast_unavailable`. `unicast` is unaffected. `coverage.mdns.interface` states the address used and a
+fixed `limits` sentence says that other interfaces were not searched. Binding an address is not binding a device:
+answers are unauthenticated, and any host that can reach the selected address can send one from port 5353 during the
+listening window (at most 6 s).
+
+## Host names in the inventory
+
+**DISC-17.** Once per run the host names of inventory entries (not IP literals) are resolved with the OS resolver, IPv4
+only: at most 16 names, in inventory order, in parallel, waiting at most 1.5 s (and at most half of a lowered call
+deadline) from the start of the run. The names are resolved while mDNS listens, so this takes no time from an mDNS run;
+without a listening window (`unicast` only, or mDNS cannot open) the wait comes before the probe. A lookup that the OS
+resolver does not finish keeps its background thread after the run, so repeated runs against a stuck resolver can
+accumulate up to 16 threads each until it gives up. Nothing is resolved when there are no names. A name entry matches a
+candidate when any resolved address equals the candidate's address or an alternate; a stored-MAC match wins, then an
+address literal, then inventory order. A resolved match needs no extra device read. A MAC match whose name does not resolve stays `address_changed`. The IDs of
+all entries whose name was not resolved (failed, too slow or beyond the 16) are listed in
+`coverage.unresolved_device_ids`, present only when not empty; host names are not listed. A resolved address is compared
+and used for range proposals, never added as a probe target. The OS resolver is not tied to the selected interface.
+
+## Configured-only run
+
+**DISC-16.** `configured_only: true` (CLI `--configured-only`) limits the run to the inventory; there is no device ID
+parameter.
+
+- mDNS reads an announced address only when it equals a configured address literal or a resolved address, or when the
+  instance's TXT `mac` (docs/SOURCES.md) equals a stored `mac` (at most 4 such addresses per stored MAC).
+- `unicast` reads only those hosts of the stored ranges that equal a configured or resolved address. When there is none
+  it is `skipped` with `no_configured_targets`; a configured address outside the ranges is not added.
+- There are no extra known-device reads, so a controller that moved and has no stored MAC is not detected in this mode.
+- Only answers that match an entry are listed (`known` or `address_changed`, never `new`).
+- Only in this mode the report has `coverage.configured_only`, `skipped_unconfigured` in `mdns` (announced addresses not
+  read) and in each `unicast` range row, and one `limits` sentence; `complete` is always false, so the conclusion is never
+  `none_found_complete`. A skip is not counted in `answers_rejected`.
+
+The mDNS query is still multicast to the segment, and a TXT `mac` is unauthenticated: a forged one can cause one read of
+another private host, which a default run would read anyway.
+
 ## Range proposals
 
 **TP-7.** For each inventory device whose `base_url` host is an RFC 1918 IPv4 literal, the containing /24 is taken;
-duplicates are merged and the result is sorted ascending. DNS hosts are not resolved: they are counted in
-`coverage.unproposed_devices` with reason `host_not_ipv4_literal`, non-private literals with reason `not_private`. If
+duplicates are merged and the result is sorted ascending. A host name counts with the RFC 1918 addresses the run
+resolved ([Host names](#host-names-in-the-inventory)); a name with only other addresses is counted in
+`coverage.unproposed_devices` with reason `not_private`, as is a non-private literal; an unresolved name and an IPv6
+literal keep the reason `host_not_ipv4_literal`. If
 more than 4 ranges result, the first 4 are returned and `proposed_ranges_omitted` gives the rest. `proposed_ranges`
 excludes ranges already configured. A proposal is never probed, in the same call or a later one, until a
 `wled_set_discovery_ranges` call stores it. Without configured ranges `unicast` is skipped with reason
@@ -224,7 +288,8 @@ excludes ranges already configured. A proposal is never probed, in the same call
 
 ## Known controllers and a changed address
 
-**TP-9.** A candidate is known when its address equals the host of a configured `base_url`, or its MAC equals the stored
+**TP-9.** A candidate is known when its address equals the host of a configured `base_url` (or a resolved address of a
+host name, [Host names](#host-names-in-the-inventory)), or its MAC equals the stored
 `mac` of a configured entry, or, for entries without a stored MAC, the MAC read by one extra `GET /json/info` of that
 configured device inside the run (only configured URLs, the same size and timeout caps, at most 16 devices, counted in
 `coverage.known_devices_checked`). Devices that did not answer are counted in `known_devices_unmatched`, so
@@ -243,15 +308,16 @@ the file. An update tool is out of scope for M8 (owner answer 5 of DEC-035).
 
 - `schema` 1. `conclusion`: `candidates_found`, `none_found_complete`, `none_found_incomplete` or `not_looked`.
   `complete` is a top-level boolean, true exactly when both `mdns` and `unicast` were requested and ran with status
-  `completed` and no range host is `not_probed`. A method skipped for any reason (including `no_ranges_configured`),
+  `completed`, no range host is `not_probed` and `configured_only` is off. A method skipped for any reason (including `no_ranges_configured`),
   `partial` or `failed` makes it false. It does not depend on whether candidates were found.
 - `methods[]`: `{method, requested, status, reason?}` with `method` `mdns` or `unicast`, `status` `completed`,
   `partial`, `skipped` or `failed`, and fixed `reason` codes `no_ranges_configured`, `not_requested`,
-  `multicast_unavailable` (the socket cannot open or send; a container on a bridge network is the usual cause),
+  `multicast_unavailable` (no route, or the socket cannot open or send; a container on a bridge network is the usual
+  cause), `interface_unavailable` (the selected address is not private or cannot be bound), `no_configured_targets`,
   `no_answers` (queries sent, nobody answered: "heard nothing" versus "could not listen"), `deadline_reached`,
   `cap_reached` and `internal_error`.
 - `mdns`, only for a method that ran: `{rounds_sent, window_seconds, services_queried[], responders, answers_verified,
-  answers_rejected}`. The mDNS verification target is every announced RFC 1918 IPv4 address with announced port 80;
+  answers_rejected, interface}` (plus `skipped_unconfigured` with `configured_only`). The mDNS verification target is every announced RFC 1918 IPv4 address with announced port 80;
   other answers count in `answers_rejected` and are never probed. The mDNS instance bound (64 `_wled._tcp` and 64
   `_http._tcp`) or the candidate cap makes a method `partial` with `cap_reached` and adds a `warnings` entry.
 - `unicast`: `{ranges[], deadline_reached}` with, per range, `{cidr, hosts_total, hosts_probed, answered_wled,
@@ -259,6 +325,7 @@ the file. An update tool is out of scope for M8 (owner answer 5 of DEC-035).
   WLED, redirect or non-200, oversize, malformed), `refused`, `timeout` (no usable answer, including no route). An
   unexpected transport exception counts as probed, makes the method `partial` with `internal_error` and does not stop
   the run.
+- `unresolved_device_ids` and `configured_only` (only when set, see the sections above).
 - `known_devices_checked`, `known_devices_unmatched`, `proposed_ranges_omitted`, `unproposed_devices` (a list of
   `{reason, count}`), `caps` and `limits[]`: fixed English sentences (multicast stays in the local network segment and
   does not cross VLANs; a controller with an empty mDNS name does not announce itself; a probe reaches only configured
@@ -279,16 +346,23 @@ Rule (DISC-04), evaluated in this order:
 first (ISSUE-200-DEC-001). That a run which could not look never reports that nothing was found is an owner requirement
 of 2026-11-12 (DEC-035).
 
+**Short call deadlines.** The mDNS listening window is the smaller of 6 s and the call deadline, and reads start after
+it. With a deadline of 6 s or less (`timeout_seconds`, `--timeout`) a run that listens on mDNS therefore reads nothing,
+neither announced nor range hosts; a method with unread targets is `partial` with `deadline_reached`. A `unicast`-only
+run, or one whose mDNS socket cannot be opened, is not affected.
+
 ## Configuration
 
 **TP-11.** The inventory TOML gains the optional table `[discovery]` with `ranges = ["<private-network>/24"]` (0 to 4
-strings). `schema_version` stays 1 (additive, like `[access]`). An unknown key gives `discovery: unsupported field`
+strings) and `interface = "<local IPv4>"` ([Interface selection](#interface-selection-mdns)). `schema_version` stays 1
+(additive, like `[access]`). An unknown key gives `discovery: unsupported field`
 (positional, no echo). Root keys and `[discovery]` come before the first `[[devices]]`, as for `[access]` (profiles.md),
 and the writer emits them in that order. A device gains the optional `mac` (12 lowercase hex digits, no separators; a
 colon-separated form is normalized when read), written by `wled_add_device`, used only to match a controller whose
 address changed and never to route a request. An older build rejects the unknown keys at startup with exit code 2; a
 downgrade uses the configuration kept for that version. The migration-notes rows in versioning.md for `/discovery` and
-`/devices/mac` (and the rooms row `/kind`) name the release that first carried them.
+`/devices/mac` (and the rooms row `/kind`) name the release that first carried them; `/discovery/interface` is listed
+for 0.6.0.
 
 ## Reload semantics
 
@@ -349,7 +423,8 @@ downgrade uses the configuration kept for that version. The migration-notes rows
 - Stdio and HTTP use the same operations. mDNS from a container on a bridge network usually hears nothing
   (`multicast_unavailable` or `no_answers`); unicast probing works from a container to its routed network (DEC-035 item
   3). The write tools need a writable configuration directory.
-- `wled_mcp.discovery_engine.run_discovery(methods, ranges, known, timeout, max_candidates, transport, opener, clock)`
+- `wled_mcp.discovery_engine.run_discovery(methods, ranges, known, timeout, max_candidates, transport, opener, clock,
+  interface, configured_only, resolver)`
   is the single entry point for the CLI and, through a worker thread, the tool; it reads no configuration and never
   writes. `wled_mcp.discovery_tools` reads `Resources.discovery_ranges` and the inventory per call, passes only
   configured ranges (never a proposal) and adds `proposed_ranges`, `coverage.proposed_ranges_omitted` and

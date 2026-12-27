@@ -189,7 +189,7 @@ to share.
 ## `discover`
 
 ```text
-wled-mcp discover [--config <abs>] [--timeout SECONDS] [--format text|json]
+wled-mcp discover [--config <abs>] [--timeout SECONDS] [--configured-only] [--format text|json]
 ```
 
 Lists WLED controllers found by the shared discovery engine (`wled_mcp.discovery_engine`; DEC-035, which supersedes
@@ -201,7 +201,16 @@ runs `config add-device` explicitly.
   window, to 224.0.0.251:5353. Each round has PTR questions for `_wled._tcp.local` and the fallback `_http._tcp.local`;
   later rounds add at most one follow-up datagram for the SRV, TXT or A records the answers left out. No IPv6. Answers
   arrive as unicast replies to the ephemeral port (RFC 6762 section 5.1); a host firewall that drops unsolicited UDP may
-  need to allow them. The query leaves through the default multicast interface only.
+  need to allow them.
+- Interface (DISC-15, [discovery.md](discovery.md#interface-selection-mdns)): the socket is bound to one local RFC 1918
+  address, `[discovery].interface` of the `--config` file or else the source address the OS picks for 224.0.0.251:5353;
+  it never binds all interfaces and there is no option or environment variable for it. Other interfaces are not searched.
+  An address that is not private or cannot be bound shows `mdns failed (interface_unavailable)`, without a fallback; the
+  problem code stays `MULTICAST_UNAVAILABLE`.
+- Host names (DISC-17): configured host names are resolved once per run (IPv4, at most 16, at most 1.5 s) to recognize
+  them at the discovered address; a resolved address is never probed for that reason.
+- `--configured-only` (DISC-16): reads and lists only controllers that match a configured entry
+  ([discovery.md](discovery.md#configured-only-run)); the run is never exhaustive. Without `--config` nothing is read.
 - Verification (DEC-035): every addressable answer is verified with one `GET /json/info` (TCP port 80 only, 1.5 s, at
   most 64 KiB, no redirects, no proxy, fixed `User-Agent`) on the announced address, and only an address in RFC 1918
   space is read. A controller is listed only when the answer is a WLED `/json/info` (docs/SOURCES.md), never because of

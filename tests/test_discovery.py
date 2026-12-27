@@ -127,22 +127,29 @@ class FakeNetwork:
         self.fail_send = False
         self.recv_errors = 0
         self.sockets: list[FakeSocket] = []
+        self.interfaces: list[str | None] = []  # what each open asked for
+        self.open_error: type[OSError] = OSError
         self.transport = AutoTransport()
 
     def clock(self) -> float:
         return self.now
 
-    def opener(self) -> "FakeSocket":
+    def opener(self, interface: str | None = None) -> "FakeSocket":
+        self.interfaces.append(interface)
         if self.fail_open:
-            raise OSError("no multicast route")
-        sock = FakeSocket(self)
+            raise self.open_error("no multicast route")
+        sock = FakeSocket(self, interface or DEFAULT_INTERFACE)
         self.sockets.append(sock)
         return sock
 
 
+DEFAULT_INTERFACE = "10.0.2.99"
+
+
 class FakeSocket:
-    def __init__(self, network: FakeNetwork) -> None:
+    def __init__(self, network: FakeNetwork, address: str = DEFAULT_INTERFACE) -> None:
         self.network = network
+        self.address = address
         self.timeout: float | None = None
         self.closed = False
 
@@ -158,6 +165,9 @@ class FakeSocket:
 
     def settimeout(self, value: float | None, /) -> None:
         self.timeout = value
+
+    def getsockname(self) -> tuple[str, int]:
+        return self.address, 40000
 
     def recvfrom(self, size: int, /) -> tuple[bytes, Any]:
         net = self.network
@@ -700,29 +710,103 @@ def test_unusable_and_non_private_addresses_are_never_probed(monkeypatch, capsys
 # ------------------------------------------------------------------ boundaries
 
 
-def test_default_socket_is_ipv4_udp_on_an_ephemeral_port(monkeypatch):
-    calls: list[tuple[str, tuple[Any, ...]]] = []
+class RecordingSockets:
+    """Replaces ``socket.socket``: records every call of every socket, sends nothing."""
 
-    class Recorder:
-        def __init__(self, *args: Any) -> None:
-            calls.append(("socket", args))
+    def __init__(self, source: str = "10.0.2.30", fail: str | None = None) -> None:
+        self.source, self.fail = source, fail
+        self.calls: list[list[tuple[str, tuple[Any, ...]]]] = []  # one list per socket
+
+    def __call__(self, *args: Any) -> "RecordingSockets.Socket":
+        self.calls.append([("socket", args)])
+        return RecordingSockets.Socket(self, self.calls[-1])
+
+    class Socket:
+        def __init__(self, factory: "RecordingSockets", log: list) -> None:
+            self.factory, self.log = factory, log
+
+        def _call(self, label: str, *args: Any) -> None:
+            self.log.append((label, args))
+            if self.factory.fail == label:
+                raise OSError(label)
 
         def setsockopt(self, *args: Any) -> None:
-            calls.append(("setsockopt", args))
+            self._call("multicast_if" if args[1] == socket.IP_MULTICAST_IF else "ttl", *args)
 
         def bind(self, address: Any) -> None:
-            calls.append(("bind", (address,)))
+            self._call("bind", address)
+
+        def connect(self, address: Any) -> None:
+            self._call("connect", address)
+
+        def getsockname(self) -> tuple[str, int]:
+            return self.factory.source, 40000
 
         def close(self) -> None:
-            calls.append(("close", ()))
+            self.log.append(("close", ()))
 
-    monkeypatch.setattr(socket, "socket", Recorder)
-    discovery.open_multicast_socket()
-    assert calls == [
-        ("socket", (socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)),
-        ("setsockopt", (socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)),
-        ("bind", (("0.0.0.0", 0),)),
+
+UDP = ("socket", (socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP))
+
+
+def receive_calls(address: str) -> list[tuple[str, tuple[Any, ...]]]:
+    return [
+        UDP,
+        ("ttl", (socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)),
+        ("bind", ((address, 0),)),
+        ("multicast_if", (socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address))),
     ]
+
+
+def test_default_socket_binds_the_multicast_source_address(monkeypatch):
+    sockets = RecordingSockets("10.0.2.30")
+    monkeypatch.setattr(socket, "socket", sockets)
+    discovery.open_multicast_socket()
+    probe, receive = sockets.calls  # one probe socket that sends nothing and is closed
+    assert probe == [UDP, ("connect", ((MDNS_GROUP, MDNS_PORT),)), ("close", ())]
+    assert receive == receive_calls("10.0.2.30")  # never the wildcard address
+
+
+def test_a_configured_interface_needs_no_probe_socket(monkeypatch):
+    sockets = RecordingSockets("10.0.2.30")
+    monkeypatch.setattr(socket, "socket", sockets)
+    discovery.open_multicast_socket("10.0.2.31")
+    assert sockets.calls == [receive_calls("10.0.2.31")]
+
+
+@pytest.mark.parametrize(
+    "address", ["0.0.0.0", "127.0.0.1", "169.254.1.2", "100.64.0.9", "93.184.216.34", "x"]
+)
+def test_a_selection_outside_rfc_1918_opens_no_receive_socket(monkeypatch, address):
+    sockets = RecordingSockets(address)
+    monkeypatch.setattr(socket, "socket", sockets)
+    with pytest.raises(discovery.InterfaceUnavailable):
+        discovery.open_multicast_socket()  # the OS default
+    assert len(sockets.calls) == 1 and sockets.calls[0][-1] == ("close", ())
+    with pytest.raises(discovery.InterfaceUnavailable):
+        discovery.open_multicast_socket(address)  # defence in depth for a configured value
+    assert len(sockets.calls) == 1
+
+
+@pytest.mark.parametrize("failing", ["bind", "multicast_if"])
+def test_an_unbindable_address_closes_the_socket_without_fallback(monkeypatch, failing):
+    sockets = RecordingSockets(fail=failing)
+    monkeypatch.setattr(socket, "socket", sockets)
+    with pytest.raises(discovery.InterfaceUnavailable):
+        discovery.open_multicast_socket("10.0.2.31")
+    (receive,) = sockets.calls
+    assert receive[-1] == ("close", ())
+    assert [args for label, args in receive if label == "bind"] == [(("10.0.2.31", 0),)]
+
+
+@pytest.mark.parametrize("failing", ["connect", "ttl"])
+def test_other_socket_setup_failures_are_plain_errors_and_close_the_socket(monkeypatch, failing):
+    sockets = RecordingSockets(fail=failing)
+    monkeypatch.setattr(socket, "socket", sockets)
+    with pytest.raises(OSError) as caught:
+        discovery.open_multicast_socket()
+    assert not isinstance(caught.value, discovery.InterfaceUnavailable)
+    assert all(log[-1] == ("close", ()) for log in sockets.calls)
 
 
 def references_discovery(source: str) -> bool:

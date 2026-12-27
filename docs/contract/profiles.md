@@ -201,7 +201,8 @@ characters of the compact JSON of name, description and input schema of the tool
 (output schemas excluded as in #235 and #246), tokens about characters / 3.5. Groups are disjoint,
 so a selection adds up its column values. `tests/test_tool_groups_docs.py` compares every figure
 with the live registry (tool counts exactly, characters and tokens within 3 %) and fails with the
-new numbers: a deliberate update of test and table, as for the tool budget.
+new numbers: a deliberate update of test and table, as for the tool budget. The `discovery` and
+`all groups` figures were remeasured with #287 (`configured_only`).
 
 <!-- group-cost:start -->
 | Group | `full` tools | `full` chars (tokens) | `control` tools | `control` chars (tokens) | `read-only` tools | `read-only` chars (tokens) |
@@ -212,8 +213,8 @@ new numbers: a deliberate update of test and table, as for the tool budget.
 | layout | 2 | 12314 (3518) | 2 | 12314 (3518) | 1 | 6188 (1768) |
 | signals | 3 | 4038 (1154) | 3 | 4038 (1154) | 1 | 765 (219) |
 | diagnostics | 2 | 1919 (548) | 2 | 1919 (548) | 2 | 1919 (548) |
-| discovery | 3 | 3084 (881) | 1 | 963 (275) | 1 | 963 (275) |
-| all groups | 41 | 64040 (18297) | 29 | 45022 (12863) | 20 | 21181 (6052) |
+| discovery | 3 | 3192 (912) | 1 | 1071 (306) | 1 | 1071 (306) |
+| all groups | 41 | 64148 (18328) | 29 | 45130 (12894) | 20 | 21289 (6083) |
 <!-- group-cost:end -->
 
 `core` alone is about 82 % smaller than the unfiltered `full` list (3432 against 17975 tokens);

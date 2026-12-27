@@ -98,6 +98,61 @@ value = "169.254.1.2"
 reason = "synthetic non-RFC 1918 private-range address proving that the discovery engine never probes it"
 
 [[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.2.0"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.2.3"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.2.4"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.2.5"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.2.9"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.2.21"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.2.31"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.3.3"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.7.0"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.7.4"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
+path = "tests/test_discovery_hardening.py"
+value = "10.0.9.9"
+reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"
+
+[[allow]]
 path = "tests/test_discovery_engine.py"
 value = "10.0.0.0"
 reason = "synthetic RFC 1918 address of a mocked discovery answer; the engine only probes RFC 1918 space"

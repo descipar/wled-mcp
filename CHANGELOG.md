@@ -19,9 +19,20 @@ this file. Fixes are made for the latest release only. See
   `next_playlist_step`; `wled_get_state` gains `state.nightlight` and `wled_explain_lighting` adds the
   target brightness and remaining time to `NIGHTLIGHT_ACTIVE`. Nothing is written to configuration or
   presets. See [state-extras](docs/contract/state-extras.md).
+- **Discovery interface key (#222).** The inventory's `[discovery]` table takes an optional `interface` (one local
+  RFC 1918 address) for mDNS; `coverage.mdns.interface` states the address used. A build before 0.6.0 rejects the
+  key.
+- **Configured-only discovery (#265).** `wled_discover_devices` gains `configured_only` (default `false`) and
+  `wled-mcp discover` gains `--configured-only`: only controllers that match the inventory are read and listed.
 
 ### Changed
 
+- mDNS discovery binds one local RFC 1918 address (the configured one, else the OS multicast source address) instead
+  of all interfaces; a host whose multicast source address is not private now reports `mdns` `failed` with
+  `interface_unavailable` (#222). See [discovery](docs/contract/discovery.md#interface-selection-mdns).
+- Inventory entries with a host name are resolved once per discovery run: a controller found at the resolved address
+  is `known` instead of `address_changed`, ranges are proposed for private results, and unresolved entries are listed
+  in `coverage.unresolved_device_ids` (#264).
 - `wled_set_state` rejects a `fade`, `instant` or `color_fade` nightlight start whose `target_brightness` equals the
   current brightness before any write (the firmware ends such a nightlight at once); `sunrise` is not affected (#239).
 - Palette colours (#238 follow-up) keep up to 18 stops per palette (was 16) and a busy controller (HTTP

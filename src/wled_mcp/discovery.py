@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from wled_mcp import setup
 from wled_mcp.config import ConfigurationError, validate_document
+from wled_mcp.discovery_caps import address_allowed
 
 if TYPE_CHECKING:  # the engine imports this module's parser; the command imports it lazily
     from wled_mcp.discovery_engine import DiscoveryResult, FoundDevice, KnownDevice
@@ -390,15 +391,47 @@ class DatagramSocket(Protocol):
 
     def settimeout(self, value: float | None, /) -> None: ...
 
+    def getsockname(self) -> Any: ...
+
     def close(self) -> None: ...
 
 
-def open_multicast_socket() -> DatagramSocket:
-    """An IPv4 UDP socket on an ephemeral port; answers come back to that port."""
+class InterfaceUnavailable(OSError):
+    """The selected local address is not private or cannot be bound."""
+
+
+def default_interface_address() -> str:
+    """The source address the OS picks for the mDNS group (connect on UDP sends nothing)."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    try:
+        probe.connect((MDNS_GROUP, MDNS_PORT))
+        return str(probe.getsockname()[0])
+    finally:
+        probe.close()
+
+
+def open_multicast_socket(interface: str | None = None) -> DatagramSocket:
+    """An IPv4 UDP socket bound to one local RFC 1918 address and an ephemeral port.
+
+    The address is ``interface`` (``[discovery].interface``) or else the OS multicast
+    source address; queries leave through it and answers come back to it. There is no
+    wildcard bind and no fallback: an unusable selection is ``InterfaceUnavailable``.
+    """
+    address = default_interface_address() if interface is None else interface
+    try:
+        usable = address_allowed(ipaddress.IPv4Address(address))
+    except ValueError:
+        usable = False
+    if not usable:
+        raise InterfaceUnavailable("the selected address is not a private IPv4 address")
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     try:
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
-        sock.bind(("0.0.0.0", 0))  # noqa: S104 - explicit one-shot mDNS UDP reply socket
+        try:
+            sock.bind((address, 0))
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address))
+        except OSError:
+            raise InterfaceUnavailable("the selected address cannot be used") from None
     except BaseException:
         sock.close()
         raise
@@ -454,6 +487,7 @@ def listen(
 class _Configured(NamedTuple):
     known: list[KnownDevice]
     ranges: tuple[str, ...]
+    interface: str | None = None
 
 
 def _configured(raw: str | None) -> _Configured:
@@ -475,7 +509,7 @@ def _configured(raw: str | None) -> _Configured:
         _, host, port = setup.url_identity(device.base_url)
         known.append(KnownDevice(device.id, host.rstrip("."), device.mac, port))
     # The command has no range option: a scan never runs over ranges that were not stored.
-    return _Configured(known, tuple(inventory.discovery.ranges))
+    return _Configured(known, tuple(inventory.discovery.ranges), inventory.discovery.interface)
 
 
 def build_transport(clock: Callable[[], float]) -> Any:
@@ -536,7 +570,7 @@ def _reason_text(coverage: dict[str, Any]) -> str:
 def run_discover(
     args: argparse.Namespace,
     environ: Mapping[str, str],
-    opener: Callable[[], DatagramSocket] = open_multicast_socket,
+    opener: Callable[[str | None], DatagramSocket] = open_multicast_socket,
     clock: Callable[[], float] = monotonic,
 ) -> setup.CommandResult:
     from wled_mcp import discovery_engine
@@ -551,6 +585,8 @@ def run_discover(
         transport=build_transport(clock),
         opener=opener,
         clock=clock,
+        interface=configured.interface,
+        configured_only=args.configured_only,
     )
     coverage = result.coverage
     conclusion = result.conclusion
@@ -564,7 +600,9 @@ def run_discover(
         elif conclusion == "not_looked":
             code, lead = "NOT_LOOKED", "No discovery method could run. "
         else:
-            code, lead = "NO_CANDIDATES", "No WLED controller was found"
+            code = "NO_CANDIDATES"
+            which = "configured" if args.configured_only else "WLED"
+            lead = f"No {which} controller was found"
             lead += (
                 " (the run was complete). "
                 if conclusion == "none_found_complete"
@@ -652,5 +690,10 @@ def register(commands: Any) -> None:
             f"Lower the overall deadline in seconds (from {MIN_TIMEOUT:g} to "
             f"{MAX_TIMEOUT:g}; the default is the built-in limit)."
         ),
+    )
+    parser.add_argument(
+        "--configured-only",
+        action="store_true",
+        help="Read only controllers that match a configured entry (narrows the run).",
     )
     setup.add_format_option(parser)

@@ -189,18 +189,23 @@ _DISCOVERY_HEADER = re.compile(r"[ \t]*\[[ \t]*discovery[ \t]*\][ \t]*(#[^\n]*)?
 _DEVICES_HEADER = re.compile(r"[ \t]*\[\[[ \t]*devices[ \t]*\]\]")
 
 
-def set_discovery_ranges(original: str, ranges: Sequence[str]) -> str:
+def set_discovery_ranges(
+    original: str, ranges: Sequence[str], *, interface: str | None = None
+) -> str:
     """Text of ``original`` with ``[discovery] ranges = [...]`` set; other bytes kept (#202).
 
     An existing ``[discovery]`` table is replaced as a whole (comments inside it are
-    dropped); otherwise the table is inserted before the first ``[[devices]]`` header, or
-    appended when there is none. One-line array; the caller verifies the parsed result
-    (dotted-key or inline-table forms of ``discovery`` are not edited here).
+    dropped, so the caller passes the stored ``interface`` to keep it); otherwise the table
+    is inserted before the first ``[[devices]]`` header, or appended when there is none.
+    One-line array; the caller verifies the parsed result (dotted-key or inline-table forms
+    of ``discovery`` are not edited here).
     """
     eol = "\r\n" if "\r\n" in original else "\n"
     table = (
         "[discovery]" + eol + "ranges = [" + ", ".join(toml_string(r) for r in ranges) + "]" + eol
     )
+    if interface is not None:
+        table += "interface = " + toml_string(interface) + eol
     lines = original.splitlines(keepends=True)
     headers = [i for i, line in enumerate(lines) if _TABLE_HEADER.match(line)]
     existing = next((i for i in headers if _DISCOVERY_HEADER.fullmatch(lines[i])), None)

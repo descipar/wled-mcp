@@ -31,6 +31,15 @@ def no_real_discovery(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_name_resolution(monkeypatch):
+    """No discovery run asks the OS resolver: inventory host names stay unresolved unless a
+    test passes its own resolver (or replaces this one)."""
+    from wled_mcp import discovery_engine
+
+    monkeypatch.setattr(discovery_engine, "resolve_ipv4", lambda host: [])
+
+
+@pytest.fixture(autouse=True)
 def no_real_enrollment_read(monkeypatch):
     """No test reaches the network through ``wled_add_device``: a test opts in with the
     scripted fake of tests/enroll_support.py."""

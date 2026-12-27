@@ -64,7 +64,7 @@ TOOL_BUDGET = {
     "wled_start_signal": 2650,
     "wled_get_signal_status": 800,
     "wled_cancel_signal": 800,
-    "wled_discover_devices": 1000,
+    "wled_discover_devices": 1100,  # #265: configured_only (measured 1071)
     "wled_set_discovery_ranges": 800,
     "wled_add_device": 1400,  # #307: persist property and sentence (measured 1356)
 }
@@ -80,7 +80,7 @@ GROUP_BUDGET = {
     "layout": 12950,
     "signals": 4250,
     "diagnostics": 2050,
-    "discovery": 3150,
+    "discovery": 3250,
 }
 
 GROW = (
