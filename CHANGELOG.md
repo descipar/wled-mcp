@@ -30,6 +30,11 @@ this file. Fixes are made for the latest release only. See
 
 ### Changed
 
+- **Registry entry offers the address start (#312).** `server.json` no longer carries package arguments; it offers
+  three optional environment variables instead: `WLED_MCP_CONTROLLER_ADDRESS`, `WLED_MCP_CONFIG` and
+  `WLED_MCP_DATA_DIR`. Set either the address, or the inventory file together with the data directory; setting
+  both is refused at start, and with nothing set the server starts with an empty device list. The server and
+  existing client entries are unchanged. The registry listing changes only with the next published release.
 - **Import preparation bound (#117).** `wled_import_presets` no longer fits the recheck after the snapshots into
   one `http.operation_timeout_seconds` window: preparation before the first POST gets two windows plus one per
   snapshot, and the overall deadline grows by one window per snapshot, so the device lock can be held longer. A

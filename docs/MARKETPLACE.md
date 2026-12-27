@@ -55,7 +55,7 @@ Vocabulary: **draft**, **validated locally**, **submitted**, **accepted**, **vis
 
 ## Where the drafts live
 
-- `server.json` (repository root): registry metadata with the version twice; both must equal `project.version` (`tests/test_registry_metadata.py`; the literal is allowed in `tests/test_version_source.py`).
+- `server.json` (repository root): registry metadata with the version twice; both must equal `project.version` (`tests/test_registry_metadata.py`; the literal is allowed in `tests/test_version_source.py`). It has no package arguments: the start is configured by three optional environment variables, the controller address or the inventory file plus data directory ([#312](https://github.com/descipar/wled-mcp/issues/312), [local launch record](validation/m7-m8.md#issue-312-validation-registry-address-start)). The listing published before #312 still carries the earlier file arguments; it changes only with an owner-instructed publish.
 - `docs/listings/`: drafts for the two routes not planned; read by no tool, no version literal, not kept current for a submission.
 
 ## HTTP is self-hosted

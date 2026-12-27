@@ -27,7 +27,7 @@ started in Claude Desktop or uploaded and no device is contacted.
 | D151-02 | The vendored schema is byte-identical to the recorded upstream file | `tests/test_mcpb_bundle.py` (SHA-256 and size) |
 | D151-03 | The packed archive holds exactly `LICENSE`, `NOTICE`, `manifest.json`, `server/main.py`; no directory entry, no unsafe name, no inventory or secret | `tests/test_mcpb_bundle.py` |
 | D151-04 | The manifest `version` and the `uvx` pin equal `project.version` (release candidates map to semver in `version` only); a different requested version fails before anything is written; no placeholder is left | `tests/test_mcpb_bundle.py` |
-| D151-05 | The launch is the documented stdio command: `uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --config <path> --data-dir <path>`; no HTTP option, no token, no `env` | `tests/test_mcpb_bundle.py` (against `server.json`) |
+| D151-05 | The launch is the documented stdio command: `uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --config <path> --data-dir <path>`; no HTTP option, no token, no `env` | `tests/test_mcpb_bundle.py` (runtime arguments against `server.json`) |
 | D151-06 | `user_config` has exactly the two required, non-secret paths without defaults; each is one argument; no private value, links only to known hosts | `tests/test_mcpb_bundle.py` |
 | D151-07 | The identity is unofficial and not affiliated with the WLED project, has no icon, and license, links, keywords and author follow `pyproject.toml` | `tests/test_mcpb_bundle.py` |
 | D151-08 | Two builds are byte-identical (stored entries, fixed time, sorted names); the printed checksum line is the `sha256sum` format of the file | `tests/test_mcpb_bundle.py` |
@@ -42,16 +42,17 @@ started in Claude Desktop or uploaded and no device is contacted.
 
 MCPB manifest version `0.3` (the version the published `latest` schema validates). `server.type` is
 `python` and `mcp_config.command` is `uvx` with the arguments above, so the bundle starts the
-command the README and `server.json` document. The experimental `uv` type of manifest 0.4 runs a
-bundled `pyproject.toml` project and cannot express "run PyPI package X at version Y"; `python` is
-the only 0.3 type with a free command.
+command the README documents for the inventory file, with the runtime arguments of `server.json`.
+The experimental `uv` type of manifest 0.4 runs a bundled
+`pyproject.toml` project and cannot express "run PyPI package X at version Y"; `python` is the only 0.3 type with a free command.
 
 The schema requires `server.entry_point`, so the bundle carries `server/main.py`, a placeholder
 that exits with a message and is never run by the launch.
 
 `user_config` asks for the two paths the stdio command requires (inventory file and an existing
-data directory), as `server.json` does. Each `${user_config.*}` reference is its own argument, so
-a path with spaces needs no quoting. No secret, token, device address or inventory is bundled and
+data directory). `server.json` offers the same two paths as optional environment variables next to
+the address start (#312); the bundle does not. Each `${user_config.*}` reference is its own
+argument, so a path with spaces needs no quoting. No secret, token, device address or inventory is bundled and
 no HTTP option exists. `compatibility.platforms` lists all three platforms because the bundle only
 calls `uvx`; the support tiers of [compatibility.md](compatibility.md) apply to the server.
 `claude_desktop`, `runtimes` (no authoritative minimum found; `uvx` provisions its own Python),

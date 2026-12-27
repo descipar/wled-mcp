@@ -26,42 +26,32 @@
           "value": "3.13"
         }
       ],
-      "packageArguments": [
-        {
-          "type": "named",
-          "name": "--transport",
-          "value": "stdio"
-        },
-        {
-          "type": "named",
-          "name": "--config",
-          "value": "{config_path}",
-          "variables": {
-            "config_path": {
-              "description": "Absolute path of the device inventory (TOML file) that lists your own WLED controllers",
-              "isRequired": true,
-              "format": "filepath",
-              "isSecret": false
-            }
-          }
-        },
-        {
-          "type": "named",
-          "name": "--data-dir",
-          "value": "{data_dir}",
-          "variables": {
-            "data_dir": {
-              "description": "Absolute path of an existing, writable directory for the server's snapshots and stored data",
-              "isRequired": true,
-              "format": "filepath",
-              "isSecret": false
-            }
-          }
-        }
-      ],
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "WLED_MCP_CONTROLLER_ADDRESS",
+          "description": "One WLED controller as host or host:port (IPv4 address or DNS name). Leave empty when WLED_MCP_CONFIG is set.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "WLED_MCP_CONFIG",
+          "description": "Absolute path of a device inventory (TOML file) for several controllers. Needs WLED_MCP_DATA_DIR. Leave empty when a controller address is set.",
+          "isRequired": false,
+          "format": "filepath",
+          "isSecret": false
+        },
+        {
+          "name": "WLED_MCP_DATA_DIR",
+          "description": "Absolute path of an existing, writable directory. Required with WLED_MCP_CONFIG; otherwise empty selects a per-user default.",
+          "isRequired": false,
+          "format": "filepath",
+          "isSecret": false
+        }
+      ]
     }
   ]
 }

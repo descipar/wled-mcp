@@ -794,6 +794,8 @@ delegated decision (not a human decision). Details are in the linked files.
   write; coordinator defaults, not an owner decision).
 - Backlog: [ISSUE-244-DEC-001](decisions/m7-m8.md) (no Codex plugin, `codex mcp add` is documented instead; owner
   decision, 2026-12-27).
+- Backlog: [ISSUE-312-DEC-001](decisions/m7-m8.md) (the registry entry offers three optional environment
+  variables instead of package arguments; owner decision, 2026-12-27).
 - M10: [ISSUE-239-DEC-001](decisions/m10.md) (state extras API shape and conservative rules;
   coordinator-accepted technical defaults, not an owner decision);
   [ISSUE-239-DEC-003](decisions/m10.md) (owner, reject a nightlight whose target equals the current brightness);
