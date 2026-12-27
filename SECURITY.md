@@ -57,14 +57,15 @@ areas, not an exhaustive audit or a security guarantee.
 - Stop the server before moving, replacing or restoring these directories. Processes sharing
   one data directory are not coordinated; the only lock across processes covers inventory
   file writes.
-- On POSIX, created storage files use 0600 and directories 0700; existing permissions are not
-  changed or repaired, so check an existing data directory. Linux is supported. On Windows
-  (experimental) file modes are not applied and ACLs are not inspected: Python restricts a
-  directory created with mode 0700 to the current user and administrators, while existing
-  directories and the inventory files keep the access they inherit. There the file link check
-  has no `O_NOFOLLOW` backstop, directory junctions are not detected and are followed, and
-  directories are not synced. macOS is experimental and its storage behavior is not
-  separately validated.
+- On POSIX, created storage files use 0600 and directories 0700 (missing parents of the default
+  data directory get the system default). A rewritten inventory file and its `.bak` keep the mode
+  of the existing inventory file. Existing permissions are not changed or repaired, so check an
+  existing inventory and data directory. Linux is supported. On Windows (experimental) file modes
+  are not applied and ACLs are not inspected: Python restricts a directory created with mode 0700
+  to its owner, SYSTEM and administrators, while existing directories and the inventory files keep
+  the access they inherit. There the file link check has no `O_NOFOLLOW` backstop, directory
+  junctions are not detected and are followed, and directories are not synced. macOS is
+  experimental and its storage behavior is not separately validated.
 - Results intentionally carry lighting content, configured names/IDs and discovery
   candidates. Do not put credentials or installation details in names, presets or
   imported content, or paste those results into public reports. Diagnostic redaction

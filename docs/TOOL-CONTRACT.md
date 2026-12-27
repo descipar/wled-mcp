@@ -658,17 +658,17 @@ private networks; HTTPS for untrusted links. Hub auth does not protect direct se
 per-user permission. No OAuth server is introduced.
 
 The SDK's stateless Streamable HTTP with JSON responses is used: no session-ID allocation, event replay store,
-background jobs or server-initiated streams. Accepted notifications get 202; requests get JSON responses; every non-POST
-method (GET, DELETE, PUT, PATCH, OPTIONS, HEAD) returns 405 with `Allow: POST` after the access checks. A stale
-`Mcp-Session-Id` is ignored and none is issued. Request bodies are limited to 256 KiB (413, SDK); the unauthenticated
-peer's body is never read. Invalid protocol versions, media types/methods use SDK transport/protocol errors rather than
-tool envelopes. SDK error bodies (HTTP 400 and above) keep the status, the JSON-RPC code and the request ID; the request
-ID (a string or integer) is the only peer input they repeat. `data` is dropped and the SDK message is replaced by
-`HTTP request rejected.`, except for three fixed server messages that pass through: `Unknown tool`,
-`Unknown prompt or unexpected arguments` and `Internal operation failure (correlation_id=<16 hex>)`. A 400 with
-code -32022, or with an `MCP-Protocol-Version` header that is not a
-supported version, says `HTTP request rejected. Supported MCP protocol versions: <list>.`, comma-separated,
-oldest to newest, taken from the locked SDK. #3 locks a compatible SDK; #14 proves actual SDK client behavior ([decisions](decisions/stage-1.md)).
+background jobs or server-initiated streams. Accepted notifications get 202; requests get JSON responses; every
+non-POST method (GET, DELETE, PUT, PATCH, OPTIONS, HEAD) returns 405 with `Allow: POST` after the access checks. A
+stale `Mcp-Session-Id` is ignored and none is issued. Request bodies are limited to 256 KiB (413, SDK); the
+unauthenticated peer's body is never read. Invalid protocol versions, media types/methods use SDK transport/protocol
+errors rather than tool envelopes. SDK error bodies (HTTP 400 and above) keep the status, the JSON-RPC code and the
+request ID; the request ID (a string or integer) is the only peer input they repeat. `data` is dropped and the SDK
+message is replaced by `HTTP request rejected.`, except for three fixed server messages that pass through:
+`Unknown tool`, `Unknown prompt or unexpected arguments` and `Internal operation failure (correlation_id=<16 hex>)`. A
+400 with code -32022, or with an `MCP-Protocol-Version` header that is not a supported version, says
+`HTTP request rejected. Supported MCP protocol versions: <list>.`, comma-separated, oldest to newest, taken from the
+locked SDK. #3 locks a compatible SDK; #14 proves actual SDK client behavior ([decisions](decisions/stage-1.md)).
 
 All clients share inventory, one async WLED client, caches, snapshot store and per-device locks for process lifetime.
 Disconnect is not cancellation: bounded verification continues after dispatch where possible, locks are released
