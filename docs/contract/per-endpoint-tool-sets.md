@@ -3,8 +3,12 @@
 **Status: accepted target design for [#237](https://github.com/descipar/wled-mcp/issues/237),
 not implemented and not scheduled in M9; no behavior changes.** The design is accepted by
 [ISSUE-237-DEC-001](../decisions/m7-m8.md#issue-237-decisions) (2026-11-27, a delegated decision of
-the main session; the owner can change it). A spike (open points 5 and 6) comes first, then
-implementation issues in Backlog or a later milestone. Names, paths and tokens below are synthetic.
+the main session; the owner can change it). The spike
+([#300](https://github.com/descipar/wled-mcp/issues/300),
+[findings](../validation/http-endpoints.md#300-spike-for-per-endpoint-tool-sets-design-c-of-237))
+found it feasible (GO) with the corrections noted below; the deployed hub build is still
+unverified. Implementation issues are not opened; they belong in Backlog or a later milestone.
+Names, paths and tokens below are synthetic.
 
 ## Problem and non-goals
 
@@ -41,8 +45,9 @@ Code references are to the merged `main` at 5879a4c.
   token_file = "/run/secrets/voice"    # absolute path, never an inline secret
   ```
 
-- The path is derived as `/mcp/<name>` (exact match, no trailing slash; `/mcp` is reserved for the
-  default endpoint; at most 8 endpoints). Absent keys inherit the process value.
+- The path is derived as `/mcp/<name>` (exact match on the percent-decoded path, as for `/mcp`
+  today, no trailing slash; `/mcp` is reserved for the default endpoint; at most 8 endpoints).
+  Absent keys inherit the process value.
 
 ### Never widen
 
@@ -57,7 +62,11 @@ Code references are to the merged `main` at 5879a4c.
   caps=same, groups=effective), resources.monitor)` per endpoint, over the same `Resources` and
   `ServiceMonitor` (today `cli.serve_http` builds one `Resources` and one server). Device locks
   (`Resources.locks`, process-local `anyio.Lock`), catalog cache and stores are therefore shared,
-  which is the main advantage over several instances.
+  which is the main advantage over several instances. The shared monitor alone is not enough:
+  `create_server` with it would report the process policy and every caller's counters on a narrow
+  endpoint. Each endpoint needs its own status operation and a counter view that delegates the
+  configured IDs, device observations and last-control evidence to the shared monitor (spike
+  [#300](../validation/http-endpoints.md#shared-and-process-wide-state-s300-04)).
 - A tool absent from an endpoint's registry fails exactly like an unknown name
   (`server.py`: `registry.get(...)` is `None`, `MCPError -32602 "Unknown tool"`) before any I/O.
   Dispatch must use the endpoint's own server object, so the registry cannot be reached from another
@@ -112,20 +121,20 @@ Code references are to the merged `main` at 5879a4c.
 - stdio is unchanged: one process, one caller. Per-client sets there are separate processes with
   `--profile` and `--tool-groups`.
 
-### Implementation risks (unverified, need a spike)
+### Implementation notes (checked by the spike)
 
 - The SDK app for each server owns a session-manager lifespan (`http_service.py` builds the app with
-  `stateless_http=True` and serves with `lifespan="on"`), so several sub-apps need composed
-  lifespans. Not verified.
-- Stateless JSON setup per endpoint; schema caches are per server (about 1 ms per model, expected
-  negligible, not measured here).
+  `stateless_http=True` and serves with `lifespan="on"`). One composed lifespan that enters each
+  `server.session_manager.run()` works with public SDK API; a failing startup fails the service.
+- Stateless JSON setup per endpoint works; schema caches are per server (first `tools/list` about
+  20 ms per endpoint in one measurement).
 
 ## Alternatives with maintenance cost (Q2)
 
 | Alternative | What it is | Cost and limits |
 | --- | --- | --- |
 | A. Several instances with #236 | One service per set, each with its own `--profile`/`--tool-groups`, port, Host allowlist, token | Zero code. N containers, ports, tokens, allowlists and hub entries updated in lockstep; each instance probes devices itself (more load on small controllers); evidence (`last_control`) and status counters are per process. [DEPLOYMENT.md](../DEPLOYMENT.md) forbids two independently writing instances because device locks are process-local, so only one writing instance plus read-only instances is within the rules. Two stdio hub entries are separate processes with the same limit. |
-| B. Hub-side tool selection | The hub hides tools from its list | Depends on the hub; this repository documents no such hub feature (unverified for the deployed hub build). It hides names in the hub list but does not constrain the service: the service still serves everything on the shared token, direct access sees all, and a call to a hidden name is the hub's concern. The served instructions still name all tools, so guidance and the token saving are partial. Ownership is outside this repository. |
+| B. Hub-side tool selection | The hub selects tools per group or key | Depends on the hub. Upstream MCPHub `v1.2.1` source filters lists and refuses calls outside a selection, but is a boundary only with scoped keys; the deployed build is unverified ([spike](../validation/http-endpoints.md#q4-hub-side-selection-public-source-only)). It does not constrain the service: the service still serves everything on the shared token and direct access sees all. Single-server routes forward the instructions unfiltered, so guidance is partial. Ownership is outside this repository. |
 | C. Per-endpoint paths in one service (this design) | Section above | Shared locks, stores and one process and config. Cost: a new config table; per-endpoint credential and digest handling in the access guard (security-sensitive, full-depth review including a cross-path credential test matrix); a per-endpoint server graph; status, monitor and evidence changes; docs; parity tests. Relative effort: medium, concentrated in one guard change. |
 
 ## Status, redaction and guidance per path (Q3)
@@ -144,7 +153,11 @@ Code references are to the merged `main` at 5879a4c.
   endpoint without the `layout` group could read `wled_replace_layout`, which conflicts with the
   intent of ISSUE-236-DEC-001 item 5 (that item covers served texts, not tool results). Recommended: keep the store shared (evidence about a device is useful
   whoever changed it) and, for a tool not in the reading endpoint's registry, return the class-level
-  label ("another tool, class control") instead of the name. Open point.
+  label ("another tool, class control") instead of the name (settled by ISSUE-237-DEC-001). The
+  rule also covers `wled_signal_restore`, an operation name that is no registered tool.
+- Shared on purpose, to be said in the docs: inventory changes and session enrollments, signal
+  records and limits, the discovery guard and the listener's concurrency limit
+  ([spike](../validation/http-endpoints.md#shared-and-process-wide-state-s300-04)).
 - Redaction otherwise unchanged: credentials, Host/Origin values and URLs are never logged. The call
   log line gains the endpoint name (not a secret); the startup event lists endpoints with profile
   and tool groups; `config validate` and `doctor` report endpoint names, profile, groups and token
@@ -181,7 +194,7 @@ Cost reference: [profiles.md](profiles.md#token-cost) (core 8 tools 3168 tokens 
 for all groups in `full`; core plus presets 7199 in `full`, 3965 in `control`); not re-measured here.
 
 Follow-up issues after the spike (not created yet; opening them is a separate step): (1) configuration,
-guard, per-endpoint server and tests including cross-path credential cases (another endpoint's credential, the default credential on an unknown `/mcp/<x>`, a narrow credential on `/mcp`, any credential on an unknown path: all the same 401); (2) status, monitor and
+guard, per-endpoint server and tests including cross-path credential cases (another endpoint's credential, the default credential on an unknown `/mcp/<x>`, a narrow credential on `/mcp`, any credential on an unknown path under `/mcp/`: all the same 401; outside the prefix the results stay as today); (2) status, monitor and
 evidence per endpoint, and docs.
 
 ## Open points and the spike
@@ -189,8 +202,9 @@ evidence per endpoint, and docs.
 Settled by ISSUE-237-DEC-001 (2026-11-27): (1) adopt C as the target design; (2) startup error, not a
 clamp, for an endpoint above the process ceiling; (3) class-level label for tools outside the reading
 endpoint, not per-endpoint stores; (4) at most 8 endpoints, lower-case names of at most 32 characters.
-Still open for the spike:
+Spike results ([#300](../validation/http-endpoints.md#300-spike-for-per-endpoint-tool-sets-design-c-of-237)):
 
-5. Spike: composed SDK lifespans, per-endpoint server construction cost, and the constant-time
-   guard shape; none of these is verified yet.
-6. Hub-side selection (B in Q2) was not verified for the deployed hub build.
+5. Settled: composed SDK lifespans work, construction cost is negligible, and the guard compares
+   the credential with every endpoint digest without early exit (checked by call count, not by
+   timing).
+6. Still open for the deployed hub build. The public upstream source was read (B in Q2).
