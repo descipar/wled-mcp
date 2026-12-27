@@ -535,7 +535,8 @@ created exclusively and never overwrites; a collision regenerates the ID. IDs re
 caller path, name or glob. Symlinked snapshot files, device directories and the `backups/` root itself are never
 followed (#181: an operator who linked the root sees an empty listing with a warning, `PRESET_NOT_FOUND` on load and
 `BACKUP_FAILED` on create; `data_dir` must point at the real location). Non-regular files (FIFOs, devices) are rejected
-without being opened.
+without being opened. These checks do not cover concurrent replacement or Windows directory junctions
+([SECURITY.md, Practical limits](../SECURITY.md#practical-limits)).
 
 Write sequence (`backup_preset`, blocking I/O shielded from cancellation): same-directory temporary file created
 exclusively, write, flush, `fsync`, read back and validate, publish by hard link (never overwrite), directory `fsync`
@@ -661,9 +662,12 @@ background jobs or server-initiated streams. Accepted notifications get 202; req
 method (GET, DELETE, PUT, PATCH, OPTIONS, HEAD) returns 405 with `Allow: POST` after the access checks. A stale
 `Mcp-Session-Id` is ignored and none is issued. Request bodies are limited to 256 KiB (413, SDK); the unauthenticated
 peer's body is never read. Invalid protocol versions, media types/methods use SDK transport/protocol errors rather than
-tool envelopes. Error bodies never repeat peer input: status, JSON-RPC code and request ID are kept, SDK message and
-`data` are replaced by `HTTP request rejected.`. A 400 with code -32022, or with an `MCP-Protocol-Version` header that
-is not a supported version, says `HTTP request rejected. Supported MCP protocol versions: <list>.`, comma-separated,
+tool envelopes. SDK error bodies (HTTP 400 and above) keep the status, the JSON-RPC code and the request ID; the request
+ID (a string or integer) is the only peer input they repeat. `data` is dropped and the SDK message is replaced by
+`HTTP request rejected.`, except for three fixed server messages that pass through: `Unknown tool`,
+`Unknown prompt or unexpected arguments` and `Internal operation failure (correlation_id=<16 hex>)`. A 400 with
+code -32022, or with an `MCP-Protocol-Version` header that is not a
+supported version, says `HTTP request rejected. Supported MCP protocol versions: <list>.`, comma-separated,
 oldest to newest, taken from the locked SDK. #3 locks a compatible SDK; #14 proves actual SDK client behavior ([decisions](decisions/stage-1.md)).
 
 All clients share inventory, one async WLED client, caches, snapshot store and per-device locks for process lifetime.
