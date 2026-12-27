@@ -23,7 +23,7 @@ from wled_mcp.access import (
     ToolClass,
     parse_group_names,
 )
-from wled_mcp.discovery_caps import MAX_RANGES, check_ranges
+from wled_mcp.discovery_caps import MAX_RANGES, address_allowed, check_ranges
 
 # ASCII DNS names; labels may contain interior "_" (DHCP-derived names) or "-", but each
 # label is 1-63 characters and starts and ends with a letter or digit (ISSUE-61-DEC-002).
@@ -171,6 +171,16 @@ class DiscoverySettings(StrictModel):
     """Stored discovery ranges (#202): checked against the shared hard caps at startup."""
 
     ranges: list[str] = Field(default=[], max_length=MAX_RANGES)
+    # The local address mDNS listens on (#222); None: the OS multicast source address.
+    interface: str | None = None
+
+    @field_validator("interface")
+    @classmethod
+    def private_interface(cls, value: str | None) -> str | None:
+        # The error never carries the value (only its location is reported).
+        if value is not None and not address_allowed(ipaddress.IPv4Address(value)):
+            raise ValueError("Invalid interface address")
+        return value
 
     @field_validator("ranges")
     @classmethod
@@ -225,6 +235,8 @@ class StartupConfig:
     # Stored ``[discovery].ranges`` (validated against the shared hard caps); the live
     # value is ``Resources.discovery_ranges``.
     discovery_ranges: tuple[str, ...] = ()
+    # ``[discovery].interface``; fixed at startup, an in-process reload does not change it.
+    discovery_interface: str | None = None
     # Where the inventory came from: the TOML file, one startup address, or nothing.
     inventory_source: InventorySource = "file"
     # True when ``data_dir`` is the per-user default of a start without a file and still has
@@ -375,6 +387,7 @@ def load_config(
         access_policy(validated, profile, option_groups),
         hashlib.sha256(content).hexdigest(),
         tuple(validated.discovery.ranges),
+        validated.discovery.interface,
     )
 
 
@@ -412,6 +425,8 @@ def _locators(exc: ValidationError) -> str:
         if loc and loc[0] == "discovery":
             if len(loc) == 1:
                 text, position = "discovery: invalid", 0
+            elif loc[1] == "interface":
+                text, position = "discovery.interface: invalid", 0
             elif loc[1] != "ranges":
                 text, position = "discovery: unsupported field", 0
             elif len(loc) > 2 and type(loc[2]) is int:  # a non-string entry

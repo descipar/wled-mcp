@@ -18,7 +18,7 @@ from __future__ import annotations
 import ipaddress
 import math
 import threading
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from time import monotonic
 from typing import Any, Literal, cast
 
@@ -56,6 +56,7 @@ class DiscoverDevicesRequest(BaseModel):
     )
     timeout_seconds: float | None = Field(default=None, ge=1, le=MAX_TIMEOUT_SECONDS)
     max_candidates: int | None = Field(default=None, ge=1, le=MAX_PROPOSED_CANDIDATES)
+    configured_only: bool = False
 
     @field_validator("methods")
     @classmethod
@@ -135,14 +136,17 @@ def known_devices(inventory: Iterable[Device]) -> list[KnownDevice]:
 
 
 def propose_ranges(
-    inventory: Iterable[Device], configured: Iterable[str] = ()
+    inventory: Iterable[Device],
+    configured: Iterable[str] = (),
+    resolved: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[list[dict[str, JsonValue]], int, list[dict[str, JsonValue]]]:
-    """TP-7: /24 networks of RFC 1918 IPv4 literals of the inventory (pure, no I/O).
+    """TP-7: /24 networks of the RFC 1918 addresses of the inventory (pure, no I/O).
 
     Returns ``(proposals, omitted, unproposed)``. Duplicates are merged, the list is sorted
     ascending and excludes networks that overlap a configured range; at most ``MAX_RANGES``
-    are returned and ``omitted`` counts the rest. Hosts that are not IPv4 literals or not
-    private are counted per reason in ``unproposed`` and never resolved.
+    are returned and ``omitted`` counts the rest. A host name counts with the addresses the
+    run resolved (``resolved``; this function resolves nothing). Hosts without an IPv4
+    address or without a private one are counted per reason in ``unproposed``.
     """
     existing: list[ipaddress.IPv4Network] = []
     for text in configured:
@@ -154,18 +158,20 @@ def propose_ranges(
     unproposed = {"host_not_ipv4_literal": 0, "not_private": 0}
     for device in inventory:
         _, host, _ = setup.url_identity(device.base_url)
+        host = host.rstrip(".")
+        texts: Sequence[str] = (resolved or {}).get(host) or (host,)
         try:
-            address = ipaddress.IPv4Address(host.rstrip("."))
+            addresses = [ipaddress.IPv4Address(text) for text in texts]
         except ValueError:
             unproposed["host_not_ipv4_literal"] += 1
             continue
-        if not any(address in network for network in PRIVATE_NETWORKS):
+        private = [a for a in addresses if any(a in network for network in PRIVATE_NETWORKS)]
+        if not private:
             unproposed["not_private"] += 1
             continue
-        network = ipaddress.IPv4Network((address, 24), strict=False)
-        if any(network.overlaps(other) for other in existing):
-            continue
-        sources.setdefault(network, []).append(device.id)
+        for network in dict.fromkeys(ipaddress.IPv4Network((a, 24), strict=False) for a in private):
+            if not any(network.overlaps(other) for other in existing):
+                sources.setdefault(network, []).append(device.id)
     ordered = sorted(sources)
     proposals: list[dict[str, JsonValue]] = [
         {"cidr": str(network), "derived_from_device_ids": cast(JsonValue, sources[network])}
@@ -226,13 +232,15 @@ def build_discovery_operation(resources: Resources) -> Operation:
                     known=known_devices(inventory),
                     timeout=timeout,
                     max_candidates=arguments["max_candidates"],
+                    interface=resources.discovery_interface,
+                    configured_only=arguments["configured_only"],
                 )
             )
         except DiscoveryRangeError:
             return _failure("CONFIG_ERROR")
         finally:
             GUARD.leave()
-        proposals, omitted, unproposed = propose_ranges(inventory, ranges)
+        proposals, omitted, unproposed = propose_ranges(inventory, ranges, result.resolved)
         coverage: dict[str, JsonValue] = dict(cast(dict[str, JsonValue], result.coverage))
         coverage["proposed_ranges_omitted"] = omitted
         coverage["unproposed_devices"] = cast(JsonValue, unproposed)
@@ -261,7 +269,8 @@ def build_discovery_operation(resources: Resources) -> Operation:
             "stored discovery ranges, never over ranges that were not stored. Returns "
             "candidates (new, known or address_changed), a coverage report that says what "
             "was and was not looked at, and proposed_ranges derived from inventory addresses "
-            "(never probed). Writes nothing; storing ranges or adding a controller is a "
+            "(never probed). configured_only=true narrows the run to the inventory. Writes "
+            "nothing; storing ranges or adding a controller is a "
             "separate configuration-write call. Never report 'nothing found' unless "
             "conclusion is none_found_complete."
         ),

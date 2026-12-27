@@ -98,7 +98,12 @@ async def test_the_tool_is_served_in_every_profile_as_a_read_tool(tmp_path, prof
     ) == (True, False, True, True)
     assert OPEN_WORLD_TOOLS == {TOOL, "wled_add_device"}
     assert TOOL in [t.name for t in EXPECTED_TOOLS]
-    assert set(tool.input_schema["properties"]) == {"methods", "timeout_seconds", "max_candidates"}
+    assert set(tool.input_schema["properties"]) == {
+        "methods",
+        "timeout_seconds",
+        "max_candidates",
+        "configured_only",
+    }
     assert tool.input_schema["additionalProperties"] is False
 
 

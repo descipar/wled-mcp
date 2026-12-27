@@ -243,6 +243,11 @@ class Resources:
         return self._view.ranges
 
     @property
+    def discovery_interface(self) -> str | None:
+        """``[discovery].interface`` as loaded at startup (not changed by a reload)."""
+        return self.config.discovery_interface
+
+    @property
     def session_devices(self) -> tuple[Device, ...]:
         """The session entries now in effect (this process only, immutable snapshot)."""
         return self._view.session

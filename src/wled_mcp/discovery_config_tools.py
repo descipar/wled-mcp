@@ -92,13 +92,16 @@ def _candidate_edit(requested: list[str], seen: dict[str, tuple[str, ...]]) -> A
 
     def edit(current: bytes) -> bytes | None:
         try:
-            before = validate_document(current).discovery.ranges
+            stored_table = validate_document(current).discovery
         except ConfigurationError:
             raise _invalid_candidate() from None
+        before, interface = stored_table.ranges, stored_table.interface
         seen["before"] = tuple(before)
         if list(before) == requested:
             return None
-        candidate = set_discovery_ranges(current.decode("utf-8"), requested).encode("utf-8")
+        candidate = set_discovery_ranges(
+            current.decode("utf-8"), requested, interface=interface
+        ).encode("utf-8")
         try:
             old = tomllib.loads(current.decode("utf-8"))
             new = tomllib.loads(candidate.decode("utf-8"))
@@ -106,7 +109,10 @@ def _candidate_edit(requested: list[str], seen: dict[str, tuple[str, ...]]) -> A
             raise _invalid_candidate() from None
         stored = new.pop("discovery", None)
         old.pop("discovery", None)
-        if stored != {"ranges": requested} or new != old:
+        expected: dict[str, object] = {"ranges": requested}
+        if interface is not None:
+            expected["interface"] = interface
+        if stored != expected or new != old:
             raise _invalid_candidate()
         return candidate
 
