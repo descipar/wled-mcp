@@ -76,13 +76,16 @@ def make_handler(
                 log.requests.append(
                     {"bytes": length, "host": self.headers.get("Host"), "auth": auth}
                 )
+            # Consume the body before any reply: closing with unread data can reset the
+            # connection (seen on Windows) before the client has read the response.
+            raw = self.rfile.read(length)
             if length > limit:
                 self._reply(413, {"error": "too large"})
                 return
             if accepted_status is not None:
                 self._reply(accepted_status, {"error": "synthetic failure"})
                 return
-            body = json.loads(self.rfile.read(length))
+            body = json.loads(raw)
             if auth != f"Bearer {token}":
                 self._reply(401, {"error": "unauthorized"})
                 return

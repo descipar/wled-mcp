@@ -59,6 +59,7 @@ and the file stays within 150 lines.
 | DEC-022 | Stage 2 / workflow | Proportionate review (nits do not start a round, sync keeps PASS after a diff check, light review for docs) applies generally via DEC-028; the standing merge approval (item 4) covered stage-2 PRs only. | h:e3cbb625 |
 | DEC-029 | Project / roadmap | Milestones replace stages; item 4 standing merge approval covered M1 and M2 only (closed): other merges need per-PR owner approval; device-writing issues always do. | h:13aa5125 |
 | DEC-041 | Workflow / parallelism | A request for a milestone or several issues authorizes the coordinator to plan and start at most two parallel tracks without asking; merge, hardware and owner gates unchanged. | h:73f8a155 |
+| DEC-043 | Workflow / Backlog run of 2026-12-27 | Standing merge approval for the PRs of this Backlog run with a current-head PASS and green CI; hardware, deployment, publication and settings gates unchanged; expires with the run. | h:3e192158 |
 
 ## Closed-scope records (milestone waivers and releases; no action)
 
