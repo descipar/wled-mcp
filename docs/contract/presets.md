@@ -224,9 +224,20 @@ reference them; nothing is written.
 ## Import (`wled_import_presets`)
 
 Before any device I/O the bundle is parsed (above), and an import of more than 50 entries is refused with the hint to
-split it. Then, inside the device lock and one overall deadline (the per-write operation timeout times the number of
-entries plus two), the server reads `/json/info`, `/json/state`, `/presets.json` and, when entries reference them, the
-catalogs, and plans every entry.
+split it. Then, inside the device lock, the server reads `/json/info`, `/json/state`, `/presets.json` and, when entries
+reference them, the catalogs, and plans every entry.
+
+Time bounds ([ISSUE-117-DEC-001](../decisions/hardening.md)), with `W` the per-write operation timeout
+(`http.operation_timeout_seconds`), `n` the entries to write and `s` the snapshots to take (entries with an occupied
+destination). Unless stated otherwise they are counted from the moment the device lock is held:
+
+- Target reads: `W`. A dry run and a blocked plan need nothing more.
+- Preparation before the first POST (the reads above, planning, snapshots and the recheck): `W * (s + 2)`. No snapshot
+  starts after this bound. A running snapshot is never interrupted, so it may overrun the bound.
+- Overall: `W * (n + s + 2)`. Each entry's write and verification has at most `W`, so a slow preparation does not
+  shorten the write windows.
+- The lock scope, including the wait for the lock, is bounded at `W * (n + 2 + min(number of overwrite_ids, n)) + 1`
+  seconds; only a running snapshot, which is never interrupted, can overrun it. With `W` = 10 and 50 overwritten entries that is up to 1021 seconds; an MCP client may give up earlier.
 
 Planning rules:
 
@@ -271,7 +282,11 @@ Execution (R18-IMP-08):
 
 1. Snapshot every occupied destination before the first POST; the snapshots of one import are protected from each
    other's retention pruning. `BACKUP_FAILED` sends nothing; snapshots already taken are kept and returned in
-   `data.backup_ids`.
+   `data.backup_ids`. A `TIMEOUT` before the first POST (`not_attempted`, `not_requested`) says where it stopped
+   (reading the target, taking snapshots with the number taken, rechecking destinations or checking the first entry),
+   that nothing was sent, the time bound of that step and the cause. `data.backup_ids` lists every completed snapshot.
+   A new call plans afresh; for slow snapshot storage raise `http.operation_timeout_seconds` or overwrite fewer
+   entries. A timeout while waiting for the device lock keeps the plain deadline message.
 2. Re-read `/presets.json`; a destination that changed since planning is `PRESET_CONFLICT` before any POST.
 3. Write in `write_order`: state entries in bundle order, then the playlist, so members exist before the playlist that
    references them. Each entry rechecks its destination (for the playlist also its members and `state.pl`), sends one

@@ -7,6 +7,8 @@ device lock, takes every required snapshot before the first write, rechecks all
 destinations, then writes entries one at a time through the single-entry state or
 playlist route (one POST each, decided by ``/presets.json`` readback, never resent) and
 stops at the first entry that is not verified (R18-IMP-08, ISSUE-18-DEC-003).
+Preparation (reads, planning, snapshots, recheck) has its own time bound that grows with
+the number of snapshots; a timeout there sends nothing (ISSUE-117-DEC-001).
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ import anyio
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 from wled_mcp.access import ToolClass
-from wled_mcp.backups import Firmware
+from wled_mcp.backups import BackupRecord, Firmware
 from wled_mcp.bundles import (
     MAX_BUNDLE_BYTES,
     MAX_CATALOG_ID,
@@ -74,6 +76,12 @@ from wled_mcp.readmodels import as_dict, is_int, read_identity
 from wled_mcp.resources import OperationContext, Resources
 from wled_mcp.server import Operation
 
+# Steps before the first POST, named by a timeout message (ISSUE-117-DEC-001).
+READING: Final = "reading the target"
+SNAPSHOTS: Final = "taking snapshots"
+RECHECK: Final = "rechecking destinations"
+FIRST_CHECK: Final = "checking the first entry"
+
 CatalogId = Annotated[int, Field(strict=True, ge=0, le=MAX_CATALOG_ID)]
 
 IMPORT_RECONCILE: Final = (
@@ -83,6 +91,11 @@ IMPORT_RECONCILE: Final = (
 BLOCKED_RECONCILE: Final = (
     "Adjust the bundle, id_map, effect_map, palette_map or overwrite_ids as listed in "
     "data.plan; nothing was written."
+)
+PREPARATION_RECONCILE: Final = (
+    "Nothing was sent to the device; snapshots already taken are kept. A new call plans "
+    "afresh. For slow snapshot storage raise http.operation_timeout_seconds or overwrite "
+    "fewer entries."
 )
 IMPORT_LIVE_EFFECT: Final = (
     "Each state entry is applied to the lights as it is written, and a playlist entry starts "
@@ -199,10 +212,36 @@ class EntryResult:
 @dataclass
 class Progress:
     results: list[EntryResult] = field(default_factory=list)
-    backup_ids: list[str] = field(default_factory=list)
-    backup_warnings: list[str] = field(default_factory=list)
+    # The first context's own list: it also holds a snapshot that finished while the
+    # outer scope expired.
+    records: list[BackupRecord] = field(default_factory=list)
     dispatched: bool = False
     stop_error: DomainError | None = None
+    step: str | None = None  # None until the device lock is held
+    bound: float = 0.0  # time bound of that step in seconds
+    occupied: int = 0  # snapshots this import has to take
+
+    @property
+    def backup_ids(self) -> list[str]:
+        return [record.backup_id for record in self.records]
+
+    @property
+    def backup_warnings(self) -> list[str]:
+        return [warning for record in self.records for warning in record.warnings]
+
+
+def _preparation_timeout(progress: Progress, failure: ClientFailure) -> ClientFailure:
+    """A timeout before the first POST, naming the step, its bound and the cause."""
+    step = progress.step
+    if step == SNAPSHOTS:
+        step = f"{step} ({len(progress.records)} of {progress.occupied} taken)"
+    return ClientFailure(
+        "TIMEOUT",
+        f"The import timed out while {step}, before the first write; nothing was sent. "
+        f"Time bound of this step: {progress.bound:g} s. Cause: {failure.error.message}",
+        retryable=failure.error.read_retryable,
+        reconciliation=PREPARATION_RECONCILE,
+    )
 
 
 def _destination_unchanged(store: PresetStore, planned: PlannedEntry) -> None:
@@ -228,7 +267,7 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
 
     @asynccontextmanager
     async def locked(device: Device, seconds: float) -> AsyncIterator[None]:
-        """The device lock for one import, bounded by its overall deadline."""
+        """The device lock for one import, bounded by its longest overall deadline."""
         try:
             with anyio.fail_after(seconds):
                 async with resources.locks[device.id]:
@@ -500,17 +539,21 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
         for planned in order:
             if planned.existing is not None:
                 assert planned.destination is not None
+                progress.step = SNAPSHOTS
+                # No new snapshot after the preparation bound; a running one is shielded.
+                context.deadline.remaining()
                 record = await context.backup_preset(
                     planned.destination, planned.existing, firmware
                 )
                 # A later snapshot of this import must not prune an earlier one.
                 context.protected_backups.add(record.backup_id)
-                progress.backup_ids.append(record.backup_id)
-                progress.backup_warnings.extend(record.warnings)
+        progress.step = RECHECK
         fresh = parse_store(as_dict(await context.read(Endpoint.PRESETS)))
         fresh.require_wellformed()
         for planned in order:
             _destination_unchanged(fresh, planned)
+        # The first entry's own check still precedes POST 1, in its per-write window.
+        progress.step, progress.bound = FIRST_CHECK, per_write
         for result in progress.results:
             entry_deadline = Deadline(min(overall.expires, anyio.current_time() + per_write))
             try:
@@ -518,6 +561,8 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
             except ClientFailure as failure:
                 if result.status == "not_attempted":
                     result.reason = failure.error.message
+                    if failure.error.code == "TIMEOUT" and not progress.dispatched:
+                        failure = _preparation_timeout(progress, failure)
                     progress.stop_error = failure.error
                     return
                 raise
@@ -639,18 +684,20 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
         )
         per_write = resources.config.http.operation_timeout_seconds
         writes = sum(1 for entry in bundle.entries if entry.type in WRITABLE_TYPES)
-        # One overall deadline from the per-write baseline: planning and snapshots, the
-        # recheck and every entry's write and verification.
-        overall_seconds = per_write * (writes + 2)
+        # Time bounds from the moment the device lock is held (ISSUE-117-DEC-001): target
+        # reads one per-write window; all preparation two plus one per snapshot; overall the
+        # preparation bound plus one per write. The lock scope starts before any device I/O,
+        # so it counts the most snapshots this request allows.
+        locked_seconds = per_write * (writes + 2 + min(len(mappings.overwrite), writes)) + 1.0
         progress = Progress()
         plan: ImportPlan | None = None
         warnings: list[str] = []
         try:
-            async with locked(device, overall_seconds + 1.0):
-                overall = Deadline.after(overall_seconds)
-                context = context_for(
-                    device, Deadline(min(overall.expires, anyio.current_time() + per_write))
-                )
+            async with locked(device, locked_seconds):
+                start = anyio.current_time()
+                context = context_for(device, Deadline(start + per_write))
+                progress.records = context.backup_records
+                progress.step, progress.bound = READING, per_write
                 target, firmware = await read_target(context, bundle)
                 plan = plan_import(bundle, target, mappings)
                 preview = plan_data(plan, bundle, target)
@@ -685,14 +732,24 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
                         warnings=plan.all_warnings(),
                     )
                 progress.results = [EntryResult(planned) for planned in plan.write_order()]
+                progress.occupied = sum(
+                    1 for result in progress.results if result.planned.existing is not None
+                )
+                progress.bound = per_write * (progress.occupied + 2)
+                context.deadline = Deadline(start + progress.bound)
+                overall = Deadline(start + progress.bound + per_write * writes)
                 await execute(device, context, plan, firmware, progress, overall, per_write)
         except ClientFailure as failure:
             if plan is None or not progress.dispatched:
+                if failure.error.code == "TIMEOUT" and progress.step is not None:
+                    failure = _preparation_timeout(progress, failure)
                 return _failed(
                     name,
                     device_id,
                     failure,
-                    data={"backup_ids": list(progress.backup_ids)} if progress.backup_ids else {},
+                    data={"backup_ids": list[JsonValue](progress.backup_ids)}
+                    if progress.records
+                    else {},
                     warnings=progress.backup_warnings,
                 )
             # The overall deadline expired after a dispatch: an in-flight entry stays
@@ -705,7 +762,9 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
                     name,
                     device_id,
                     ClientFailure("VALIDATION_ERROR", "Import preparation failed."),
-                    data={"backup_ids": list(progress.backup_ids)} if progress.backup_ids else {},
+                    data={"backup_ids": list[JsonValue](progress.backup_ids)}
+                    if progress.records
+                    else {},
                 )
             warnings.append("The import stopped unexpectedly after a write.")
         assert plan is not None

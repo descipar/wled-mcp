@@ -8,6 +8,7 @@ catalogs explicitly. Each import write uses the v16.0.1 single-entry routes mode
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import logging
@@ -492,7 +493,7 @@ async def test_unreadable_kth_write_stops_the_import_without_any_resend(tmp_path
         if len(desk.posts) < 2:
             return None
         # The readback stays unreadable until the entry's deadline: advance the controlled
-        # clock past the 1 s per-write window (but not the 5 s overall one), without waiting.
+        # clock past the 1 s per-write window (but not the 8 s overall one), without waiting.
         clock.offset = 2.0
         return httpx.ConnectError("synthetic")
 
@@ -791,3 +792,148 @@ def test_unknown_bundle_key_diagnostic_does_not_echo_sensitive_input():
         parse_bundle(bundle)
     assert "Unknown bundle key" in caught.value.error.message
     assert marker not in str(caught.value)
+
+
+# ================================================================== #117 preparation bound
+
+W = 4.0  # per-write window below; large enough that real mock I/O never races it
+
+
+def lock_scopes(monkeypatch, expire: float | None = None) -> list[tuple[float, Any]]:
+    """Record every ``fail_after`` scope; ``expire`` makes the one of that length expire."""
+    scopes: list[tuple[float, Any]] = []
+    real = anyio.fail_after
+
+    @contextlib.contextmanager
+    def recording(delay, shield=False):
+        with real(0 if delay == expire else delay, shield) as scope:
+            scopes.append((delay, scope))
+            yield scope
+
+    monkeypatch.setattr(anyio, "fail_after", recording)
+    return scopes
+
+
+async def slow_overwrite(
+    tmp_path, monkeypatch, count: int, snapshot_windows: float, on_snapshot=None, on_post=None
+):
+    """Overwrite ``count`` presets; each snapshot takes that many per-write windows."""
+    clock = freeze_deadline_clock(monkeypatch)
+    ids = list(range(1, count + 1))
+    bundle = bundle_with(*[item(i, state_preset(f"P{i}")) for i in ids])
+    desk = BundleDevice({str(i): state_preset(f"Old {i}") for i in ids})
+    if on_post is not None:
+        desk.on_post = lambda _body: on_post(clock)
+    fleet = fleet_of(desk)
+    async with open_resources(tmp_path, fleet, operation_timeout_seconds=W) as resources:
+        real = resources.backups.backup_preset
+        taken: list[str] = []
+
+        def slow(*args: Any):
+            record = real(*args)
+            taken.append(record.backup_id)
+            clock.offset += snapshot_windows * W
+            if on_snapshot is not None:
+                on_snapshot()
+            return record
+
+        monkeypatch.setattr(resources.backups, "backup_preset", slow)
+        outcome = await call(
+            resources,
+            "wled_import_presets",
+            bundle=bundle,
+            id_map={str(i): i for i in ids},
+            overwrite_ids=ids,
+        )
+    return outcome, fleet, taken
+
+
+def assert_nothing_sent(outcome: Any, fleet: Any, step: str) -> None:
+    assert fleet.post_count() == 0
+    assert outcome.error.code == "TIMEOUT"
+    assert (outcome.application, outcome.verification) == ("not_attempted", "not_requested")
+    assert f"while {step}, before the first write; nothing was sent" in outcome.error.message
+    assert "Nothing was sent" in outcome.error.reconciliation
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("windows", "succeeds"), [(2.9, True), (3.1, False)])
+async def test_preparation_bound_is_one_window_per_snapshot_plus_two(
+    tmp_path, monkeypatch, windows, succeeds
+):
+    outcome, fleet, taken = await slow_overwrite(tmp_path, monkeypatch, 1, windows)
+    if succeeds:
+        assert outcome.ok and outcome.verification == "verified" and fleet.post_count() == 1
+        return
+    assert_nothing_sent(outcome, fleet, "rechecking destinations")
+    assert f"{3 * W:g} s. Cause: Operation deadline expired." in outcome.error.message
+    assert outcome.data["backup_ids"] == taken
+
+
+@pytest.mark.anyio
+async def test_slow_snapshots_scale_the_bound_and_leave_every_write_its_window(
+    tmp_path, monkeypatch
+):
+    def slow_write(clock: Any) -> None:
+        clock.offset += 0.9 * W
+
+    # 4.5 windows of snapshots (bound 5), then 2.7 of writes (overall 8).
+    outcome, fleet, _taken = await slow_overwrite(tmp_path, monkeypatch, 3, 1.5, on_post=slow_write)
+    assert outcome.ok and outcome.verification == "verified" and fleet.post_count() == 3
+    assert [e["status"] for e in outcome.data["entries"]] == ["verified"] * 3
+
+
+@pytest.mark.anyio
+async def test_snapshot_phase_timeout_takes_no_further_snapshot_and_sends_nothing(
+    tmp_path, monkeypatch
+):
+    outcome, fleet, taken = await slow_overwrite(tmp_path, monkeypatch, 3, 5.5)
+    assert_nothing_sent(outcome, fleet, "taking snapshots (1 of 3 taken)")
+    assert len(taken) == 1 and outcome.data["backup_ids"] == taken
+    assert snapshot_files(tmp_path) == [f"{taken[0]}.json"]
+
+
+@pytest.mark.anyio
+async def test_snapshot_finishing_as_the_lock_scope_expires_is_reported(tmp_path, monkeypatch):
+    scopes = lock_scopes(monkeypatch)
+    lock_seconds = W * (1 + 2 + 1) + 1.0  # writes, plus two, plus listed overwrites
+
+    def expire_lock_scope() -> None:  # runs in the snapshot's worker thread
+        scope = next(scope for delay, scope in scopes if delay == lock_seconds)
+        anyio.from_thread.run_sync(setattr, scope, "deadline", 0.0)
+
+    outcome, fleet, taken = await slow_overwrite(
+        tmp_path, monkeypatch, 1, 0.0, on_snapshot=expire_lock_scope
+    )
+    assert_nothing_sent(outcome, fleet, "taking snapshots (1 of 1 taken)")
+    assert len(taken) == 1 and outcome.data["backup_ids"] == taken
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("first_failing_read", "step"), [(1, "reading the target"), (3, "checking the first entry")]
+)
+async def test_read_timeout_before_the_first_post_names_the_step_and_keeps_the_cause(
+    tmp_path, first_failing_read, step
+):
+    desk = BundleDevice()
+    desk.presets_get_failure = lambda count: (
+        httpx.ReadTimeout("synthetic") if count >= first_failing_read else None
+    )
+    outcome, fleet = await import_(tmp_path, desk, load_fixture())
+    assert_nothing_sent(outcome, fleet, step)
+    assert "Cause: Device request for presets timed out." in outcome.error.message
+    assert not outcome.data.get("backup_ids")
+    if step == "checking the first entry":
+        assert outcome.data["entries"][0]["reason"] == "Device request for presets timed out."
+
+
+@pytest.mark.anyio
+async def test_lock_wait_timeout_keeps_the_plain_message(tmp_path, monkeypatch):
+    writes = 3  # the fixture's entries; the default per-write window is 1 s
+    lock_scopes(monkeypatch, expire=1.0 * (writes + 2) + 1.0)
+    outcome, fleet = await import_(tmp_path, BundleDevice(), load_fixture())
+    assert (
+        outcome.error.code == "TIMEOUT" and outcome.error.message == "Operation deadline expired."
+    )
+    assert fleet.post_count() == 0

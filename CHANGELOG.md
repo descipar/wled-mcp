@@ -27,6 +27,11 @@ this file. Fixes are made for the latest release only. See
 
 ### Changed
 
+- **Import preparation bound (#117).** `wled_import_presets` no longer fits the recheck after the snapshots into
+  one `http.operation_timeout_seconds` window: preparation before the first POST gets two windows plus one per
+  snapshot, and the overall deadline grows by one window per snapshot, so the device lock can be held longer. A
+  timeout there now says which step stopped and that nothing was sent. See
+  [presets](docs/contract/presets.md#import-wled_import_presets).
 - mDNS discovery binds one local RFC 1918 address (the configured one, else the OS multicast source address) instead
   of all interfaces; a host whose multicast source address is not private now reports `mdns` `failed` with
   `interface_unavailable` (#222). See [discovery](docs/contract/discovery.md#interface-selection-mdns).
