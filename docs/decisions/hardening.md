@@ -344,7 +344,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
   "empfehlungen sind ok, zu 3 leve open" (English: "recommendations are ok, leave 3 open"), recorded in the
   [issue comment](https://github.com/descipar/wled-mcp/issues/223#issuecomment-8130236515): name the caller's
   own argument only from a known-key allowlist, list the supported protocol versions, never echo unknown input.
-  D1 to D4 below are coordinator technical defaults, not owner statements.
+  D1 to D4 below are coordinator technical defaults, not owner statements. The "3" in the quote is the third item of
+  the coordinator's question list in that session (whether a container release is wanted, #156), not anything in #223.
 - Scope: the unknown `target_map` key, the invalid catalog key of a preset bundle and the HTTP 400 for a bad
   protocol version. No other error site.
 - Decision:
@@ -355,3 +356,29 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
     supported versions. The SDK `data` stays dropped, because its model requires the requested version.
   - D4: no rejected or unknown input appears in these messages or in logs.
 - Affected: [HTTP contract](../TOOL-CONTRACT.md). Supersedes: no recorded decision.
+
+## Issue #220 decisions
+
+Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
+
+### ISSUE-220-DEC-001 — Supported local storage threat model
+
+- ID: ISSUE-220-DEC-001
+- Status: active for issue #220.
+- Authority: coordinator technical default from the work packet; not an owner answer. Based on a read of the source; no
+  race was reproduced.
+- Scope: the threat model for local storage (data directory and inventory file). Documentation only.
+- Decision:
+  - D1: supported is a local file system where the data directory (with subdirectories) and the inventory's directory
+    are writable only by the service user and an administrator, and nobody else can rename or replace a parent.
+    Processes running as the service user or as an administrator are trusted (in stdio mode every process of that user).
+  - D2: any other writer is unsupported. File checks and later operations are separate steps, not a race-free boundary,
+    and stored content is not authenticated.
+  - D3: refusing symbolic links and non-regular files is a defensive check against a static or misplaced entry, not a
+    boundary against concurrent change.
+  - D4: moving, replacing or restoring these directories while the server runs is unsupported. Processes sharing one data
+    directory stay uncoordinated; only inventory writes are locked across processes.
+  - D5: no rewrite to directory-descriptor operations, no new permission check at startup or in `doctor`, no change to
+    lock or mode calls. It would not stop the same writer from replacing content, and Windows lacks the primitives.
+    Revisit only if a deployment with a less trusted writer becomes a requirement.
+- Affected: PRE-04, PRE-06, [SECURITY.md](../../SECURITY.md#practical-limits). Supersedes: no recorded decision.

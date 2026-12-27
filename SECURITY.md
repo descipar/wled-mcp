@@ -42,12 +42,29 @@ areas, not an exhaustive audit or a security guarantee.
   bounded. Announced private hosts are read with one `GET /json/info`
   (`configured_only` narrows this to configured controllers); discovery never enrolls a
   candidate or writes to a device ([contract](docs/contract/discovery.md#interface-selection-mdns)).
-- Keep configuration, token files and the data directory private and operator-owned.
-  Created storage files use 0600 and directories 0700 on POSIX; existing permissions
-  are not repaired and Windows permission semantics differ. Shared storage with a
-  hostile concurrent writer is not supported ([#220](https://github.com/descipar/wled-mcp/issues/220)).
-  Symlinked snapshot files, device directories and the `backups/` root are refused, so the
-  data directory must be a real location (not reached through a link inside it).
+- Keep configuration, token files and the data directory private and operator-owned. The
+  supported case is a local file system where the data directory and the inventory's
+  directory are writable only by the service user and an administrator, and nobody else can
+  rename or replace a parent directory. Processes running as that user are trusted. Any other
+  writer is not supported: checks and later file operations are separate steps, so replacing
+  a directory or file in between can redirect a read, write or delete, and stored content is
+  not authenticated ([decision](docs/decisions/hardening.md#issue-220-dec-001--supported-local-storage-threat-model)).
+- Symbolic links in place of snapshot and definition files, or of the `backups/`, device,
+  `groups/`, `scenes/` and `zones/` directories, are not followed. This catches a misplaced
+  entry; it is no protection against concurrent replacement. The inventory lock file has no
+  such check. The server resolves links in the `--data-dir` and `--config` paths once at
+  startup.
+- Stop the server before moving, replacing or restoring these directories. Processes sharing
+  one data directory are not coordinated; the only lock across processes covers inventory
+  file writes.
+- On POSIX, created storage files use 0600 and directories 0700; existing permissions are not
+  changed or repaired, so check an existing data directory. Linux is supported. On Windows
+  (experimental) file modes are not applied and ACLs are not inspected: Python restricts a
+  directory created with mode 0700 to the current user and administrators, while existing
+  directories and the inventory files keep the access they inherit. There the file link check
+  has no `O_NOFOLLOW` backstop, directory junctions are not detected and are followed, and
+  directories are not synced. macOS is experimental and its storage behavior is not
+  separately validated.
 - Results intentionally carry lighting content, configured names/IDs and discovery
   candidates. Do not put credentials or installation details in names, presets or
   imported content, or paste those results into public reports. Diagnostic redaction

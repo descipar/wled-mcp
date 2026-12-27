@@ -22,7 +22,8 @@ Groups and scenes are local JSON documents in the data directory (ISSUE-17-DEC-0
   be used count toward the item bound.
 - **Directories** are created at the first save, 0700, files 0600 on POSIX. A symlink or non-regular file in place of
   the directory or of a document is never followed; an unwritable data directory is `STORAGE_FAILED` before anything is
-  stored.
+  stored. This does not cover concurrent replacement or Windows directory junctions
+  ([SECURITY.md, Practical limits](../../SECURITY.md#practical-limits)).
 - **Atomic save:** temporary file in the same directory, fsync, readback and re-parse, replace, directory fsync (best
   effort, POSIX). A failure removes the temporary file and keeps the previous document.
 - **Replace and delete:** an existing ID needs `overwrite=true`; the previous document is returned (`data.replaced` /
