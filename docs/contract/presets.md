@@ -165,11 +165,14 @@ included. There is no in-plugin confirmation and no configuration key.
   snapshots of an import, save, store or delete), an explicit `backup_id` among them and every `preset_id` or all
   selector is refused whole with `PRESET_CONFLICT`, dry run included; retry after that call. This is checked before
   waiting for the lock. A call that has not yet taken or registered a snapshot holds nothing: the deletion waits for the
-  lock and then lists what exists. A deletion that runs before a queued restore of the same snapshot ends that restore
-  in `PRESET_NOT_FOUND` with nothing sent.
+  lock and then lists what exists. So a bulk delete (`preset_id` or all) sent during a write call before that call has
+  taken its first snapshot is not refused but queued, and afterwards also removes the matching snapshots of that call:
+  the only prior copy of a just-overwritten or deleted preset can be lost. A deletion that runs before a queued restore
+  of the same snapshot ends that restore in `PRESET_NOT_FOUND` with nothing sent.
 - **Result:** `data.removed` (items `backup_id`, `preset_id`, `created_at`, `name`, newest first), `removed_count`,
   `remaining_count` (valid snapshots still stored), `invalid_count` and the listing warnings; `application=not_attempted`,
-  `verification=not_requested` (no device write).
+  `verification=not_requested` (no device write). After a partial directory scan `remaining_count` counts only the
+  scanned snapshots, so more can still be stored.
 - **Dry run:** the same resolution and refusals; `data.would_remove`, `removed_count=0`, nothing unlinked. A preview of
   that moment, not a reservation.
 - **Partial failure:** the remaining files are still processed. `ok=false`, `STORAGE_FAILED`, `data.failed` (IDs);

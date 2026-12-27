@@ -69,6 +69,18 @@ The shortest path needs no inventory file and no data directory: the server serv
 
 Without `--controller-address` and without `--config` the server starts with an empty inventory and prints one advisory on stderr; `wled_add_device` with `persist=false` then adds controllers for this run only ([agent-driven path](#agent-driven-path-milestone-m8)). Without a file there is no inventory to write: `wled_set_discovery_ranges` and `wled_add_device` with the default `persist=true` answer `STORAGE_FAILED` with `data.reason` `no_inventory_file`, and discovery runs mDNS only. The data directory (snapshots, groups, scenes) defaults to a per-user directory the server creates (Linux `$XDG_DATA_HOME/wled-mcp` or `~/.local/share/wled-mcp`, macOS `~/Library/Application Support/wled-mcp`, Windows `%LOCALAPPDATA%\wled-mcp`); pass `--data-dir <absolute path of an existing directory>` to choose another. An IP address reassigned to another controller keeps the old ID and so its snapshots, groups and scenes.
 
+## Quickstart: Codex (`codex mcp add`)
+
+Codex can register the stdio server with one command, without editing its `config.toml` by hand. Replace `<version>` with a release after 0.5.0; `<controller-address>` is as in the [address-only start](#quickstart-address-only-start-stdio):
+
+```text
+codex mcp add wled-mcp -- uvx --isolated --python 3.13 --from wled-mcp==<version> wled-mcp --transport stdio --controller-address <controller-address>
+```
+
+- To use an [inventory file](#inventory) instead, replace `--controller-address <controller-address>` with `--config <absolute path to devices.toml> --data-dir <absolute path of an existing directory>`.
+- The first start downloads Python and dependencies and can exceed the Codex startup timeout; in that case raise `startup_timeout_sec` under `[mcp_servers.wled-mcp]` in `config.toml`.
+- The project has not tested this with a Codex client and gives no warranty for it; the command follows the [Codex MCP documentation](https://learn.chatgpt.com/docs/extend/mcp.md) as read on 2026-12-27. The project provides no Codex plugin ([ISSUE-244-DEC-001](decisions/m7-m8.md#issue-244-dec-001--no-codex-plugin-document-codex-mcp-add)).
+
 ## Quickstart: Streamable HTTP service
 
 Needs Docker with Docker Compose. The service is its own Compose project; the MCP host connects over a private Docker network and no host port is published.
