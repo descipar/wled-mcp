@@ -295,3 +295,39 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-07.
   directions. A PR that adds a tool adds it there with its class.
 - Conditions: until a later decision; #20 adds `wled_get_service_status` and enforces profiles.
 - Affected: #98; #17-#20 packets. Supersedes / superseded by: none.
+
+## Issue #117 decisions
+
+Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
+
+### ISSUE-117-DEC-001 — Time bounds of the bundle import before the first write
+
+- ID: ISSUE-117-DEC-001
+- Status: active for issue #117.
+- Authority: coordinator technical defaults from the work packet; not a human decision. No hardware
+  observation.
+- Scope: the time bounds of `wled_import_presets`. Not the single-preset tools, export or restore.
+- Notation: `W` = `http.operation_timeout_seconds`, `n` = entries to write, `s` = planned entries with an
+  occupied destination (one snapshot each), `start` = the moment the device lock is held.
+- Decision:
+  - D1: target reads keep the `start + W` deadline; dry run and blocked plan are unchanged.
+  - D2: preparation is bounded by `start + W * (s + 2)`, set after planning; it covers snapshots and recheck.
+    With `s = 0` the recheck therefore has `start + 2W` (before: `start + W`).
+  - D3: overall `start + W * (n + s + 2)`; entry windows stay `min(overall, now + W)`. For `s = 0` the
+    overall deadline and the entry windows are as before.
+  - D4: the lock scope is `W * (n + 2 + min(number of overwrite_ids, n)) + 1.0` seconds: known before any
+    device I/O and never shorter than D3. It includes the lock wait, as before.
+  - D5: the preparation deadline is checked before each snapshot; the recheck read checks it itself. A
+    running snapshot is never interrupted and may overrun the bound.
+  - D6: a `TIMEOUT` after the lock is held and before the first POST names the step (reading the target;
+    taking snapshots, `k` of `s` taken; rechecking destinations; checking the first entry), "nothing was
+    sent", the bound of that step in seconds and the original cause. Lock-wait timeouts keep their message.
+    The first entry's own pre-POST check runs in its per-write window, so its bound is `W`.
+  - D7: that failure keeps code `TIMEOUT`, `not_attempted`, `not_requested`; reconciliation: nothing sent,
+    snapshots kept, a new call plans afresh, raise the timeout or overwrite fewer entries. `data.backup_ids`
+    lists every completed snapshot, also one finishing as the lock scope expires. No new error code or
+    configuration key.
+- Consequence: with `s = n = 50` and `W = 10` the worst case rises from 520 s to 1020 s (lock scope 521 s to
+  1021 s) with the device lock held; an MCP client may give up earlier. Writes stay individually bounded.
+- Affected: REL-01, R18-IMP-08, [presets contract](../contract/presets.md#import-wled_import_presets).
+  Supersedes: no recorded decision.

@@ -783,6 +783,8 @@ delegated decision (not a human decision). Details are in the linked files.
   2026-11-30) and [ISSUE-307-DEC-002](decisions/m7-m8.md) (its design details, owner-confirmed).
 - Backlog: [ISSUE-287-DEC-001](decisions/m7-m8.md) (discovery interface selection, host-name entries and
   configured-only run; coordinator defaults, not an owner decision).
+- Backlog: [ISSUE-117-DEC-001](decisions/hardening.md) (time bounds of the bundle import before the first
+  write; coordinator defaults, not an owner decision).
 - M10: [ISSUE-239-DEC-001](decisions/m10.md) (state extras API shape and conservative rules;
   coordinator-accepted technical defaults, not an owner decision);
   [ISSUE-239-DEC-003](decisions/m10.md) (owner, reject a nightlight whose target equals the current brightness);
