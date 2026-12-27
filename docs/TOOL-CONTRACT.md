@@ -682,6 +682,7 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [effect-metadata](contract/effect-metadata.md): fxdata parsing and effect catalog filters (#148).
 - [effect-search](contract/effect-search.md): `wled_search_effects` and its property catalog (#31).
 - [explain](contract/explain.md): `wled_explain_lighting`, evidence allowlist, cause codes (#30).
+- [firmware-review](contract/firmware-review.md): WLED 16.1.0 compatibility review and flashing coverage, planned, not implemented (#334).
 - [zones](contract/zones.md): named lighting zones and the existing-segments policy (#27).
 - [groups-scenes](contract/groups-scenes.md): device groups, scenes, plan, apply and sharing (#17).
 - [per-endpoint-tool-sets](contract/per-endpoint-tool-sets.md): accepted target design, not implemented and not scheduled in M9 (#237).
@@ -698,3 +699,4 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [signals](contract/signals.md): temporary signals, owned fields, conflict rule, shutdown behavior (#28).
 - [state-extras](contract/state-extras.md): nightlight, default transition and playlist advance in `wled_set_state` (#239).
 - [versioning](contract/versioning.md): version source, build identity, contract and schema evolution, migration notes (#21, #70).
+- [write-warnings](contract/write-warnings.md): boot preset delete and UDP sync send warnings, planned, not implemented (#335).
