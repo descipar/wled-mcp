@@ -229,15 +229,15 @@ reference them, the catalogs, and plans every entry.
 
 Time bounds ([ISSUE-117-DEC-001](../decisions/hardening.md)), with `W` the per-write operation timeout
 (`http.operation_timeout_seconds`), `n` the entries to write and `s` the snapshots to take (entries with an occupied
-destination), all counted from the moment the device lock is held:
+destination). Unless stated otherwise they are counted from the moment the device lock is held:
 
 - Target reads: `W`. A dry run and a blocked plan need nothing more.
 - Preparation before the first POST (the reads above, planning, snapshots and the recheck): `W * (s + 2)`. No snapshot
   starts after this bound. A running snapshot is never interrupted, so it may overrun the bound.
 - Overall: `W * (n + s + 2)`. Each entry's write and verification has at most `W`, so a slow preparation does not
   shorten the write windows.
-- The device lock is held for at most `W * (n + 2 + min(number of overwrite_ids, n)) + 1` seconds, including the wait
-  for the lock. With `W` = 10 and 50 overwritten entries that is up to 1021 seconds; an MCP client may give up earlier.
+- The lock scope, including the wait for the lock, is bounded at `W * (n + 2 + min(number of overwrite_ids, n)) + 1`
+  seconds; only a running snapshot, which is never interrupted, can overrun it. With `W` = 10 and 50 overwritten entries that is up to 1021 seconds; an MCP client may give up earlier.
 
 Planning rules:
 

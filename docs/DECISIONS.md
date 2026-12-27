@@ -96,7 +96,7 @@ and handed off/committed through the current branch and PR workflow.
 | DEC-040 | Project / roadmap | The M8 release is published as 0.4.1; the owner counts it as satisfying DEC-030 item 1 for M8 (no waiver). Applies to this release only, not a rule for patch numbers. | Confirmed owner answer, main session, 2026-11-21; see [DEC-040](#dec-040--release-041-counts-as-the-dec-030-release-for-m8) |
 | DEC-041 | Workflow / parallelism | When the owner commissions a milestone or several issues at once, the coordinator derives the parallel plan itself (dependency/hotspot analysis, at most two implementation tracks in isolated worktrees, serial where coupled) and starts it without asking back. Owner gates and per-PR safety rules are unchanged. | Owner request, main session, 2026-11-26; see [DEC-041](#dec-041--coordinator-plans-and-starts-parallel-issue-batches) |
 | DEC-042 | Project / roadmap | Milestone M10 is closed without its own minor release: the owner waives DEC-030 item 1 for M10. Its work (#238, #239) ships with the next minor release and stays under Unreleased in the changelog until then; the README marks it "not yet released". Applies to M10 only. | Confirmed owner statement relayed by the coordinator, 2026-12-11; see [DEC-042](#dec-042--m10-closes-without-its-own-release) |
-| DEC-043 | Workflow / Backlog run of 2026-12-27 | Standing merge approval for the Backlog run commissioned on 2026-12-27: a pull request of that run with a current-head review PASS and green CI is merged without a per-PR question. Device writes and hardware use, deployment, publication, visibility, secret and ruleset changes and open decisions keep their own gates. It ends with that run. | Owner statement, main session, 2026-12-27; see [DEC-043](#dec-043--standing-merge-approval-for-one-backlog-run) |
+| DEC-043 | Workflow / Backlog run of 2026-12-27 | Standing merge approval for the Backlog run commissioned on 2026-12-27: a pull request of that run with a current-head review PASS and green CI is merged without a per-PR question. Device writes and hardware use, deployment, publication, visibility, secret and ruleset changes and open decisions keep their own gates. It includes pull requests that change code writing to devices. It ends with that run. | Owner statement, main session, 2026-12-27; see [DEC-043](#dec-043--standing-merge-approval-for-one-backlog-run) |
 
 These seed entries restate decisions already present in the current project
 discussion/rules; they do not claim a separate human GitHub approval comment.
@@ -579,6 +579,10 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
   its issue and packet. The merge is pinned with `--match-head-commit`; the owner bypass
   (`--admin`) is used only when the missing approving review is the sole reason for refusal. Each
   merge is reported.
+- Device-writing code: asked whether the approval covers a pull request that changes code writing
+  to devices (raised for #117), the owner chose on 2026-12-27 "Ja, und allgemein so" (English:
+  "yes, and generally so"): such pull requests of this run are covered. Running anything against a
+  real device stays a separate authorization.
 - Scope: the issues open in the Backlog milestone when the run was commissioned (#117, #138,
   #156, #220, #222, #223, #244, #264, #265, #287, #300, #312, #330) and the Windows follow-up
   #333 filed during the run. #156 is skipped on the owner's answer. No other work.
