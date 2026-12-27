@@ -589,6 +589,11 @@ def export_scene(scene: Scene, *, include_targets: bool, tokens: Sequence[str]) 
     return Scene(scene.id, scene.name, scene.description, targets, names)
 
 
+# The server-generated placeholders of a shareable export: the only unknown ``target_map``
+# keys that an error message may name.
+EXPORT_PLACEHOLDERS: Final = frozenset(f"t{number}" for number in range(1, MAX_TARGETS + 1))
+
+
 @dataclass(frozen=True)
 class TargetMapping:
     kind: TargetKind
@@ -609,7 +614,8 @@ def apply_target_map(
         raise invalid(f"Placeholder {unmapped[0]!r} has no entry in target_map.")
     unknown = sorted(name for name in target_map if name not in scene.placeholders)
     if unknown:
-        raise invalid(f"target_map names {echo(unknown[0])}, which is not a placeholder.")
+        named = echo(unknown[0], EXPORT_PLACEHOLDERS)
+        raise invalid(f"target_map names {named}, which is not a placeholder.")
     targets: list[SceneTarget] = []
     for target in scene.targets:
         mapping = target_map[target.ref]

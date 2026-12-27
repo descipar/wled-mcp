@@ -21,6 +21,8 @@ from typing import Any
 import uvicorn
 from mcp.server.lowlevel import Server
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types.jsonrpc import UNSUPPORTED_PROTOCOL_VERSION
+from mcp.types.version import HANDSHAKE_PROTOCOL_VERSIONS, MODERN_PROTOCOL_VERSIONS
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -30,6 +32,11 @@ logger = logging.getLogger(__name__)
 
 MAX_REQUEST_BODY_BYTES = 262144
 MAX_CONCURRENCY = 128
+_PROTOCOL_VERSIONS = (*HANDSHAKE_PROTOCOL_VERSIONS, *MODERN_PROTOCOL_VERSIONS)
+# Fixed text: it lists what the server supports and never what the peer sent.
+_VERSION_REJECTED = (
+    f"HTTP request rejected. Supported MCP protocol versions: {', '.join(_PROTOCOL_VERSIONS)}."
+)
 _HANDLED_SIGNALS = tuple(
     sig
     for sig in (
@@ -77,6 +84,9 @@ class AccessGuard:
             return
         # SDK validation errors can include raw peer input. Only HTTP errors are
         # buffered, with a hard cap; successful MCP responses pass through unchanged.
+        unsupported_header = any(
+            value not in _PROTOCOL_VERSIONS for value in _headers(scope, b"mcp-protocol-version")
+        )
         error_status: int | None = None
         error_body = bytearray()
         overflow = False
@@ -93,7 +103,11 @@ class AccessGuard:
                     overflow = True
                 if not message.get("more_body", False):
                     response = JSONResponse(
-                        self._safe_error(b"" if overflow else bytes(error_body)),
+                        self._safe_error(
+                            b"" if overflow else bytes(error_body),
+                            error_status,
+                            unsupported_header,
+                        ),
                         status_code=error_status,
                         headers={"Cache-Control": "no-store"},
                     )
@@ -104,7 +118,7 @@ class AccessGuard:
         await self.app(self._normalized(scope), receive, safe_send)
 
     @staticmethod
-    def _safe_error(raw: bytes) -> dict[str, Any]:
+    def _safe_error(raw: bytes, status: int, unsupported_header: bool) -> dict[str, Any]:
         # Preserve protocol codes and request IDs for MCP clients. Messages supplied
         # by this server are fixed or contain only a generated correlation ID.
         safe: dict[str, Any] = {
@@ -129,7 +143,11 @@ class AccessGuard:
             ):
                 safe["error"]["message"] = message
         except (ValueError, TypeError, KeyError, RecursionError):
-            return safe
+            pass
+        if status == 400 and (
+            unsupported_header or safe["error"]["code"] == UNSUPPORTED_PROTOCOL_VERSION
+        ):
+            safe["error"]["message"] = _VERSION_REJECTED
         return safe
 
     def _check(self, scope: Scope) -> tuple[int, str, list[tuple[bytes, bytes]]] | None:

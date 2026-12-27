@@ -30,6 +30,9 @@ this file. Fixes are made for the latest release only. See
 
 ### Changed
 
+- **More helpful rejections without echoing input (#223).** An HTTP 400 for a bad MCP protocol version lists the
+  supported versions; an unknown `target_map` key is named if it is a generated placeholder (`t1` to `t16`); an
+  invalid catalog key in a preset bundle is located by its position. No other input is repeated.
 - **Registry entry offers the address start (#312).** `server.json` no longer carries package arguments; it offers
   three optional environment variables instead: `WLED_MCP_CONTROLLER_ADDRESS`, `WLED_MCP_CONFIG` and
   `WLED_MCP_DATA_DIR`. Set either the address, or the inventory file together with the data directory; setting

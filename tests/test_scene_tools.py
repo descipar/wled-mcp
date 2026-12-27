@@ -7,6 +7,7 @@ asserts that no device POST was sent.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -499,6 +500,25 @@ async def test_target_map_failures_write_nothing_all_or_nothing(tmp_path):
             await save_scene(resources, shared, target_map={"t1": {"device": "a", "group": "b"}})
         with pytest.raises(ValidationError):
             await save_scene(resources, shared, target_map={"t1": {}})
+
+
+@pytest.mark.anyio
+async def test_an_unknown_target_map_key_is_named_only_if_server_generated(tmp_path, caplog):
+    caplog.set_level(logging.DEBUG)
+    async with open_fleet(tmp_path, three()) as resources:
+        await stored_group(resources, "shelf", ("shelf_left", [0]), ("shelf_right", [0]))
+        await stored_scene(resources, canonical_scene())
+        shared = (
+            await call(resources, "wled_list_scenes", scene_id="evening", shareable=True)
+        ).data["document"]
+        await call(resources, "wled_delete_scene", scene_id="evening")
+        good = {"t1": {"device": "desk"}, "t2": {"group": "shelf"}}
+        named = await save_scene(resources, shared, target_map={**good, "t3": good["t1"]})
+        assert "target_map names 't3'" in error_of(named)["message"]
+        for name in ("sentinel-secret-223", "t17", "t01"):
+            hidden = await save_scene(resources, shared, target_map={**good, name: good["t1"]})
+            assert "target_map names '<redacted>'" in error_of(hidden)["message"]
+            assert name not in hidden.model_dump_json() and name not in caplog.text
 
 
 # ===================================================================== plan (AC-17-04, -05)

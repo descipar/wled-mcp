@@ -239,6 +239,22 @@ def test_parser_rejects_invalid_bundles_naming_the_problem(mutate, fragment):
         assert fragment in raised.value.error.message
 
 
+@pytest.mark.parametrize("catalog", ["effects", "palettes"])
+def test_an_invalid_catalog_key_is_located_by_position_and_never_echoed(catalog, caplog):
+    caplog.set_level(logging.DEBUG)
+    sentinel = "sentinel-secret-223"
+    bundle = load_fixture()
+    bundle["catalog"][catalog] = {"0": "Solid", sentinel: "Name"}
+    for form in (bundle, text_of(bundle)):
+        with pytest.raises(ClientFailure) as raised:
+            parse_bundle(form)
+        assert raised.value.error.message == (
+            f"'catalog.{catalog}' entry 2: key '<redacted>' is not a catalog ID 0-65535."
+        )
+        assert sentinel not in raised.value.error.model_dump_json()
+    assert sentinel not in caplog.text
+
+
 @pytest.mark.parametrize(
     "text",
     [

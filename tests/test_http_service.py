@@ -34,6 +34,7 @@ from tests.http_support import (
 )
 from tests.tool_contract import expected_names
 from wled_mcp import resources as resources_module
+from wled_mcp.http_service import AccessGuard
 from wled_mcp.models import Outcome
 from wled_mcp.server import Operation
 
@@ -630,6 +631,53 @@ async def test_protocol_validation_errors_do_not_echo_peer_input(tmp_path, moder
         assert marker not in response.text and marker not in caplog.text
         assert response.json()["error"]["message"] == "HTTP request rejected."
         assert run.router.calls == [] and run.executions == []
+
+
+VERSION_REJECTED = (
+    "HTTP request rejected. Supported MCP protocol versions: "
+    "2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28."
+)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("with_meta", "code"), [(True, -32022), (False, -32602)])
+async def test_a_bad_protocol_version_lists_the_supported_ones_without_echo(
+    tmp_path, with_meta, code, caplog
+):
+    caplog.set_level(logging.DEBUG)
+    sentinel = "sentinel-secret-223"
+    body, headers = modern_call("wled_get_state", {"device_id": "desk"})
+    headers["MCP-Protocol-Version"] = sentinel
+    if with_meta:
+        body["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] = sentinel
+    else:
+        del body["params"]["_meta"]
+    async with running_service(tmp_path) as run:
+        async with run.raw(headers={**run.headers, **MCP_HEADERS}) as http:
+            response = await http.post("/mcp", json=body, headers=headers)
+            unauthenticated = await http.post(
+                "/mcp", json=body, headers={**headers, "Authorization": "Bearer wrong"}
+            )
+        assert response.status_code == 400
+        assert response.json() == {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "error": {"code": code, "message": VERSION_REJECTED},
+        }
+        assert sentinel not in str(response.headers) and sentinel not in caplog.text
+        assert unauthenticated.status_code == 401
+        assert unauthenticated.json() == {"error": "unauthorized"}
+        assert run.router.calls == [] and run.executions == []
+
+
+def test_the_version_list_is_added_only_to_a_400_about_the_version():
+    def message(code: int, status: int, unsupported_header: bool = False) -> str:
+        raw = json.dumps({"id": 1, "error": {"code": code, "message": "peer text"}}).encode()
+        return AccessGuard._safe_error(raw, status, unsupported_header)["error"]["message"]
+
+    assert message(-32022, 400) == VERSION_REJECTED
+    assert message(-32600, 400) == "HTTP request rejected."
+    assert message(-32022, 413, True) == "HTTP request rejected."
 
 
 @pytest.mark.anyio

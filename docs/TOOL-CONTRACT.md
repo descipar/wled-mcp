@@ -661,7 +661,10 @@ background jobs or server-initiated streams. Accepted notifications get 202; req
 method (GET, DELETE, PUT, PATCH, OPTIONS, HEAD) returns 405 with `Allow: POST` after the access checks. A stale
 `Mcp-Session-Id` is ignored and none is issued. Request bodies are limited to 256 KiB (413, SDK); the unauthenticated
 peer's body is never read. Invalid protocol versions, media types/methods use SDK transport/protocol errors rather than
-tool envelopes. #3 locks a compatible SDK; #14 proves actual SDK client behavior ([decisions](decisions/stage-1.md)).
+tool envelopes. Error bodies never repeat peer input: status, JSON-RPC code and request ID are kept, SDK message and
+`data` are replaced by `HTTP request rejected.`. A 400 with code -32022, or with an `MCP-Protocol-Version` header that
+is not a supported version, says `HTTP request rejected. Supported MCP protocol versions: <list>.`, comma-separated,
+oldest to newest, taken from the locked SDK. #3 locks a compatible SDK; #14 proves actual SDK client behavior ([decisions](decisions/stage-1.md)).
 
 All clients share inventory, one async WLED client, caches, snapshot store and per-device locks for process lifetime.
 Disconnect is not cancellation: bounded verification continues after dispatch where possible, locks are released

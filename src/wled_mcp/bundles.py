@@ -239,9 +239,12 @@ def _parse_names(value: object, where: str) -> dict[int, str]:
     if not isinstance(value, dict):
         raise _bad(f"'{where}' must be an object of ID to name.")
     names: dict[int, str] = {}
-    for key, name in value.items():
+    for position, (key, name) in enumerate(value.items(), start=1):
         if not CANONICAL_ID_RE.match(key) or int(key) > MAX_CATALOG_ID:
-            raise _bad(f"'{where}' key {_echo(key)} is not a catalog ID 0-{MAX_CATALOG_ID}.")
+            raise _bad(
+                f"'{where}' entry {position}: key {_echo(key)} is not a catalog ID "
+                f"0-{MAX_CATALOG_ID}."
+            )
         if not isinstance(name, str) or not 0 < len(name) <= MAX_TEXT:
             raise _bad(f"'{where}' names must be nonempty strings.")
         names[int(key)] = name

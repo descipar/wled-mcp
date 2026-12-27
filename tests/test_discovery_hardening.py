@@ -253,6 +253,24 @@ def test_a_hanging_resolver_is_cut_off_and_counts_as_unresolved():
     assert statuses(result) == {"10.0.2.21": ("address_changed", "shelf")}
 
 
+def test_a_resolver_answer_after_the_bound_counts_as_unresolved(monkeypatch):
+    now = [0.0]
+    workers: list[threading.Thread] = []
+    started = threading.Event()
+    monkeypatch.setattr(discovery_engine, "monotonic", lambda: now[0])
+
+    def late(host: str) -> list[str]:
+        workers.append(threading.current_thread())
+        started.set()
+        now[0] = 10.0  # the answer arrives after the bound
+        return ["10.0.2.21"]
+
+    collect = discovery_engine._start_name_lookup([NAMED], late, 1.5)
+    assert started.wait(5)
+    workers[0].join(5)  # the answer is queued before it is collected
+    assert collect() == {}
+
+
 class RealTimeSocket(FakeSocket):
     """Waits in real time, so that the engine's clock and the resolver bound share a time."""
 

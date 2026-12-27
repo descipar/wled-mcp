@@ -593,7 +593,12 @@ def test_target_map_is_all_or_nothing_and_validated():
         return caught.value.error.message
 
     assert "'t2' has no entry" in attempt({"t1": MAPPING["t1"]})
-    assert "not a placeholder" in attempt({**MAPPING, "t3": MAPPING["t1"]})
+    extra = attempt({**MAPPING, "t3": MAPPING["t1"]})
+    assert extra == "target_map names 't3', which is not a placeholder."
+    assert "'t16'" in attempt({**MAPPING, "t16": MAPPING["t1"]})
+    for name in ("sentinel-secret-223", "t17", "t01", "t0"):
+        message = attempt({**MAPPING, name: MAPPING["t1"]})
+        assert message == "target_map names '<redacted>', which is not a placeholder."
     assert "stands for a device" in attempt({**MAPPING, "t1": TargetMapping("group", "shelf")})
     assert "which is not configured" in attempt(MAPPING, devices=())
     assert "not a stored group" in attempt(MAPPING, groups=())

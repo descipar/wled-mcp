@@ -212,6 +212,25 @@ def test_symlinked_file_and_directory_never_followed(tmp_path):
     assert list(elsewhere.iterdir()) == []
 
 
+def test_delete_unlinks_nothing_but_a_regular_file(tmp_path, monkeypatch):
+    # The entry reports a FIFO, which ``unlink`` alone would remove; no host privilege needed.
+    store = make_store(tmp_path)
+    backup_id = store.backup_preset("desk", 5, PRESET, FIRMWARE).backup_id
+    path = store.directory / "desk" / f"{backup_id}.json"
+    real = Path.lstat
+
+    def lstat(target: Path):
+        if target == path:
+            return os.stat_result((stat.S_IFIFO, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        return real(target)
+
+    monkeypatch.setattr(Path, "lstat", lstat)
+    result = store.delete("desk", [backup_id])
+    monkeypatch.undo()
+    assert (result.removed, result.already_absent, result.failed) == ((), (), (backup_id,))
+    assert path.is_file()
+
+
 def test_directory_named_like_snapshot_is_invalid(tmp_path):
     store = make_store(tmp_path)
     (store.directory / "desk" / f"{GOOD_ID}.json").mkdir(parents=True)
