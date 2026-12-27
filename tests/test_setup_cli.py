@@ -287,7 +287,8 @@ def test_failed_replace_leaves_target_and_no_temporary_file(tmp_path, capsys, mo
     code, out, err = add(capsys, config, "lamp", "Example lamp", "http://192.0.2.20")
     assert code == 1 and "left unchanged" in out and "synthetic" not in out + err
     after = snapshot(tmp_path)
-    assert after.pop(".config.toml.lock") == b""  # the lock file is the writer's
+    # The lock file is the writer's; Windows needs one byte in it to lock a range.
+    assert after.pop(".config.toml.lock") == (b"\0" if os.name == "nt" else b"")
     assert after == before
 
 
