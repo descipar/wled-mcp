@@ -166,9 +166,9 @@ included. There is no in-plugin confirmation and no configuration key.
   selector is refused whole with `PRESET_CONFLICT`, dry run included; retry after that call. This is checked before
   waiting for the lock. A call that has not yet taken or registered a snapshot holds nothing: the deletion waits for the
   lock and then lists what exists. So a bulk delete (`preset_id` or all) sent during a write call before that call has
-  taken its first snapshot is not refused but queued, and afterwards also removes the matching snapshots of that call:
-  the only prior copy of a just-overwritten or deleted preset can be lost. A deletion that runs before a queued restore
-  of the same snapshot ends that restore in `PRESET_NOT_FOUND` with nothing sent.
+  taken or registered its first snapshot is not refused but queued, and afterwards also removes the matching snapshots
+  of that call: the only prior copy of a just-overwritten or deleted preset can be lost. A deletion that runs before a
+  queued restore of the same snapshot ends that restore in `PRESET_NOT_FOUND` with nothing sent.
 - **Result:** `data.removed` (items `backup_id`, `preset_id`, `created_at`, `name`, newest first), `removed_count`,
   `remaining_count` (valid snapshots still stored), `invalid_count` and the listing warnings; `application=not_attempted`,
   `verification=not_requested` (no device write). After a partial directory scan `remaining_count` counts only the
