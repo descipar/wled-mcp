@@ -582,7 +582,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 - Device-writing code: asked whether the approval covers a pull request that changes code writing
   to devices (raised for #117), the owner chose on 2026-12-27 "Ja, und allgemein so" (English:
   "yes, and generally so"): such pull requests of this run are covered. Running anything against a
-  real device stays a separate authorization.
+  real device stays a separate authorization. For this run it is a bounded exception to the
+  per-PR approval of device-writing changes (DEC-029 item 4, AGENTS.md).
 - Scope: the issues open in the Backlog milestone when the run was commissioned (#117, #138,
   #156, #220, #222, #223, #244, #264, #265, #287, #300, #312, #330) and the Windows follow-up
   #333 filed during the run. #156 is skipped on the owner's answer. No other work.
