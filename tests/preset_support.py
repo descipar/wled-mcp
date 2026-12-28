@@ -241,7 +241,8 @@ class PresetDevice:
                     raise failure
             self._tick("presets")
             if self.raw_presets is not None:
-                return httpx.Response(200, content=self.raw_presets)
+                headers = {"content-type": "application/json"}
+                return httpx.Response(200, content=self.raw_presets, headers=headers)
             return httpx.Response(200, json=copy.deepcopy(self.store))
         if path == "/json/state":
             self._tick("state")

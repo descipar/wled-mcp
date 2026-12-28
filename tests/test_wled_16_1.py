@@ -64,6 +64,7 @@ async def test_activation_over_an_unparsable_preset_file_is_refused_before_any_w
         outcome = await preset_call(resources, "wled_activate_preset", preset_id=5)
     assert not outcome.ok
     assert (outcome.error.code, outcome.application) == ("INVALID_RESPONSE", "not_attempted")
+    assert "invalid JSON" in outcome.error.message
     assert desk.posts == []
 
 
