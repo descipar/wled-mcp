@@ -26,6 +26,7 @@ from typing import Any
 import anyio
 import httpx2 as httpx
 
+from tests.config_support import apply_config, drop_unused_buttons, make_config
 from tests.state_catalog_support import make_info, make_state
 
 Hook = Callable[["PresetDevice"], None]
@@ -42,6 +43,18 @@ class PresetDevice:
         self.state: dict[str, Any] = state if state is not None else make_state()
         self.info: dict[str, Any] = info if info is not None else make_info()
         self.posts: list[dict[str, Any]] = []
+        # The running configuration (issue #348); ``saved_config`` is what a reboot loads.
+        self.config: dict[str, Any] = make_config()
+        self.saved_config: dict[str, Any] = make_config()
+        self.config_posts: list[dict[str, Any]] = []
+        self.config_post_mode = "ok"  # ok | timeout_after_apply | timeout_no_apply | pin_locked
+        self.config_saves = True  # False: a reboot loses the written configuration
+        self.config_mutator: Callable[[dict[str, Any]], None] | None = None
+        self.before_config_get: Hook | None = None
+        self.config_get_failure: Callable[[int], BaseException | None] | None = None
+        self.reboot_requests = 0
+        self.reboot_polls: int | None = 2  # info reads until back; None: it never comes back
+        self._down: int | None = None
         self.get_counts: dict[str, int] = {}
         self.presets_get_headers: list[dict[str, str]] = []
         # Behavior knobs.
@@ -209,11 +222,55 @@ class PresetDevice:
 
     # --------------------------------------------------------------------- HTTP
 
+    def _config_exchange(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            self.get_counts["cfg"] = self.get_counts.get("cfg", 0) + 1
+            if self.before_config_get is not None:
+                self.before_config_get(self)
+            if self.config_get_failure is not None:
+                failure = self.config_get_failure(self.get_counts["cfg"])
+                if failure is not None:
+                    raise failure
+            return httpx.Response(200, json=copy.deepcopy(self.config))
+        body = json.loads(request.content.decode("utf-8"))
+        self.config_posts.append(body)
+        if self.config_post_mode == "pin_locked":
+            return httpx.Response(401, json={"error": 4})
+        if self.config_post_mode != "timeout_no_apply":
+            apply_config(self.config, body)
+            if self.config_mutator is not None:
+                self.config_mutator(self.config)
+            if self.config_saves:
+                self.saved_config = copy.deepcopy(self.config)
+        if self.config_post_mode.startswith("timeout"):
+            raise httpx.ReadTimeout("synthetic")
+        return httpx.Response(200, json={"success": True})
+
+    def _rebooting(self) -> None:
+        """Serve no info while down, then come back with a low uptime and the saved file."""
+        if self._down is None:
+            return
+        if self.reboot_polls is None or self._down < self.reboot_polls:
+            self._down += 1
+            raise httpx.ConnectError("synthetic reboot")
+        self._down = None
+        self.config = copy.deepcopy(self.saved_config)
+        drop_unused_buttons(self.config)
+        self.info["uptime"] = 3
+
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        if path == "/json/cfg":
+            return self._config_exchange(request)
+        if path == "/json/info":
+            self._rebooting()
         if request.method == "POST":
             assert path == "/json/state", path
             body = json.loads(request.content.decode("utf-8"))
+            if body == {"rb": True}:
+                self.reboot_requests += 1
+                self._down = 0
+                return httpx.Response(200, json={"success": True})
             self.posts.append(body)
             if self.on_post is not None:
                 self.on_post(body)

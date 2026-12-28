@@ -27,6 +27,7 @@ class Endpoint(Enum):
     PALX = "/json/palx"
     PRESETS = "/presets.json"
     LIVE = "/json/live"
+    CONFIG = "/json/cfg"
 
     @property
     def label(self) -> str:
@@ -158,6 +159,22 @@ class WLEDClient:
             raise ClientFailure("VALIDATION_ERROR", "Invalid or oversized state request.") from None
         return await self._request(device, Endpoint.STATE, deadline, body)
 
+    async def post_config(self, device: Device, body: bytes, deadline: Deadline) -> JsonValue:
+        """The configuration restore's write (DEC-045); exactly one transport attempt.
+
+        ``body`` is built from the restore allowlist by the caller; no other use.
+        """
+        try:
+            if len(body) > self.settings.max_request_bytes:
+                raise ValueError("Oversized request")
+            parsed: object = json.loads(body.decode("utf-8"))
+            self.encode_payload(parsed)
+        except (ValueError, UnicodeError, RecursionError):
+            raise ClientFailure(
+                "VALIDATION_ERROR", "Invalid or oversized configuration request."
+            ) from None
+        return await self._request(device, Endpoint.CONFIG, deadline, body)
+
     @staticmethod
     def _request_headers(endpoint: Endpoint, body: bytes | None) -> dict[str, str] | None:
         if body is not None:
@@ -249,7 +266,12 @@ class WLEDClient:
                             or type(value.get("m")) is not int
                         ):
                             raise ValueError("Expected palette color page")
-                    elif endpoint in {Endpoint.INFO, Endpoint.STATE, Endpoint.PRESETS}:
+                    elif endpoint in {
+                        Endpoint.INFO,
+                        Endpoint.STATE,
+                        Endpoint.PRESETS,
+                        Endpoint.CONFIG,
+                    }:
                         if not isinstance(value, dict):
                             raise ValueError("Expected object")
                     elif not isinstance(value, list) or not all(

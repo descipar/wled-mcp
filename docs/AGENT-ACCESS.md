@@ -13,7 +13,7 @@ them on the actual installation, and never commit or print a token ([DEPLOYMENT.
 The server enforces the access profile inside the process, identically for stdio and Streamable HTTP
 ([profiles](contract/profiles.md), "Enforcement"). Nothing new has to be built for this page.
 
-- Profile `read-only` registers only the class `read`: 21 of the 45 tools at the time of writing. A write
+- Profile `read-only` registers only the class `read`: 21 of the 46 tools at the time of writing. A write
   tool is absent from `tools/list`, and a direct `tools/call` of its name fails as an unknown tool
   (`-32602`) before any device or file access.
 - Profile `control` is **not** read-only: its class writes live device output (`wled_set_state`,
@@ -56,7 +56,7 @@ wled_list_backups
 wled_discover_devices
 ```
 
-The 24 tools that must be absent (class `control` or `manage`):
+The 25 tools that must be absent (class `control` or `manage`):
 
 ```text agent-write-tools
 wled_set_state
@@ -81,6 +81,7 @@ wled_start_signal
 wled_cancel_signal
 wled_create_backup
 wled_restore_backup_presets
+wled_restore_backup_configuration
 wled_set_discovery_ranges
 wled_add_device
 ```

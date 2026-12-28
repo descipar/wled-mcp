@@ -49,7 +49,7 @@ def problems_for(traceability: str, requirements: str = REQUIREMENTS) -> list[st
 def test_real_matrix_is_complete_and_consistent():
     assert problems_for(MATRIX) == []
     musts = checker.must_ids(REQUIREMENTS)
-    assert len(musts) == 26 and len(set(musts)) == 26
+    assert len(musts) == 30 and len(set(musts)) == 30
     assert set(checker.table_rows(MATRIX, "Requirement")) == set(musts)
     assert set(checker.table_rows(MATRIX, "Scenario")) == {f"T{n:02d}" for n in range(1, 22)}
 
@@ -59,7 +59,7 @@ def test_console_script_reports_success_on_the_real_documents():
         [sys.executable, str(SCRIPT)], capture_output=True, text=True, timeout=60, cwd=ROOT
     )
     assert result.returncode == 0, result.stderr
-    assert "26 Must requirements" in result.stdout
+    assert "30 Must requirements" in result.stdout
 
 
 def test_missing_must_row_fails():

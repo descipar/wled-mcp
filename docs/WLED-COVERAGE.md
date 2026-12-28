@@ -18,26 +18,28 @@ tests. It is not a hardware compatibility claim. Under DEC-020, firmware is in o
 three tiers: tested (hardware evidence), expected (source-reviewed and mock-tested) and
 unknown (no claim). Hardware evidence exists for one RGB controller on WLED 16.0.1
 ([VALIDATION.md](VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)) and 16.1.0
-([record and limits](validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28))
-only; no claim covers other devices or versions.
+([record and limits](validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28));
+backup and restore also had partial runs on two ESP32-C3 controllers with WLED 16.1.0
+([record and limits](validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)). No claim covers other
+devices or versions.
 
 ## Figures
 
 <!-- wled-coverage:start -->
-**WLED coverage: 52 %** (46.5 of 89 features). **Planned-scope coverage: 65 %** (46.5 of 71 features, excluded rows removed).
+**WLED coverage: 59 %** (52.5 of 89 features). **Planned-scope coverage: 70 %** (52.5 of 75 features, excluded rows removed).
 
 | Area | Features | Supported | Partial | Planned | Unplanned | Excluded | Planned scope | WLED overall |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Master state (STATE) | 13 | 6 | 1 | 0 | 6 | 0 | 50 % | 50 % |
 | Segments (SEG) | 25 | 22 | 0 | 0 | 0 | 3 | 100 % | 88 % |
 | Effects and palettes (CAT) | 6 | 4 | 0 | 0 | 1 | 1 | 80 % | 67 % |
-| Presets and playlists (PRESET) | 13 | 8 | 1 | 0 | 3 | 1 | 71 % | 65 % |
+| Presets and playlists (PRESET) | 13 | 8 | 2 | 0 | 2 | 1 | 75 % | 69 % |
 | Information and diagnostics (INFO) | 9 | 5 | 1 | 0 | 3 | 0 | 61 % | 61 % |
-| Configuration (CFG) | 12 | 0 | 0 | 0 | 8 | 4 | 0 % | 0 % |
-| System and maintenance (SYS) | 5 | 0 | 0 | 0 | 0 | 5 | n/a | 0 % |
+| Configuration (CFG) | 12 | 0 | 10 | 0 | 1 | 1 | 45 % | 42 % |
+| System and maintenance (SYS) | 5 | 0 | 1 | 0 | 0 | 4 | 50 % | 10 % |
 | Realtime and streaming (RT) | 5 | 0 | 0 | 0 | 1 | 4 | 0 % | 0 % |
 | Usermods (UM) | 1 | 0 | 0 | 0 | 1 | 0 | 0 % | 0 % |
-| **All** | 89 | 45 | 3 | 0 | 23 | 18 | 65 % | 52 % |
+| **All** | 89 | 45 | 15 | 0 | 15 | 14 | 70 % | 59 % |
 <!-- wled-coverage:end -->
 
 Method:
@@ -166,7 +168,7 @@ owning issue for planned rows and the decision for excluded rows.
 | W-PRESET-10 | Upload the whole preset file | `/upload` (`presets.json`) | excluded | - | [ISSUE-18-DEC-001](decisions/stage-2.md#issue-18-dec-001--write-route-for-supplied-preset-and-playlist-objects) | - |
 | W-PRESET-11 | Quick-load labels | `ql` | unplanned | - | - | Preserved in stored presets; not settable. |
 | W-PRESET-12 | Preset cycling and random selection | `ps` (`"a~b~"`, `"r"`) | unplanned | - | - | - |
-| W-PRESET-13 | Boot preset and power-on defaults | `/json/cfg` (`def`: `ps`, `on`, `bri`) | unplanned | - | - | - |
+| W-PRESET-13 | Boot preset and power-on defaults | `/json/cfg` (`def`: `ps`, `on`, `bri`) | partial | `wled_restore_backup_configuration` | - | Restore only: boot preset, on state and brightness from a backup. [configuration-restore](contract/configuration-restore.md). |
 
 ## Information and diagnostics
 
@@ -186,24 +188,24 @@ owning issue for planned rows and the decision for excluded rows.
 
 | ID | Feature | WLED key / route | Status | Delivered by | Link | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| W-CFG-01 | Read the configuration | `/json/cfg` | unplanned | - | - | - |
-| W-CFG-02 | Hardware pin and bus configuration | `/json/cfg` (`hw.led` except `matrix`, `hw.btn` pins and pull-up, `hw.ir.pin`, `hw.relay`, `hw.if`, `hw.baud`, `eth`), `/settings/leds` | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "hardware pin/bus configuration": LED buses, button, IR and relay pins, I2C/SPI pins, serial speed and the Ethernet board type with its pins. Button actions and IR remote behavior are W-CFG-08. |
+| W-CFG-01 | Read the configuration | `/json/cfg` | partial | `wled_create_backup` | - | Read and stored in the server backup file (#348); no tool returns it. [configuration-restore](contract/configuration-restore.md). |
+| W-CFG-02 | Hardware pin and bus configuration | `/json/cfg` (`hw.led` except `matrix`, `hw.btn` pins and pull-up, `hw.ir.pin`, `hw.relay`, `hw.if`, `hw.baud`, `eth`), `/settings/leds` | partial | `wled_restore_backup_configuration` | - | Restore only (DEC-045): LED buses, button, IR and relay pins, SPI pins and serial speed from a backup, with `hardware=true` and the same chip type. Ethernet and I2C pins are never written; no typed editing (ISSUE-13-DEC-001). [configuration-restore](contract/configuration-restore.md). |
 | W-CFG-03 | Wi-Fi and access point settings | `/json/cfg` (`nw`, `ap`, `wifi`), `/settings/wifi`, state `wifi` | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "Wi-Fi changes"; includes the address and DNS fields of the Wi-Fi network entries. |
-| W-CFG-04 | Timers and schedules | `/json/cfg` (`timers`), timer fields of `/settings/time` | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "Timer editing": scheduled presets and the countdown target. NTP and time zone are W-CFG-09. |
-| W-CFG-05 | 2D matrix and panel configuration | `/json/cfg` (`hw.led.matrix`), `/settings/2D` | excluded | - | [ISSUE-19-DEC-002](decisions/stage-2.md#issue-19-dec-002--segment-features-not-exposed) | - |
-| W-CFG-06 | Sync and integration settings | `/json/cfg` (`if.sync`, `if.nodes`, `if.live`, `if.va`, `if.mqtt`, `if.hue`, `dmx`), `/settings/sync`, `/settings/dmx` | unplanned | - | - | UDP sync, node list, realtime receive options, Alexa, MQTT, Hue and DMX output; one row. |
+| W-CFG-04 | Timers and schedules | `/json/cfg` (`timers`), timer fields of `/settings/time` | partial | `wled_restore_backup_configuration` | - | Restore only (DEC-045): timers and countdown from a backup; no timer editing (ISSUE-13-DEC-001). [configuration-restore](contract/configuration-restore.md). |
+| W-CFG-05 | 2D matrix and panel configuration | `/json/cfg` (`hw.led.matrix`), `/settings/2D` | partial | `wled_restore_backup_configuration` | - | Restore only (DEC-045): a backed-up matrix with `hardware=true`; 2D cannot be switched off; no typed matrix editing (ISSUE-19-DEC-002). [configuration-restore](contract/configuration-restore.md). |
+| W-CFG-06 | Sync and integration settings | `/json/cfg` (`if.sync`, `if.nodes`, `if.live`, `if.va`, `if.mqtt`, `if.hue`, `dmx`), `/settings/sync`, `/settings/dmx` | partial | `wled_restore_backup_configuration` | - | Restore only: UDP sync receive and send flags; node list, realtime, Alexa, MQTT, Hue, DMX and ports are never written. [configuration-restore](contract/configuration-restore.md). |
 | W-CFG-07 | Security settings | `/json/cfg` (`ota`), settings `pin`, `/settings/sec` | unplanned | - | - | Settings PIN and OTA lock. |
-| W-CFG-08 | Button and IR remote behavior | `/json/cfg` (`hw.btn.ins` `type` and `macros`, `hw.btn.tt`, `hw.btn.mqtt`, `hw.ir.type`, `hw.ir.sel`) | unplanned | - | - | Button types, press-to-preset actions and the IR remote type; not pin settings, so not read as ADV-02. |
-| W-CFG-09 | Time and NTP settings | `/json/cfg` (`if.ntp`), time fields of `/settings/time` | unplanned | - | - | NTP server, time zone, UTC offset and location. |
-| W-CFG-10 | Device identity | `/json/cfg` (`id`: `name`, `mdns`, `inv`) | unplanned | - | - | Device name, mDNS name and Alexa invocation name; `id.sui` is a web UI option (rule 3). |
-| W-CFG-11 | Light defaults | `/json/cfg` (`light`: `scale-bri`, `pal-mode`, `aseg`, `gc`, `tr`, `nl`) | unplanned | - | - | Brightness factor, gamma, default transition and palette blending, nightlight defaults, auto segments. The runtime default transition is W-STATE-04. |
-| W-CFG-12 | Clock overlay | `/json/cfg` (`ol`) | unplanned | - | - | - |
+| W-CFG-08 | Button and IR remote behavior | `/json/cfg` (`hw.btn.ins` `type` and `macros`, `hw.btn.tt`, `hw.btn.mqtt`, `hw.ir.type`, `hw.ir.sel`) | partial | `wled_restore_backup_configuration` | - | Restore only, with `hardware=true`: button types and actions, touch threshold, IR type; the MQTT button option is never written. [configuration-restore](contract/configuration-restore.md). |
+| W-CFG-09 | Time and NTP settings | `/json/cfg` (`if.ntp`), time fields of `/settings/time` | partial | `wled_restore_backup_configuration` | - | Restore only: NTP server, time zone, offset and location from a backup. [configuration-restore](contract/configuration-restore.md). |
+| W-CFG-10 | Device identity | `/json/cfg` (`id`: `name`, `mdns`, `inv`) | partial | `wled_restore_backup_configuration` | - | Restore only: device name and web UI mode; mDNS and Alexa names are never written. [configuration-restore](contract/configuration-restore.md). |
+| W-CFG-11 | Light defaults | `/json/cfg` (`light`: `scale-bri`, `pal-mode`, `aseg`, `gc`, `tr`, `nl`) | partial | `wled_restore_backup_configuration` | - | Restore only: light defaults from a backup. [configuration-restore](contract/configuration-restore.md). |
+| W-CFG-12 | Clock overlay | `/json/cfg` (`ol`) | partial | `wled_restore_backup_configuration` | - | Restore only: overlay settings from a backup. [configuration-restore](contract/configuration-restore.md). |
 
 ## System and maintenance
 
 | ID | Feature | WLED key / route | Status | Delivered by | Link | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| W-SYS-01 | Reboot | `rb`, `/reset` | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "reboot". |
+| W-SYS-01 | Reboot | `rb`, `/reset` | partial | `wled_restore_backup_configuration` | - | Only the reboot requested with a configuration restore (`reboot=true`, DEC-045); no general reboot (ISSUE-13-DEC-001). [configuration-restore](contract/configuration-restore.md). |
 | W-SYS-02 | Firmware update | `/update`, `/updatebootloader` | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "firmware updates". |
 | W-SYS-03 | Factory reset | `/settings/sec` (`RS`) | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "factory reset". |
 | W-SYS-04 | File upload and editing | `/upload`, `/edit` | excluded | - | [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1) | ADV-02 "filesystem uploads": `/edit` also lists, downloads and deletes files; it is the file manager around uploads and is read as part of that exclusion. Preset and palette files have their own rows. |

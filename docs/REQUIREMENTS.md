@@ -85,9 +85,10 @@ Implemented, not yet in a wled-mcp release: write warnings WARN-01 to WARN-05 (#
 Basis: confirmed scope from the approved texts of [#347](https://github.com/descipar/wled-mcp/issues/347) and
 [#348](https://github.com/descipar/wled-mcp/issues/348) (owner selection, 2026-12-28); details in the contract files are
 proposed defaults. Status: BAK-01 to BAK-06 (#347) implemented and mock-tested, not yet released
-([validation](validation/backup-restore.md), no hardware run); CFGR-01 to CFGR-08 (#348) not implemented.
-CFGR-03, CFGR-04, CFGR-06 and CFGR-07 are safety requirements; the #348 pull request raises them to Must together with
-their traceability rows, which need existing tests.
+and in part run on hardware (including one preset
+created from one controller on another); CFGR-01 to CFGR-08 (#348) implemented and mock-tested, not yet released, with partial
+hardware evidence on one controller ([validation](validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)
+lists what was not covered). CFGR-03, CFGR-04, CFGR-06 and CFGR-07 are safety requirements (Must).
 
 - **BAK-01 Should — Back up one, several or all controllers.** One call writes a timestamped server file per selected controller with its presets and playlists; each reports its own result and one failure does not fail the rest.
 - **BAK-02 Should — Stored, listable, contained.** Backups stay on the server, can be listed, are never returned inline, lose no entry and follow the data directory's path, durability and retention rules.
@@ -97,11 +98,11 @@ their traceability rows, which need existing tests.
 - **BAK-06 Should — Nothing silently skipped.** Every entry that cannot be restored is listed with a reason.
 - **CFGR-01 Should — Configuration in the backup.** The backup also holds the controller configuration; it stays on the server and is not returned inline.
 - **CFGR-02 Should — Source-confirmed behavior.** Content, omissions and partial-write behavior are confirmed from WLED source before any write is built ([SOURCES.md](SOURCES.md#issue-348-wled-configuration-evidence)).
-- **CFGR-03 Should — Never network or security.** Restore never writes network, access point, Wi-Fi, Ethernet or security settings.
-- **CFGR-04 Should — No unplanned change.** A partial write preserves what the firmware would otherwise reset, or the request is refused.
+- **CFGR-03 Must — Never network or security.** Restore never writes network, access point, Wi-Fi, Ethernet or security settings.
+- **CFGR-04 Must — No unplanned change.** A partial write preserves what the firmware would otherwise reset, or the request is refused.
 - **CFGR-05 Should — Explicit restore with preview.** Restore is explicit, to the same or a replacement controller, with a dry run showing every changed setting.
-- **CFGR-06 Should — Hardware settings.** LED, pin and matrix settings are written only if the chip type matches and the caller asks.
-- **CFGR-07 Should — Save and verify.** The target's current configuration is saved first; the result is verified by readback.
+- **CFGR-06 Must — Hardware settings.** LED, pin and matrix settings are written only if the chip type matches and the caller asks.
+- **CFGR-07 Must — Save and verify.** The target's current configuration is saved first; the result is verified by readback.
 - **CFGR-08 Should — Reboot on request.** A required reboot is reported and performed only on request. Acceptance needs a run on real hardware.
 
 Contracts: [controller-backup](contract/controller-backup.md), [configuration-restore](contract/configuration-restore.md).
