@@ -72,7 +72,7 @@ DEC-020 sets the floor at WLED 16.0.0. `src/wled_mcp/compat.py` classifies `info
 ### Firmware behavior baseline
 
 The server has no per-version behavior. Its WLED model is "baseline profile 0": derived from the
-WLED v0.15.1 source and observed unchanged on 16.0.1 and 16.1.0. The one 16-specific difference that needs
+WLED v0.15.1 source; on 16.0.1 and 16.1.0 no difference that needs handling was observed beyond the following. The one 16-specific difference that needs
 handling, the top-level `bs` blending key that WLED 16 stores in presets, is accepted as light state
 on every firmware (ISSUE-66-DEC-001; TD-21-7): a 0.15.x controller is served like a supported one,
 only with the warning. The [16.1.0 source review](../SOURCES.md#issue-334-wled-1610-review) (#334)

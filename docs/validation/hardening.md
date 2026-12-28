@@ -37,10 +37,15 @@ HTTP transport and any flashing effect.
 
 Authorized by [ISSUE-334-DEC-002](../decisions/hardening.md), including its widening, on the same test controller
 (ESP32-C3, 133 RGB LEDs on one bus, 1D, current limiter 850 mA, settings and OTA locks off). Server: a build of this
-branch at commit `eaa14bf` (runtime code unchanged since), local stdio and a local loopback HTTP service on a macOS
+branch at commit `eaa14bf` (runtime code unchanged since except the tier data in `compat.py`; the `tested` value itself
+was checked with mocks only), local stdio and a local loopback HTTP service on a macOS
 development host, scratch data directory, one-device inventory. No hub, no discovery scan, no firmware update or flash.
 Scope: the [Issue-12 acceptance](../VALIDATION.md#issue-12-hardware-acceptance-2026-11-06) as far as it applies here,
 plus the features added since. Results rest on controller readback; nobody watched the strip.
+
+It was one session of about 20 minutes in staged scripts, not one uninterrupted pass: the main-segment, preset, room,
+effect-search, live-snapshot and matrix stages were restarted after script errors or wrong expectations, the reboot ran
+twice and the HTTP stage was started five times. The earlier live observation above was one separate run.
 
 Setup steps the server has no tool for used direct requests to the controller: selecting a main segment, removing a
 segment, setting a temporary boot preset, reboot, the matrix settings and restoring the nightlight target.

@@ -66,11 +66,13 @@ State of the evidence and the limits of the source releases (see also the
   segment and preset list were restored ([validation/hardware-checks.md](validation/hardware-checks.md)). Four
   snapshots remain in the service data directory (no snapshot-delete tool). Not run on hardware:
   multi-device scenes, tool profiles, `discover`, restore onto an occupied slot, playlist import and
-  restoring a playlist preset. Advanced segment fields (CCT, RGBW, 2D) have mock and loopback evidence only.
+  restoring a playlist preset. Advanced segment fields (CCT, RGBW, 2D) have mock and loopback evidence only,
+  apart from the temporary 2D matrix setting in the WLED 16.1.0 acceptance.
 - Of the newer features, a read-only run covered the effect metadata and one effect search; one
   read-only explanation call ran, and the live colour snapshot reported the endpoint unavailable
-  (HTTP 501), so no positive snapshot was observed. Zones, name resolution in segment writes, the
-  served guidance and the layout preview have mocked or local-client tests only.
+  (HTTP 501), so no positive snapshot was observed. Name resolution in segment writes and the
+  served guidance have mocked or local-client tests only; zones and the 1D layout preview had their
+  first hardware run in the WLED 16.1.0 acceptance, on one controller.
 - Storing, restoring or importing a preset without changing the live output is not possible on
   WLED 16, and saving a playlist starts it. Imports do not rescale LED ranges or convert matrix
   layouts and import one playlist per call ([#18](https://github.com/descipar/wled-mcp/issues/18), closed).

@@ -16,9 +16,10 @@ home-automation integration. Supported firmware starts at WLED 16.0.0
 A status describes this server's implementation against that source, checked by mocked
 tests. It is not a hardware compatibility claim. Under DEC-020, firmware is in one of
 three tiers: tested (hardware evidence), expected (source-reviewed and mock-tested) and
-unknown (no claim). Hardware evidence exists for one RGB controller on WLED 16.0.1 only
-([VALIDATION.md](VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)); all other
-devices and versions are at most expected.
+unknown (no claim). Hardware evidence exists for one RGB controller on WLED 16.0.1
+([VALIDATION.md](VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)) and 16.1.0
+([record and limits](validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28))
+only; no claim covers other devices or versions.
 
 ## Figures
 
