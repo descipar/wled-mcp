@@ -32,10 +32,9 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09.
 
 - Recorded date: 2026-11-12.
 - Status: active for the bounded issue #28 evidence only.
-- Authority/source: owner message in the coordinator session, 2026-11-12 (no permalink):
-  "Freigabe auf den üblichen wled [the test controller] zu schreiben" (English: "approval to
-  write to the usual WLED [the test controller]"; the bracket replaces the controller's name).
-  "The usual" is the test controller of the earlier validation runs; its address and inventory stay
+- Authority/source: owner message in the coordinator session, 2026-11-12 (no permalink; paraphrase:
+  approval to write to the usual WLED test controller).
+  The usual controller is the test controller of the earlier validation runs; its address and inventory stay
   in ignored local configuration, never in a committed file.
 - Scope: S3-SIGNAL-01/-02 and S3-T02, the M4 exit evidence; that one controller only.
 - Decision: the live-output writes and bounded temporary-signal runs that the #28 evidence needs

@@ -336,11 +336,11 @@ Scenarios run: P0, HTTP update, L4, D3, visual A-C, stdio H04-H06, stdio load, s
 
 The owner watched the strip and replied with delay; writes ran through the hub's HTTP entry and were verified by readback.
 
-| Check | Command | Owner's observation (translated) |
+| Check | Command | Owner's observation (paraphrased) |
 | --- | --- | --- |
-| A | segment 0 [0,66) red, segment 1 [66,133) blue via patch, replace and brightness 120 | "left blue, right red" (LED 0 is on the right from the owner's view) |
-| B | `wled_replace_layout` to one green segment; stale segment ID 1 removed | "all green" |
-| C | `wled_activate_preset` 250 (saved after A, classified `state`) | "left blue, right red" |
+| A | segment 0 [0,66) red, segment 1 [66,133) blue via patch, replace and brightness 120 | blue on the left, red on the right (LED 0 is on the right from the owner's view) |
+| B | `wled_replace_layout` to one green segment; stale segment ID 1 removed | the whole strip green |
+| C | `wled_activate_preset` 250 (saved after A, classified `state`) | blue on the left, red on the right |
 
 Results: the [#66](https://github.com/descipar/wled-mcp/issues/66) hardware re-check (save then activate on WLED 16.0.1, verified and confirmed visually) passed; H05
 stale-ID removal on hardware passed (check B); colors, segment extents and preset recall were confirmed visually. Effect animation, speed, brightness level
@@ -386,13 +386,13 @@ Short owner-watched run on the same day and controller through the deployed HTTP
 
 All writes were typed tool calls applied and verified by readback except the first dimming call of E3 attempt 2 (`TIMEOUT`, below).
 
-| Check | Command | Owner's observation (translated) |
+| Check | Command | Owner's observation (paraphrased) |
 | --- | --- | --- |
-| E1 | segment 0 effect 9 (Rainbow), speed 30; master on, brightness 120 | "yes": slowly moving rainbow |
-| E2 | segment 0 speed 240 | "faster, clearly" |
+| E1 | segment 0 effect 9 (Rainbow), speed 30; master on, brightness 120 | confirmed: a slowly moving rainbow |
+| E2 | segment 0 speed 240 | clearly faster |
 | E3 attempt 1 | brightness 30, `transition_ms` 3000 (rainbow) | no dimming visible |
 | E3 attempt 2 | brightness 200, then 30 with `transition_ms` 5000 (rainbow) | no dimming visible |
-| E3 attempt 3 | solid red; brightness 80 (power estimate at the cap), 40 (645 mA, below the cap), then 2 with `transition_ms` 5000 | "yes, gently became darker" |
+| E3 attempt 3 | solid red; brightness 80 (power estimate at the cap), 40 (645 mA, below the cap), then 2 with `transition_ms` 5000 | confirmed: it dimmed gently |
 
 Results: E1/E2 confirmed visible animation and speed change; E3 confirmed a brightness transition (attempt 3). A visual intensity change was not part of this run and is not needed for
 #12 per ISSUE-12-DEC-008 (verified intensity readback in run 1 H04 plus the visible speed change E2); it is not claimed as visually observed. Attempts 1 and 2 showed no dimming; the likely

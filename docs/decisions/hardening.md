@@ -36,7 +36,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-05.
 - ID: ISSUE-52-DEC-001
 - Status: active for issue #52 only.
 - Authority: delegated decision; the owner delegated the #52/#53 decisions to the coordinator
-  ("decide as much as possible yourself", 2026-11-05, no permalink). Based on the requirements
+  (paraphrase: decide as much as possible yourself; 2026-11-05, no permalink). Based on the requirements
   packet (D1-D8) and the pinned v0.15.1 source; no hardware observation.
 - Scope: master part of `wled_set_state`; segment tools follow
   [ISSUE-48-DEC-001](hardening.md) as a model only.
@@ -63,8 +63,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-05.
 
 - ID: ISSUE-53-DEC-001
 - Status: active for issue #53 only.
-- Authority: delegated decision; the owner delegated #52/#53 to the coordinator ("decide as much as
-  possible yourself", 2026-11-05, no permalink). Based on Windows 11 / CPython 3.13.2 diagnostics:
+- Authority: delegated decision; the owner delegated #52/#53 to the coordinator (paraphrase: decide as
+  much as possible yourself; 2026-11-05, no permalink). Based on Windows 11 / CPython 3.13.2 diagnostics:
   the only socket events during a default stdio start are a loopback bind to port 0 and the matching
   connect by `socket._fallback_socketpair` (asyncio self-pipe); none come from `wled_mcp` or the SDK.
 - Scope: `tests/test_http_cli.py` stdio no-listener check. No product change, no skip or `xfail`.
@@ -110,7 +110,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06.
 - Recorded date: 2026-11-06
 - Status: active for issue #61 only.
 - Authority/source: human decision, owner answer 2026-11-06 choosing issue option A
-  ("Unterstrich erlauben", English: "allow underscore") over option B; no permalink.
+  (allow the underscore) over option B; no permalink.
 - Scope: `base_url` host validation in `src/wled_mcp/config.py`, tests and inventory docs.
 - Decision: an underscore is accepted in DNS host labels of a device `base_url`. Everything else
   stays fail-closed: userinfo, query, fragment, path, whitespace and percent-encoding remain
@@ -156,8 +156,9 @@ Read with [DECISIONS.md](../DECISIONS.md) (shared DEC-009). Recorded 2026-11-06.
   - A tracked allowlist (path, value, reason; stale entries fail) and an optional untracked
     denylist (`WLED_MCP_PRIVATE_DENYLIST` or `runtime/private-denylist.txt`); matches are never printed.
   - Neutral roles: "owner" in decision records, "maintainer" in workflow docs, "operator" in
-    deployment/validation docs; "project conversation" becomes "coordinator session". German owner
-    quotes stay verbatim. AGENTS.md language rule: discuss in the maintainer's language, commit English.
+    deployment/validation docs; "project conversation" becomes "coordinator session". Owner answers
+    are recorded as English paraphrase (DEC-044). AGENTS.md language rule: discuss in the maintainer's
+    language, commit English.
   - A wording check with negative controls guards against installation-specific framing.
   - Status/agent index moves from README.md to `docs/PROJECT.md`; README installs from a locally
     built wheel and the example files; nothing is published.
@@ -176,8 +177,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06.
 - Status: active for issue #66 only.
 - Authority/source: technical determination by the requirements agent (TD-66-1 to TD-66-5),
   accepted by the coordinator; not a human decision, the owner may veto at review. Implementation
-  authority: owner instruction "#66 nach workflow umsetzen" (English: "implement #66 per
-  workflow"), 2026-11-06 (DEC-001). Evidence: read-only review of WLED source tag `v16.0.1`
+  authority: owner instruction to implement #66 by the workflow, 2026-11-06 (DEC-001). Evidence:
+  read-only review of WLED source tag `v16.0.1`
   ([SOURCES.md](../SOURCES.md#issue-66-wled-16-preset-evidence)).
 - Scope: preset classification, save verification and save-result warning of the preset tools.
 - Decision:
@@ -210,8 +211,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06.
 - ID: ISSUE-74-DEC-001
 - Recorded date: 2026-11-06
 - Status: active for issue #74 only.
-- Authority/source: human decision, owner instruction 2026-11-06, "#74 nach Workflow, beide
-  Optionen" (English: "#74 per workflow, both options"); no permalink.
+- Authority/source: human decision, owner instruction 2026-11-06 (paraphrase: handle #74 by the
+  workflow, with both options); no permalink.
 - Scope: `base_url` host validation in `src/wled_mcp/config.py` and the client's handling of
   client-side URL errors.
 - Decision: both options. (A) Inventory validation rejects all-numeric dotted hosts that are not
@@ -250,8 +251,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-07.
 - Recorded date: 2026-11-07
 - Status: active for issue #94 and the coverage list it creates.
 - Authority/source: human decision, owner answer in the coordinator session, 2026-11-07, to the
-  packet questions D-94-1 and N-3: "ja, merge #96 und alles nach empfehlung" (English: "yes,
-  merge #96 and everything as recommended"); no permalink.
+  packet questions D-94-1 and N-3 (paraphrase: yes, merge #96, and follow the recommendations for
+  everything); no permalink.
 - Scope: status vocabulary and figures of `docs/WLED-COVERAGE.md`; reading of the ADV-02
   exclusion in ISSUE-13-DEC-001 for the list.
 - Decision:
@@ -340,11 +341,11 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
 
 - ID: ISSUE-223-DEC-001
 - Status: active for issue #223.
-- Authority: the owner accepted the recommendations in the main session on 2026-12-27, verbatim:
-  "empfehlungen sind ok, zu 3 leve open" (English: "recommendations are ok, leave 3 open"), recorded in the
+- Authority: the owner accepted the recommendations in the main session on 2026-12-27 (paraphrase:
+  the recommendations are fine; leave item 3 open), recorded in the
   [issue comment](https://github.com/descipar/wled-mcp/issues/223#issuecomment-8130236515): name the caller's
   own argument only from a known-key allowlist, list the supported protocol versions, never echo unknown input.
-  D1 to D4 below are coordinator technical defaults, not owner statements. The "3" in the quote is the third item of
+  D1 to D4 below are coordinator technical defaults, not owner statements. Item 3 is the third item of
   the coordinator's question list in that session (whether a container release is wanted, #156), not anything in #223.
 - Scope: the unknown `target_map` key, the invalid catalog key of a preset bundle and the HTTP 400 for a bad
   protocol version. No other error site.
@@ -391,9 +392,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-28.
 
 - ID: ISSUE-334-DEC-001
 - Status: active for issue #334; expires when #334 closes.
-- Authority: human decision (owner statement relayed by the coordinator session, 2026-12-28): "[the test controller]
-  ist freigegeben um 16.1.0 zu testen" (English: "[the test controller] is authorized for testing 16.1.0"; the bracket
-  replaces the controller's name). The bounds below are the coordinator's
+- Authority: human decision (owner statement relayed by the coordinator session, 2026-12-28; paraphrase:
+  the selected test controller is authorized for testing 16.1.0). The bounds below are the coordinator's
   wording of the scope.
 - Scope: issue #334 only, on the one selected test controller (its address stays out of every committed file), through
   a local stdio build with a scratch data directory and a one-device inventory, not the hub.
@@ -410,17 +410,16 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-28.
 - ID: ISSUE-334-DEC-002
 - Status: active for issue #334; the run authorization expires when #334 closes.
 - Authority: human decision (owner statement relayed by the coordinator session, 2026-12-28, after being told that
-  `tested` needs a hardware acceptance run with additional writes): "nein, ich will testet, freigabe dafür" (English:
-  "no, I want tested, approval for it"; "testet" means the `tested` tier). The bounds below are the coordinator's
+  `tested` needs a hardware acceptance run with additional writes; paraphrase: the owner declines to stop at
+  `expected`, wants the `tested` tier and approves the run for it). The bounds below are the coordinator's
   wording of the scope.
 - Scope: issue #334, the same test controller and the same local stdio setup as ISSUE-334-DEC-001.
 - Decision: one acceptance run (at most a second one for failed or unclear items, DEC-028) with the scope of the 16.0.1
   acceptance ([Issue-12 records](../VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)) as far as this RGB 1D
   controller supports it, with the safety rules and baseline restore of ISSUE-334-DEC-001. If the run passes, 16.1.0 is
   `tested`, with the items not covered stated.
-- Widened the same day. Owner statement relayed by the coordinator session, 2026-12-28: "du hast die freigabe
-  komplett alles zu testen, ohne ausnahme" (English: "you have the approval to test absolutely everything, without
-  exception"). On the same controller every supported item may now be run, including a boot preset delete, the
+- Widened the same day. Owner statement relayed by the coordinator session, 2026-12-28 (paraphrase: approval to
+  test absolutely everything, without exception). On the same controller every supported item may now be run, including a boot preset delete, the
   configuration writes needed to set up and restore a test, a reboot, the main-segment fallback, nightlight, playlists,
   signals, scenes, zones and groups, a local loopback HTTP service from this checkout and brief flashing effects at low
   brightness.

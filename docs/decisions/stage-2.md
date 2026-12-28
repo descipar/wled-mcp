@@ -13,7 +13,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-07.
   inventory" half of Q2 no longer hold from M8. The validate-then-restart procedure for hand
   edits and the `wled-mcp discover` command stay valid.
 - Authority: human decision (repository owner), coordinator session, 2026-11-07, answering
-  Q1, Q2 of DEC-021: "alles nach empfehlung" (English: "everything as recommended").
+  Q1, Q2 of DEC-021 (paraphrase: follow the recommendation in all points).
 - Scope: issue #16 (S2-SETUP-02, DEV-03 remainder of ISSUE-13-DEC-001).
 - Decision:
   - Q1 A: inventory changes use `wled-mcp config validate` followed by the documented
@@ -76,7 +76,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-08.
 - Recorded date: 2026-11-08
 - Status: active for issue #17.
 - Authority: human decision (repository owner), coordinator session, 2026-11-08, answering
-  OD-17-1 and OD-17-2: "A und A" (English: "A and A").
+  OD-17-1 and OD-17-2 (option A for both).
 - Scope: issue #17 (named device groups and reusable multi-device scenes), both PRs.
 - Decision:
   - OD-17-1, option A: groups and scenes are local JSON documents under
@@ -170,7 +170,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-07.
 - Recorded date: 2026-11-07
 - Status: active for issue #18.
 - Authority: human decision (repository owner), coordinator session, 2026-11-07, answering
-  OD-18-1 of DEC-021: "alles nach empfehlung" (English: "everything as recommended").
+  OD-18-1 of DEC-021 (paraphrase: follow the recommendation in all points).
 - Scope: issue #18 restore, supplied-state save, import and playlist authoring on WLED 16.
 - Decision: option A. Supplied objects are written through the JSON API one entry at a
   time with an explicit, documented live effect: state objects use the firmware's
@@ -243,8 +243,7 @@ owner is recorded as [ISSUE-18-DEC-002](#issue-18-dec-002--capability-model-owne
 - Recorded date: 2026-11-07
 - Status: active for issue #19.
 - Authority: human decision (repository owner), coordinator session, 2026-11-07, answering
-  the Phase-0 questions of DEC-021 (D-19-2): "alles nach empfehlung" (English: "everything
-  as recommended").
+  the Phase-0 questions of DEC-021 (D-19-2; paraphrase: follow the recommendation in all points).
 - Scope: `wled_patch_segments` and `wled_replace_layout` overlap handling.
 - Decision: option B. Overlap stays rejected by default. An explicit request flag
   `allow_overlap=true` in both tools permits it; the plan lists every overlapping pair and
@@ -259,8 +258,8 @@ owner is recorded as [ISSUE-18-DEC-002](#issue-18-dec-002--capability-model-owne
 - Recorded date: 2026-11-07
 - Status: active for issue #19 and the coverage list (#94).
 - Authority: human decision (repository owner), coordinator session, 2026-11-07, on the
-  exclusions proposed in TD-19-8: "ja, merge #96 und alles nach empfehlung" (English: "yes,
-  merge #96 and everything as recommended").
+  exclusions proposed in TD-19-8 (paraphrase: yes, merge #96, and follow the recommendations for
+  everything).
 - Scope: segment features of the WLED JSON API that the segment tools do not expose.
 - Decision: not exposed are segment repetition `rpt`, the effect-defaults flag `fxdef` and
   matrix/panel configuration through `/json/cfg`. Individual LED control `i` stays excluded
@@ -346,7 +345,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-07.
 - Recorded date: 2026-11-07
 - Status: active for issue #20.
 - Authority: human decision (repository owner), coordinator session, 2026-11-07, answering
-  Q1-Q3 of DEC-021: "alles nach empfehlung" (English: "everything as recommended").
+  Q1-Q3 of DEC-021 (paraphrase: follow the recommendation in all points).
 - Scope: issue #20 (S2-ACCESS) and the tool classification used by every tool-adding issue.
 - Decision:
   - Q1 (a): with no profile configured the profile is `full`; restriction is opt-in, and
@@ -415,8 +414,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-07.
 - Recorded date: 2026-11-07
 - Status: active for issues #21 and #25.
 - Authority/source: human decision, owner answer in the coordinator session, 2026-11-07, to the
-  Phase-0 questions of the stage-2 plan (DEC-021): "alles nach empfehlung" (English: "everything
-  as recommended"); no permalink.
+  Phase-0 questions of the stage-2 plan (DEC-021; paraphrase: follow the recommendation in all
+  points); no permalink.
 - Scope: closure evidence for S2-COMPAT-03 (version-to-version update and rollback, HTTP and
   uvx/stdio).
 - Decision: #21 closes on automated upgrade/rollback tests plus the documented procedure. The
@@ -463,11 +462,11 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09. Human sources ar
 
 - ID: ISSUE-22-DEC-001
 - Status: active for issue #22 only.
-- Authority: human decision ("ja, bau den workflow mit publish.yml und pypi aber lass das von opus machen" (English: "yes, build the workflow with publish.yml and pypi, but have Opus do it")), answering whether to build the wheel, smoke-test and publish workflow behind the `pypi` environment.
+- Authority: human decision (paraphrase: yes, build the workflow with `publish.yml` and PyPI, but have Opus do it), answering whether to build the wheel, smoke-test and publish workflow behind the `pypi` environment.
 - Scope: the PyPI part of #22 (S2-DIST-01 and the PyPI side of S2-DIST-03): workflow file, tests, owner-side setup and release documentation.
 - Decision: build `.github/workflows/publish.yml` with a build and smoke-test job and a separate publish job in the GitHub environment `pypi`, using PyPI Trusted Publishing (OIDC), no API tokens. Implementation and review run on Opus. The owner registers the pending Trusted Publisher at PyPI (project `wled-mcp`, owner `descipar`, repository `wled-mcp`, workflow `publish.yml`, environment `pypi`) and creates the GitHub environment with required reviewers.
 - Conditions: merging the workflow publishes nothing. No upload, name reservation, PyPI/TestPyPI registration, environment, setting or ruleset change, tag, release or workflow run is authorized; each needs an explicit instruction (DEC-023). Merge needs the owner's approval; the DEC-022 standing approval is not used (DEC-027 item 7). Answers, for #22, the workflow part of DEC-023 item 2 and DEC-027 item 4.
-- Update 2026-11-09: PR #141 merged as `bf2359e` at the owner's instruction ("141 mergen, keine testpypi probe, trigger design wie vorgchlagen" (English: "merge 141, no TestPyPI rehearsal, trigger design as proposed"); typing error kept), with `--admin` (DEC-024).
+- Update 2026-11-09: PR #141 merged as `bf2359e` at the owner's instruction (paraphrase: merge #141, no TestPyPI rehearsal, trigger design as proposed), with `--admin` (DEC-024).
 
 ### ISSUE-22-DEC-002 — Technical defaults for the PyPI workflow packet
 
@@ -484,13 +483,13 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09. Human sources ar
   6. The build job also refuses a tag whose commit is not reachable from `main` (DEC-023 item 1).
   7. Package metadata may be completed (classifiers without `License ::`, `Changelog` URL, sdist exclusion of a worktree `.git` file); exact runtime pins and README wording are reported to the owner.
 - Observation (read-only, 2026-11-09, not a decision): PyPI and TestPyPI returned 404 for `wled-mcp`; a GitHub environment `pypi` existed with one required-reviewer rule; no tag for the current version existed.
-- Update 2026-11-09: items 2 and 4 are owner-confirmed by the message quoted in ISSUE-22-DEC-001's update; items 1, 3 and 5 to 7 remain coordinator defaults. The owner declined a TestPyPI rehearsal. Item 7's report is answered by ISSUE-22-DEC-003 and ISSUE-22-DEC-005.
+- Update 2026-11-09: items 2 and 4 are owner-confirmed by the message recorded in ISSUE-22-DEC-001's update; items 1, 3 and 5 to 7 remain coordinator defaults. The owner declined a TestPyPI rehearsal. Item 7's report is answered by ISSUE-22-DEC-003 and ISSUE-22-DEC-005.
 
 ### ISSUE-22-DEC-003 — Loosen the exact runtime pins
 
 - ID: ISSUE-22-DEC-003
 - Status: active for issue #22 only.
-- Authority: human decision ("laufzeit pins lockern" (English: "loosen the runtime pins")), answering whether to keep or loosen the exact pins `mcp==2.3.0`, `starlette==1.10.0`, `uvicorn==0.54.0`.
+- Authority: human decision (paraphrase: loosen the runtime pins), answering whether to keep or loosen the exact pins `mcp==2.3.0`, `starlette==1.10.0`, `uvicorn==0.54.0`.
 - Scope: #22 acceptance item 4 (S2-DIST-03).
 - Decision: published metadata declares ranges instead of exact pins. The staged release, container image and stdio hub example keep installing the exact tested set through `requirements-runtime.txt`.
 - Conditions: the ranges are technical defaults (ISSUE-22-DEC-004); no release or upload is authorized.
@@ -506,7 +505,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09. Human sources ar
   2. Floors confirmed by a lowest-direct install and test run; a failing floor is raised and recorded. The run confirmed all floors.
   3. Placement: `docs/contract/dependencies.md`; evidence `docs/validation/stage-2-release.md`; CHANGELOG entry in the 0.1.2 section.
 - Conditions: widening an upper bound later needs a highest-resolution test run.
-- Owner update 2026-11-09: "mach es doch sinnvoller und gehe nicht alle versionen so tief runter, da kann man doch mal abwägen" (English: "do it more sensibly and do not go down so deep for all versions, one can weigh things up"). The ranges rest on one lower-bound run and one newest/locked run; the review is light.
+- Owner update 2026-11-09 (paraphrase: handle it more sensibly and do not go that far down for all versions; this can be weighed up). The ranges rest on one lower-bound run and one newest/locked run; the review is light.
 
 ### ISSUE-22-DEC-005 — README fit for the PyPI project page
 
@@ -537,10 +536,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-12.
   not owner decisions.
 - Authority: human decision (owner chat, main coordinator session, 2026-11-12, no permalink) for the
   issue-body rewrite and workflow start; coordinator proposal (DEC-028) for deferrals. Owner
-  statements: "Issue-Body anpassen" (English: "adapt the issue body"); "das issue soll einfach auf die
-  aktuellen anforderungen angepasst werden. da interessiert mich der originaltext nicht" (English:
-  "the issue should simply be adapted to the current requirements; I am not interested in the
-  original text"); "Ja, Workflow für #23 starten" (English: "yes, start the workflow for #23"); the
+  statements (paraphrase): adapt the issue body; the issue should simply be adapted to the current
+  requirements, the original text is of no interest; yes, start the workflow for #23; the
   same treatment for all M6 issues, removing stage markers, and adding the stale H07 statement to #23.
 - Decision: bodies of #23, #25, #181 rewritten against `main` (GitHub keeps history); #151 needed no
   change then (later rewritten under [ISSUE-151-DEC-001](m3-m6.md)); `stage:5` removed from #23,
@@ -560,7 +557,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09. Human sources ar
 
 - ID: ISSUE-24-DEC-001
 - Status: active for issue #24 only.
-- Authority: human decision ("Ja, mach so" (English: "Yes, do it that way")), answering the coordinator's proposed packet (items 1 to 4 and ISSUE-24-DEC-002).
+- Authority: human decision (agreement to proceed that way), answering the coordinator's proposed packet (items 1 to 4 and ISSUE-24-DEC-002).
 - Scope: #24 (S2-MARKET-01 to 03), one PR with "Refs" (not "Closes"); the issue stays open because the fresh-MCPHub install test needs the published package.
 - Decision: authorized: (1) a registry namespace marker in the README for `io.github.descipar/wled-mcp`; (2) a locally validated root `server.json` (PyPI package, stdio through uvx, no `remotes`); (3) drafts only of the MCPM / local-catalog entry and the hosted mcphub.app submission copy; (4) preparing the next patch release in the same PR (version bump, `uv.lock`, changelog).
 - Not authorized: Git tag, GitHub release, PyPI upload, installing, logging in to, validating with or publishing with `mcp-publisher` (`validate` sends the file to an external service), any external issue, PR or form submission, hardware or LAN contact.
@@ -596,7 +593,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09. Human sources ar
 - Authority: human decision (paraphrased: once M1 closes the server shall be findable in the MCPHub registry, i.e. the official MCP Registry; MCPM contribution and hosted mcphub.app form not wanted for now).
 - Scope: #24 listing routes only (S2-MARKET-01 to 03).
 - Decision: the goal is findability through the official MCP Registry after M1 closes. The MCPM / local-catalog contribution and the hosted mcphub.app submission are dropped for now; their drafts stay in `docs/listings/` unsubmitted and unmaintained. Tag, GitHub release, PyPI upload, `mcp-publisher login` and `mcp-publisher publish` each need an explicit instruction at that time.
-- Conditions: bounded to #24 and "for now"; the owner may reinstate a route; not standing permission (DEC-023, DEC-030). Narrows ISSUE-24-DEC-001 item 3. Next: the 0.2.0 release chain in [PUBLISHING.md](../PUBLISHING.md#registry-listing-after-the-pypi-release).
+- Conditions: bounded to #24 and for the time being; the owner may reinstate a route; not standing permission (DEC-023, DEC-030). Narrows ISSUE-24-DEC-001 item 3. Next: the 0.2.0 release chain in [PUBLISHING.md](../PUBLISHING.md#registry-listing-after-the-pypi-release).
 
 ### ISSUE-24-DEC-004 — Per-step publication instructions for the M1 release
 
@@ -611,7 +608,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-09. Human sources ar
 
 - ID: ISSUE-24-DEC-005
 - Status: active for issue #24 only.
-- Authority: human decision (2026-11-10: "nein, es reicht so als installiert" (English: "no, it is enough as installed as it is")), answering whether the corrected entry should be started once in the owner's hub.
+- Authority: human decision (2026-11-10; paraphrase: no, it is enough as it is installed), answering whether the corrected entry should be started once in the owner's hub.
 - Scope: item 6 of #24 (fresh install from generated configuration, S2-MARKET-03) only.
 - Decision: the hub-side start of the manually adapted registry entry is waived. The registry listing, the observed install dialog with the documented manual adaptation ([validation/stage-2-release.md](../validation/stage-2-release.md#mcphub-registry-tab-observed-install-dialog-2026-11-10)) and the local launch check of the composed command are sufficient for item 6.
 - Conditions: closed by waiver, not observation: the install-test row stays "not run" and says "waived by the owner". Claims nothing about other hosts; no publication permission. A later hub-side observation can be recorded without changing this. Closes the follow-up of ISSUE-24-DEC-004.
@@ -625,8 +622,8 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-12.
 - ID: ISSUE-25-DEC-001
 - Recorded date: 2026-11-12
 - Status: active for issue #25 only.
-- Authority: human decision (owner chat answer, main coordinator session, 2026-11-12):
-  "Simulator streichen" (English: "drop the simulator").
+- Authority: human decision (owner chat answer, main coordinator session, 2026-11-12;
+  paraphrase: drop the simulator).
 - Scope: the opt-in synthetic demo/simulator part of S2-LAUNCH-01 and of #25 only.
 - Decision: the simulator is dropped, not deferred; it is not built and no Backlog issue is
   opened. No-hardware evidence stays with the existing test doubles in `tests/`.
@@ -674,7 +671,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-12.
 - Not authorized: other hub entries; ISSUE-24-DEC-005 waiver unchanged, no fresh-install test.
 - Superseded part: "restart and rollback are not authorized" of ISSUE-25-DEC-002 no longer
   holds for this scope; its hardware part is unchanged.
-- Executed 2026-11-13 after the owner's "go": record in
+- Executed 2026-11-13 after the owner's go-ahead: record in
   [validation/releases.md](../validation/releases.md#3-upgrade-and-rollback-evidence);
   the hub entry was not changed. The later update to 0.4.0
   ([validation/releases.md](../validation/releases.md)) ran on a separate owner

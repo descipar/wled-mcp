@@ -302,7 +302,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-04.
 
 Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-04. No chat permalinks exist.
 
-Delegation (applies to DEC-003 to DEC-005 and DEC-007 to DEC-009): in chat messages of 2026-11-05 the owner delegated the choice to the main session ("entscheide du bei dec 003 bis 005 wie du es am besten findest in hinblick auf das ganze projekte und zukünftige stages" (English: "you decide on dec 003 to 005 as you think best with regard to the whole project and future stages"); "bei den weiteren offen delegiere ich das auch an dich zum entscheiden" (English: "for the further open points I delegate the decision to you as well")). The content was decided by the main session under that delegation, not dictated by the owner; scope is issue #7 only, never generalized.
+Delegation (applies to DEC-003 to DEC-005 and DEC-007 to DEC-009): in chat messages of 2026-11-05 the owner delegated the choice to the main session (paraphrase: decide DEC-003 to DEC-005 as is best for the whole project and future stages; the further open points are delegated to the main session as well). The content was decided by the main session under that delegation, not dictated by the owner; scope is issue #7 only, never generalized.
 
 ### ISSUE-7-DEC-001 — Requirements first, implementation after prerequisites
 
@@ -314,7 +314,7 @@ Delegation (applies to DEC-003 to DEC-005 and DEC-007 to DEC-009): in chat messa
 ### ISSUE-7-DEC-002 — Layout replacement exposes the additional Should options
 
 - Status: active for issue #7 delivery (SEG-05); the human merge decision remains separate.
-- Authority/source: human answer, 2026-11-04, to packet question D1 ("zusätzlich" (English: "additionally")).
+- Authority/source: human answer, 2026-11-04, to packet question D1 (paraphrase: in addition).
 - Scope/decision: `wled_replace_layout` also exposes the Should segment options `grouping`, `spacing`, `offset`, `reverse`, `mirror`, `selected` and `name` beyond the core fields (`id`, `start`, `stop`, `on`, `brightness`, `colors`, effect/palette, `speed`, `intensity`).
 - Conditions: where #6 defines handling for a field, #7 follows #6. CCT, 2D and pixel streaming stay out of scope. Omitted fields on existing IDs are preserved; new IDs get the contract defaults.
 
@@ -347,7 +347,7 @@ Delegation (applies to DEC-003 to DEC-005 and DEC-007 to DEC-009): in chat messa
 
 - ID: ISSUE-7-DEC-006
 - Status: superseded (2026-11-05) by [ISSUE-48-DEC-001](hardening.md#issue-48-dec-001--shared-67-handling-of-firmware-segment-limits) for the name limit, the grouping/spacing bounds and the `bri` sending rule; kept for history. Its new-ID defaults condition remains valid for #7.
-- Authority: human decision ("B", answering ISSUE-7-OPEN-001, 2026-11-05).
+- Authority: human decision (option B, answering ISSUE-7-OPEN-001, 2026-11-05).
 - Scope: `wled_replace_layout` only (SEG-05).
 - Decision: align with `wled_patch_segments` (#6): `name` limit 32 characters, no extra upper bound for `grouping` (>= 1) and `spacing` (>= 0), `bri` sent as #6 sends it (an explicit requested `on` is sent). New IDs still receive every default explicitly (including `on=true`).
 - Clarification (confirmed by [ISSUE-7-DEC-007](#issue-7-dec-007--narrow-reading-of-dec-006-confirmed)): "bri handling as #6" covers only how `bri` is sent; the brightness=0 rejections of #7 stay.
@@ -517,7 +517,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Sources are coor
 
 - ID: ISSUE-11-DEC-004
 - Status: active for issue #11 only.
-- Authority: human decision accepting coordinator proposals ("setze deine Vorschläge um" (English: "implement your proposals")); the mode choice is an agent choice inside that approval.
+- Authority: human decision accepting coordinator proposals (paraphrase: implement the proposals); the mode choice is an agent choice inside that approval.
 - Scope: the live installation of ISSUE-11-DEC-003 and its documentation (OPS-05).
 - Decision: keep exactly one mode active against the controllers (the coordinator selected Streamable HTTP); remove the stdio hub entry only; document the live results in a follow-up PR; track underscore hostnames in `base_url` as [issue #61](https://github.com/descipar/wled-mcp/issues/61); re-run the #11 completion check afterwards.
 - Conditions: no further deployments, update/rollback, HTTP removal, devices or writes beyond ISSUE-11-DEC-003. A later human preference for stdio supersedes the mode choice.
@@ -526,7 +526,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Sources are coor
 
 - ID: ISSUE-11-DEC-005
 - Status: active for issue #11 only.
-- Authority: human decision ("rollback und update sehe ich erst in stage 2, das kann hier raus" (English: "I see rollback and update only in stage 2, that can be taken out here")).
+- Authority: human decision (paraphrase: rollback and update belong to stage 2 only and can be removed here).
 - Scope: the live-evidence expectation of #11 (OPS-02/05, MCP-01/03/04, READ-01 deployment cells).
 - Decision: live version-to-version update and rollback are not part of #11; they move to stage 2, tracked by [#21](https://github.com/descipar/wled-mcp/issues/21) (S2-COMPAT-03) and [#25](https://github.com/descipar/wled-mcp/issues/25) (S2-LAUNCH-01). The documented update, rollback and recreation procedures in [DEPLOYMENT.md](../DEPLOYMENT.md) stay #11 scope.
 - Conditions: narrows only the live-evidence expectation, authorizes no live operation. Superseded in part by ISSUE-11-DEC-008: drain on the target and load measurements are tracked by #12.
@@ -535,7 +535,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Sources are coor
 
 - ID: ISSUE-11-DEC-006
 - Status: active for issue #11 only; the operation it authorized has taken place.
-- Authority: human decision ("entfernen des http dienstes teste doch einfach mal" (English: "just test removing the http service")).
+- Authority: human decision (paraphrase: just try removing the HTTP service as a test).
 - Scope: one operation on the target of ISSUE-11-DEC-003: remove the HTTP hub entry, service container and image per [DEPLOYMENT.md](../DEPLOYMENT.md), then redeploy from the retained release so HTTP stays active (OPS-05).
 - Decision: removal test and redeploy authorized. Not authorized: deleting the data directory, credential file or release directory, changes to the hub container or network, other hosts, device writes.
 - Conditions: bounded to that run.
@@ -544,7 +544,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Sources are coor
 
 - ID: ISSUE-11-DEC-007
 - Status: active for issue #11 only; the operation it authorized has taken place.
-- Authority: human decision ("5 und 6 testen, dafür ist das bekannte [test controller] gerät freigegeben. wenn du dir merkst wie das aktuelle preset dort ist, ist auch das schreiben zum testen freigegeben" (English: "test 5 and 6; the known [test controller] device is released for that. If you remember what the current preset there is, writing for testing is released too"); device name replaced by its role).
+- Authority: human decision (paraphrase: test items 5 and 6, for which the known test controller is released; writing for testing is released too, provided the current preset there is remembered).
 - Scope: one operation on the target and single test controller of ISSUE-11-DEC-003: acceptance boxes 5 and 6 (H02 catalog and preset reads per mode, comparison with the device catalog, stdio re-registration and environment rebuild, hub container recreation, removal of the stdio entry); READ-01/02, PRE-01, OPS-01/02/05, MCP-01/04.
 - Decision: the checks were authorized; device writes only after recording a restorable baseline. The run recorded a baseline, performed no device writes and found final state and presets equal to it. Hub container recreation interrupted all hub entries for about 30 s, announced to the owner beforehand. Not authorized: other controllers or hosts, hub image updates, device configuration changes, deleting the data directory, publication, merge.
 - Conditions: bounded to that run. ISSUE-11-DEC-004 stays in force, so the stdio entry was removed again. Superseded in part by ISSUE-11-DEC-008: drain on the target and load measurements moved to #12.
@@ -553,7 +553,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Sources are coor
 
 - ID: ISSUE-11-DEC-008
 - Status: active for issue #11 only.
-- Authority: human decision (answer "b" to the coordinator's options after the completion run for PR #64 returned NEEDS_DECISION).
+- Authority: human decision (option b of the coordinator's options after the completion run for PR #64 returned NEEDS_DECISION).
 - Scope: the #11 live-evidence expectation for two checks (MCP-04, OPS-01).
 - Decision: two checks move to [#12](https://github.com/descipar/wled-mcp/issues/12): (1) drain of an in-flight call on SIGTERM on the target; (2) load measurements on the target ([DEPLOYMENT.md](../DEPLOYMENT.md)). Automated drain coverage (T21) remains the #11 evidence.
 - Conditions: narrows only the #11 pending list; authorizes no live operation; running them needs its own instruction. Supersedes only the wording listing these two as remaining #11 items in ISSUE-11-DEC-005 and ISSUE-11-DEC-007.
@@ -591,7 +591,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Human sources ar
 
 - ID: ISSUE-12-DEC-003
 - Status: confirmed retroactively by the owner for the #12 run only (2026-11-06); issue #12 only.
-- Authority: coordinator interpretation of the instruction to implement #12 and of acceptance box 7; confirmed retroactively by the owner ("ja, war in ordnung" (English: "yes, that was fine")) after the coordinator announced the plan and asked about two short outages of about 2 s. Not standing permission.
+- Authority: coordinator interpretation of the instruction to implement #12 and of acceptance box 7; confirmed retroactively by the owner (paraphrase: yes, that was fine) after the coordinator announced the plan and asked about two short outages of about 2 s. Not standing permission.
 - Scope: the deployed Streamable HTTP service of #11 on the existing target (MCP-04, OPS-01/05; drain D1-D3, load L1-L6).
 - Decision: stopping and starting the service (SIGTERM drain checks) and load measurements against it are within #12 scope. Not authorized: image rebuild, inventory or secret edits, hub entry or hub container changes, other hosts or services.
 - Conditions: bounded to the #12 run; the service is left running as the one active mode (ISSUE-11-DEC-004). Source context: [ISSUE-11-DEC-008](#issue-11-dec-008--drain-and-load-live-checks-move-to-12) asked for an own instruction.
@@ -600,7 +600,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Human sources ar
 
 - ID: ISSUE-12-DEC-004
 - Status: active for issue #12 only.
-- Authority: human decision ("nein, auch stdio in #12" (English: "no, stdio in #12 too")).
+- Authority: human decision (paraphrase: no, stdio is part of #12 too).
 - Scope: the remaining #12 acceptance work (MCP-04, OPS-01/02/05, CTRL-01, SEG-01-04, PRE-01-05, TEST-01).
 - Decision: stdio via uvx stays in #12 scope; the stdio live checks (drain when the entry is stopped, load, H04-H06 as applicable) are required and not moved to stage 2. Supersedes TD-12-1 of ISSUE-12-DEC-002 for the remaining work; the first run's HTTP-only scope stays as recorded.
 - Conditions: defines scope, not an operation approval (second run: ISSUE-12-DEC-005).
@@ -609,7 +609,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Human sources ar
 
 - ID: ISSUE-12-DEC-005
 - Status: used by the second #12 live run on 2026-11-06; expired after that run.
-- Authority: human decision ("ja zu den 3 fragen" (English: "yes to the 3 questions")).
+- Authority: human decision (paraphrase: yes to the three questions).
 - Scope: the deployed HTTP service and hub entry on the target, a temporary stdio hub entry on the same hub, and the test controller of ISSUE-12-DEC-001.
 - Decision: (1) update the HTTP deployment to a build from current main and stop/start it; (2) temporarily register a stdio hub entry and disable the HTTP entry during the stdio tests, then remove the stdio entry and re-enable HTTP; (3) reuse the test controller with state, layout and presets captured and restored. No test may depend on a quick human reaction.
 - Conditions: this run only. ISSUE-12-DEC-001 conditions apply to controller writes; ISSUE-11-DEC-004 held because HTTP was disabled while stdio was registered. Evidence: [VALIDATION.md](../VALIDATION.md#issue-12-hardware-acceptance-run-2-2026-11-06).
@@ -618,7 +618,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Human sources ar
 
 - ID: ISSUE-12-DEC-006
 - Status: active.
-- Authority: human decision ("ja, ist in ordnung. stdio ist ja nur die zweite wahl für heute, ich bevorzuge http" (English: "yes, that is fine. stdio is only the second choice for today anyway, I prefer http")).
+- Authority: human decision (paraphrase: yes, that is fine; stdio is only the second choice for now anyway, HTTP is preferred).
 - Scope: #12, stdio via uvx and its host-owned subprocess lifecycle (MCP-04 drain evidence).
 - Decision: the MCP host (MCPHub) closing the stdio connection on entry disable or stop without draining in-flight calls (second run) is accepted as a documented limitation for #12. Streamable HTTP is the preferred mode; no code change.
 - Conditions: #12 and the stdio host lifecycle only; not a deprecation of stdio or change of the two-transport scope. Guidance stays: read state before retrying a cut-off write. ISSUE-12-DEC-004 unchanged. Evidence: [VALIDATION.md](../VALIDATION.md#issue-12-hardware-acceptance-run-2-2026-11-06).
@@ -627,7 +627,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Human sources ar
 
 - ID: ISSUE-12-DEC-007
 - Status: active for issue #12; item 2 (the run authorization) was used by the third #12 live run on 2026-11-06 and expired after that run.
-- Authority: human decision ("stimme zu" (English: "I agree")) to the coordinator's six-point proposal; item 6 also recorded on [#25](https://github.com/descipar/wled-mcp/issues/25).
+- Authority: human decision (agreement) to the coordinator's six-point proposal; item 6 also recorded on [#25](https://github.com/descipar/wled-mcp/issues/25).
 - Scope: items left open after the second run (boxes 1, 3 and 7 of #12, relevance of H07); H02, H04, H07, MCP-04.
 - Decision:
   1. H02: comparison "with the WLED UI" is satisfied by comparing tool output with the controller endpoints the UI renders (state, info, effect, palette, preset data); no screenshot required.
@@ -642,7 +642,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Human sources ar
 
 - ID: ISSUE-12-DEC-008
 - Status: active for issue #12 only.
-- Authority: human decision ("rückmeldung und speedtest genügen" (English: "feedback and the speed test are sufficient")).
+- Authority: human decision (paraphrase: the feedback and the speed test are sufficient).
 - Scope: the H04 item "speed/intensity visible behavior" for #12 (CTRL-01).
 - Decision: no separate visual check of an intensity change is needed. Verified readback of intensity writes (run 1 H04) plus the owner-confirmed visible speed change of run 3 (E2) are sufficient. Complements ISSUE-12-DEC-007 item 2.
 - Conditions: #12 only; not a general rule that readback replaces visual checks; no new hardware run authorized. Evidence: [VALIDATION.md](../VALIDATION.md#issue-12-hardware-acceptance-run-3-2026-11-06).

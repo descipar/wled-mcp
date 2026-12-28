@@ -9,8 +9,8 @@ Open [DECISIONS.md](DECISIONS.md) only for a cited ID, an unclear or conflicting
 issue-specific decision files under [decisions/](decisions/README.md) stay mandatory for the selected
 issue, its milestone and its dependencies; they are not summarized here.
 
-Superseded decisions (registry `## Superseded decisions` in the log; currently DEC-010 and
-ISSUE-7-OPEN-001) are not listed as active rows. A new, changed or superseded shared decision
+Superseded decisions (registry `## Superseded decisions` in the log; currently DEC-010, DEC-017
+and ISSUE-7-OPEN-001) are not listed as active rows. A new, changed or superseded shared decision
 updates its row in the same pull request. `scripts/check_agent_setup.py` (CI) fails when a row is
 missing or extra, a scope differs from the log, or the hash no longer matches the log's Decision
 cell; after re-confirming the rule text, take the new hash from
@@ -36,7 +36,6 @@ and the file stays within 150 lines.
 | DEC-014 | Project / repository history | Keep the existing Git history and author identities; no rewrite, no fresh repository. | h:ee5ba488 |
 | DEC-015 | Project / issue and PR review | Before the visibility change: repeatable read-only issue/PR scan plus one agent read-through, owner approves findings. | h:e666385d |
 | DEC-016 | Project / public repository content | Agent tooling and decision records ship in the public repository. | h:b4917d62 |
-| DEC-017 | Project / decision-record language | German owner quotes stay verbatim with an English translation in the form `"original" (English: "translation")`. | h:cc76af24 |
 | DEC-018 | Project / private denylist and branch rules | Private denylist is a local untracked file plus a CI secret; concrete terms never appear in committed files. | h:0452db7d |
 | DEC-019 | Project / visibility timing | Visibility is decoupled from release; public once the #90 checklist is complete and the owner instructs it. | h:15704ad9 |
 | DEC-020 | Project / support and version policy | Pre-1.0 `0.x`; WLED support from 16.0.0 in tiers; Linux supported, Windows/macOS experimental for users; best-effort responses. | h:5371568b |
@@ -50,6 +49,7 @@ and the file stays within 150 lines.
 | DEC-035 | Project / discovery and enrollment (M8) | Discovery and enrollment: explicit calls only, bounded RFC 1918 unicast probe under hard server caps, inventory/range writes are `manage` tools, never a device write. | h:d6e37fdc |
 | DEC-037 | Project / operations | A reinstall of the MCPHub itself is never authorized or part of a test, rollback or release step. | h:bd4f06c7 |
 | DEC-039 | Workflow / branches | `main` is the integration line (short-lived feature branches, one PR at a time); releases are tags on a reviewed `main` commit. | h:ae832d61 |
+| DEC-044 | Project / decision-record language | Owner answers are recorded only as English paraphrase, never quoted verbatim, in files, issue and PR text and comments. | h:916c0fb7 |
 
 ## Bounded approvals (scope and expiry shown)
 
