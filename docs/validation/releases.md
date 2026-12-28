@@ -322,8 +322,9 @@ Each step on the owner's explicit instruction
   as active and latest (published 2026-12-28 19:35 UTC). The listed package entry equals `server.json` apart from
   the omitted `false` defaults and offers the three optional environment variables, including the controller
   address ([#312](https://github.com/descipar/wled-mcp/issues/312)). The publisher login was removed afterwards.
-- Not run: Claude Desktop with the bundle, a registry client composing the command from the new entry, any
-  deployment.
+- Not run: Claude Desktop with the bundle, a registry client composing the command from the new entry. The
+  deployment on the owner's target follows in the
+  [deployment record](#deployment-record-release-060-on-the-deployed-target-2026-12-28).
 
 ## Launch report: published release 0.3.0
 
@@ -617,6 +618,48 @@ the deployment (it keeps the inventory file).
 No hub change and no hub reinstall. Staged directory and image of 0.5.1 are in use; 0.5.0 and older images,
 staged directories and the backups stay. Limits: one update of one deployment; no tool run through the hub
 beyond the two read-only calls above.
+
+## Deployment record: release 0.6.0 on the deployed target (2026-12-28)
+
+One owner-authorized update of the deployed HTTP service from 0.5.1 to the published 0.6.0, run by the
+session through the hub's SSH tool, following
+[DEPLOYMENT.md](../DEPLOYMENT.md#http-service-update-rollback-recreation-removal); authority: owner
+instruction of 2026-12-28, this update only; the hub is never reinstalled
+([DEC-037](../DECISIONS.md#dec-037--no-mcphub-reinstall-in-project-steps)). Hostnames, paths and
+addresses omitted.
+
+### Result
+
+The update succeeded; no rollback was run. The rollback 0.6.0 to 0.5.1 was not exercised; its source (image
+and staged directory of 0.5.1, compose copy) was kept. The data directory had the same combined file checksum
+before and after, and the deployed configuration is unchanged (inventory file, profile `full`, all tool groups,
+which now include `backup`).
+
+### Steps
+
+Before: image `wled-mcp:0.5.1`, healthy, one device. Backups: an archive of the data directory (archived with
+root) and a copy of the compose file. Source: tag `v0.6.0` at `2982c7352a3dd7ceaae1e43494ca98fa0ef48b02`.
+Staging (DEC-026): clean clone of the tag on the target (aarch64, clean tree), `uv sync --locked`,
+`scripts/check_distribution.py` (all stages PASS, 29 exact runtime versions verified),
+`deploy/stage_release.py`, `sha256sum -c` OK, staged wheel SHA-256 equal to the PyPI wheel. Image
+`wled-mcp:0.6.0` (ID `sha256:147472817fda257a97b8feb024b8ce11129b71b1783df79a310439a495c50e7f`) built on the
+target, never pushed. `config validate` with the new image on the read-only data directory: valid. Switch
+`image:` 0.5.1 to 0.6.0 with `up -d --no-deps wled-mcp`: healthy. The build clone was removed afterwards.
+
+### Verification on 0.6.0
+
+`wled_get_service_status` through the hub: version 0.6.0, streamable-http, inventory source `file`, profile
+`full`, tool groups `backup`, `core`, `diagnostics`, `discovery`, `layout`, `presets`, `scenes`, `signals`,
+backups writable. The hub picked up the new list of 46 tools without a reload of its entry.
+`wled_list_devices` with `probe=true` (read-only `GET /json/info`): the one configured controller `reachable`.
+`wled_list_backups` through the hub: no stored backup, no error. Not run: any write to a controller, creating
+or restoring a backup, discovery.
+
+### Hub, left on the target, limits
+
+No hub change and no hub reinstall. Staged directory and image of 0.6.0 are in use; 0.5.1 and older images,
+staged directories and the backups stay. Limits: one update of one deployment; no tool run through the hub
+beyond the three read-only calls above.
 
 ## Issue #90 runbook: visibility change and `main` rules
 
