@@ -170,7 +170,9 @@ items) on named controllers with physical access and the configuration saved out
 4. The reboot request and the uptime-based detection work.
 
 The run of 2026-12-28 covered a non-hardware restore (name and boot brightness), a color order restore and the reboot
-with uptime detection on one ESP32-C3 with WLED 16.1.0; the password-field check of item 1 is not part of its record
+with uptime detection on one ESP32-C3 with WLED 16.1.0. For item 1, the saved `/json/cfg` of both controllers of that
+run holds no password values, only their lengths, and the MQTT user name field (empty there); network names and address
+settings are included, so a backup stays sensitive, and usermod settings were not examined for secrets
 ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 
 Not settled by source reading and staying unverified unless a run covers them: I2C pin clearing, clearing of linked

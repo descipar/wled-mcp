@@ -66,6 +66,12 @@ reports no CCT capability.
 
 End state: state, configuration and presets of both controllers equalled the baseline.
 
+Content of the real `/json/cfg` (checked by the coordinator in the saved responses of both controllers): no password
+values are present. Secrets appear only as integer length fields (`ap.pskl`, `nw.ins[].pskl`, `ota.pskl`,
+`if.mqtt.pskl`); `if.mqtt.user` is present too and was empty. Network names and address settings are part of the
+document, so a stored backup is still sensitive. Keys named `pin` are GPIO numbers. Usermod settings were not examined
+for secrets.
+
 Not covered: pin, LED count, matrix or button changes; I2C and linked-remote refusals; restore onto a different or
 replacement controller; recovery with `prior_backup_id`; reboot after a very long uptime (about three days here); HTTP
 transport; WLED 16.0.1; ESP8266 and other chips; effect or palette mapping; a visual check.
