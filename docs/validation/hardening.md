@@ -131,7 +131,7 @@ UDP sync (`udpn` set by direct state writes, not through the server):
 | Send on, send group 0: dry run and write | None | Unchanged |
 | Send on, an otherwise unused send group also set as B's receive group: dry run | Warned | Unchanged |
 | The same, real write, with A's "send on direct change" setting (`if.sync.send.dir`) off | Warned; applied and verified | Unchanged |
-| The same kind of write with that setting temporarily on | Warned | Took over state, brightness and colour |
+| The same kind of write with that setting temporarily on | Warned | Took over on/off, brightness and colour |
 
 So the warning can appear although nothing propagates, consistent with its "may" wording.
 
