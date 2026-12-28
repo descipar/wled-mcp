@@ -59,6 +59,7 @@ from wled_mcp.presets import (
 from wled_mcp.readmodels import Collector, as_dict, normalize_state, read_identity
 from wled_mcp.resources import OperationContext, PolledWrite, Resources
 from wled_mcp.server import Operation
+from wled_mcp.write_warnings import SYNC_SEND_WARNING, sync_send_enabled
 
 BackupId = Annotated[str, Field(min_length=1, max_length=64)]
 
@@ -161,6 +162,7 @@ class WritePlan:
     before: dict[str, JsonValue]
     warnings: list[str]
     details: dict[str, JsonValue]
+    sync: bool
 
 
 Planner = Callable[[OperationContext, bool], Awaitable[WritePlan]]
@@ -214,7 +216,7 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
                 "payload": route_payload(plan.route, plan.entry, preset_id),
                 "postconditions": postconditions(plan.route, preset_id),
             },
-            warnings=plan.warnings,
+            warnings=[*plan.warnings, *([SYNC_SEND_WARNING] if plan.sync else [])],
         )
 
     async def write(name: str, device_id: str, planner: Planner) -> Outcome:
@@ -238,9 +240,12 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
 
         outcome = await resources.write_polled(device_id, name, prepare)
         planned = box.get("plan")
-        if planned is None or not planned.warnings:
+        if planned is None:
             return outcome
-        return outcome.model_copy(update={"warnings": [*planned.warnings, *outcome.warnings]})
+        warnings = [*planned.warnings, *outcome.warnings]
+        if planned.sync and outcome.application != "not_attempted":
+            warnings.append(SYNC_SEND_WARNING)
+        return outcome.model_copy(update={"warnings": warnings})
 
     async def live_state(context: OperationContext) -> dict[str, JsonValue]:
         return as_dict(await context.read(Endpoint.STATE))
@@ -415,7 +420,8 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
             destination = plan_destination(store, target, request.overwrite, route)
             if route == "playlist":
                 check_playlist_members(store, members, target)
-            before = live_before(await live_state(context))
+            raw_state = await live_state(context)
+            before = live_before(raw_state)
             if route == "playlist":
                 refuse_running_playlist(before)
             warnings = [*destination.warnings, *playback_warnings(route, before, target)]
@@ -456,7 +462,8 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
                 "snapshot_type": kind,
                 "firmware_version": firmware.version,
             }
-            return WritePlan(route, snapshot.preset, destination, before, warnings, details)
+            sync = sync_send_enabled(raw_state)
+            return WritePlan(route, snapshot.preset, destination, before, warnings, details, sync)
 
         return planner
 
@@ -498,7 +505,8 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
             ]
             if executing:
                 await secure_destination(context, destination, firmware, _read_store)
-            return WritePlan("state", entry, destination, before, warnings, {})
+            sync = sync_send_enabled(state_raw)
+            return WritePlan("state", entry, destination, before, warnings, {}, sync)
 
         return planner
 
@@ -525,7 +533,8 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
             destination = plan_destination(store, request.preset_id, request.overwrite, "playlist")
             target = destination.preset_id
             check_playlist_members(store, members, target)
-            before = live_before(await live_state(context))
+            raw_state = await live_state(context)
+            before = live_before(raw_state)
             refuse_running_playlist(before)
             firmware = _firmware(await context.read(Endpoint.INFO))
             warnings = [*destination.warnings, *playback_warnings("playlist", before, target)]
@@ -545,7 +554,8 @@ def build_preset_workflow_operations(resources: Resources) -> tuple[Operation, .
                 "playback": playback_notes(members, before, target),
                 "firmware_version": firmware.version,
             }
-            return WritePlan("playlist", entry, destination, before, warnings, details)
+            sync = sync_send_enabled(raw_state)
+            return WritePlan("playlist", entry, destination, before, warnings, details, sync)
 
         return planner
 

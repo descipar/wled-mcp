@@ -92,3 +92,17 @@ Not covered: visual checks of colours, animation, dimming and flashing; live col
 multi-bus and other controllers; multi-device scenes and rooms; power cycle (software reboot only); settings PIN, OTA
 lock and other locked states; realtime input; hub, deployed container, staged uvx release, update and rollback; socket
 counts under load and stdio drain under a host; discovery, `wled_add_device`, discovery ranges and snapshot deletion.
+
+## Issue #335 validation: write warnings
+
+Requirements: WARN-01 to WARN-05 of [contract/write-warnings.md](../contract/write-warnings.md), including its proposed
+defaults, adopted as technical defaults and not owner answers. Mocked evidence only (`tests/test_write_warnings.py`,
+mock transports and `tmp_path`): no device, LAN or hub contact. The firmware facts stay source reading.
+
+Covered: both warnings on dry run and result; silent values of `udpn` and `bootps`; `sgrp` 0 and a plan without a write;
+identical request logs and POST bodies with and without the condition; uncertain writes keep the warning and are not
+replayed; per-device attribution for scene, room and zone; signal start, cancel and expiry. Every tool of WARN-04 already
+made a fresh `/json/state` read, so no read was added.
+
+Not covered: whether a real controller with sync send actually changes another one (the wording claims a possibility
+only); separate stdio and Streamable HTTP runs for these texts (both transports call the same operations).

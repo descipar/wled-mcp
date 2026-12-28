@@ -75,6 +75,7 @@ from wled_mcp.presets import (
 from wled_mcp.readmodels import as_dict, is_int, read_identity
 from wled_mcp.resources import OperationContext, Resources
 from wled_mcp.server import Operation
+from wled_mcp.write_warnings import SYNC_SEND_WARNING, sync_send_enabled
 
 # Steps before the first POST, named by a timeout message (ISSUE-117-DEC-001).
 READING: Final = "reading the target"
@@ -417,7 +418,9 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
 
     # ------------------------------------------------------------------ import
 
-    async def read_target(context: OperationContext, bundle: Bundle) -> tuple[Target, Firmware]:
+    async def read_target(
+        context: OperationContext, bundle: Bundle
+    ) -> tuple[Target, Firmware, bool]:
         info = as_dict(await context.read(Endpoint.INFO))
         identity = read_identity(info)
         state = as_dict(await context.read(Endpoint.STATE))
@@ -443,7 +446,7 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
             palettes=palettes,
             before=live_before(state),
         )
-        return target, Firmware(identity.version, identity.build_id)
+        return target, Firmware(identity.version, identity.build_id), sync_send_enabled(state)
 
     def plan_data(plan: ImportPlan, bundle: Bundle, target: Target) -> dict[str, JsonValue]:
         has_playlist = any(entry.route == "playlist" for entry in plan.entries)
@@ -698,6 +701,7 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
         # so it counts the most snapshots this request allows.
         locked_seconds = per_write * (writes + 2 + min(len(mappings.overwrite), writes)) + 1.0
         progress = Progress()
+        sync = False
         plan: ImportPlan | None = None
         warnings: list[str] = []
         context = context_for(device, Deadline(0.0))  # deadline set once the lock is held
@@ -707,7 +711,7 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
                 context.deadline = Deadline(start + per_write)
                 progress.records = context.backup_records
                 progress.step, progress.bound = READING, per_write
-                target, firmware = await read_target(context, bundle)
+                target, firmware, sync = await read_target(context, bundle)
                 plan = plan_import(bundle, target, mappings)
                 preview = plan_data(plan, bundle, target)
                 if request.dry_run or plan.blocked:
@@ -738,7 +742,10 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
                         application="not_attempted",
                         verification="not_requested",
                         data=data,
-                        warnings=plan.all_warnings(),
+                        warnings=[
+                            *plan.all_warnings(),
+                            *([SYNC_SEND_WARNING] if sync and plan.write_order() else []),
+                        ],
                     )
                 progress.results = [EntryResult(planned) for planned in plan.write_order()]
                 progress.occupied = sum(
@@ -777,6 +784,8 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
                 )
             warnings.append("The import stopped unexpectedly after a write.")
         assert plan is not None
+        if sync and progress.dispatched:
+            warnings.append(SYNC_SEND_WARNING)
         return outcome_of(name, device_id, progress, plan, warnings)
 
     return (

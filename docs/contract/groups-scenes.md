@@ -168,7 +168,7 @@ in expansion order:
 | `candidates`, `candidate_total` | For `AMBIGUOUS_NAME`: at most 10 `{id, name}` candidates |
 | `master`, `segments` | `plan`, `payload` and `postconditions` exactly as the single-device planner returns them; null when there is nothing to plan or the device failed |
 | `resolved` | Name resolution per device: `segments`, `field`, `name`, `id`. The same name can resolve to different IDs on different devices |
-| `warnings` | Read anomalies, planner warnings, the numeric-ID portability warning |
+| `warnings` | Read anomalies, planner warnings, the numeric-ID portability warning and, for a device the plan would write, the [UDP sync warning](write-warnings.md) |
 
 Per-device refusals are those of the single-device tools: unknown name (`VALIDATION_ERROR`), ambiguous name, missing
 segment ID, effect or palette index out of range, colors of the wrong width for the range, `cct` or an option field
@@ -261,7 +261,7 @@ bounded by `ceil(devices / 4)` operation timeouts for the preflight plus `ceil(d
 | `application`, `verification`, `ok`, `error` | The device's own result: the values of its last step as the shared write engine reported them, unchanged; `ok` only for `applied/verified`. A proven master step followed by a segment step that was refused before it was sent is `applied/mismatch` |
 | `step`, `skipped` | The step that ended the device, and why a step was not run (or null) |
 | `steps[]` | Per step: `step` (`master` or `segments`), `application`, `verification`, `ok`, `error`, the `plan` and `postconditions` of the planner, and for segments `resolved`, `warnings` and, for an ambiguous name, `candidates` |
-| `warnings` | Read anomalies, planner warnings and the numeric-ID portability warning |
+| `warnings` | Read anomalies, planner warnings, the numeric-ID portability warning and the [UDP sync warning](write-warnings.md) |
 
 A device that was not written (preflight failure, or blocked by `strict`) is `not_attempted/not_requested` with
 `skipped` stating why and the preflight `error` when it was the failing one.

@@ -114,6 +114,8 @@ Room controllers the scene does not name are not an error: they are listed in
 `data.members_not_targeted` with one warning. A member that left the inventory is a per-device
 `UNKNOWN_DEVICE` preflight failure without I/O, as for a scene (an empty room writes nothing).
 
+The [UDP sync warning](write-warnings.md) is reported per device, as for a scene.
+
 Execution is the scene path unchanged: one target per member (`origin` `room:<id>/member:<n>`; a
 scene keeps its own origins), `plan_device` for the fresh read, access ceiling and the master and
 segment planners, then `apply_device` and `Resources.write_verified` (master step, then segment

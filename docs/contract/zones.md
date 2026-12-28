@@ -125,7 +125,8 @@ addresses), `spans` in logical order with each segment's `id`, `start` and `stop
 `flow_reversed`, `warnings` (overlaps already in the live layout) and `layout_changes: false`.
 `reversed` is reporting metadata: a reversed span lists its segments from the high LED end first
 and carries `flow_reversed`; the apply never sets a segment `reverse` (set it explicitly with
-`wled_patch_segments`).
+`wled_patch_segments`). A zone plan with `segments` and an apply add the [UDP sync warning](write-warnings.md) per
+device.
 
 ### Write-time guard
 

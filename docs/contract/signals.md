@@ -141,6 +141,7 @@ colour). `restored` is `ok=true` `applied` / `verified`; `skipped_conflict` is `
 `not_attempted` with a warning (device left as found); `uncertain` is `ok=false` with the engine's
 error. Cancelling an ended signal is `ok=true`, `not_attempted`, with the terminal record and a
 warning; cancelling one already restoring waits for that result and never starts a second restore.
+Start and a cancel that restores also warn about UDP sync send ([write-warnings](write-warnings.md)).
 
 ## Retry policy: re-read and decide, never replay
 

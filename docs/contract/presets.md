@@ -40,6 +40,9 @@ output" is not supported on WLED 16. The plan and result report the active prese
 playlist runs ([Restore](#restore-wled_restore_preset)). A warning also names the active preset marker when it is the
 destination, and the playlists that reference an overwritten destination (not edited).
 
+`wled_delete_preset` warns when the preset is the configured boot preset, and the preset writes that change live output
+(and `wled_activate_preset`) warn when UDP sync send may affect other controllers ([write-warnings](write-warnings.md)).
+
 ## Write routes
 
 Each write is exactly one POST to `/json/state`, never repeated:
