@@ -26,7 +26,7 @@ on WLED 16.0.1. No support is promised
   `wled_set_discovery_ranges` and `wled_add_device` find and add controllers on request; the writes
   touch only the inventory file ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/discovery.md)).
 - State, catalogs and effect search: normalized state and capabilities, each device's own effect
-  and palette catalogs, effects filtered by firmware metadata or searched by curated properties; runtime diagnostics (uptime, heap, signal, filesystem) and opt-in palette colours (not yet released).
+  and palette catalogs, effects filtered by firmware metadata or searched by curated properties (partial coverage: an unlisted effect may flash, and `flashing` is no photosensitivity guarantee; the added `flashing` entries are not yet released); runtime diagnostics (uptime, heap, signal, filesystem) and opt-in palette colours (not yet released).
 - Typed changes: power, brightness, a patch of selected segments or a replacement of the complete
   layout, with effects and palettes by name or ID checked against the device's catalog first; nightlight, default transition and playlist advance (not yet released).
 - Zones and rooms: a zone file maps a physical region to devices and LED ranges (changes outside
@@ -115,8 +115,7 @@ ranges ([dependency policy](https://github.com/descipar/wled-mcp/blob/main/docs/
 ## Compatibility
 
 What the checks cover; the evidence and the firmware tiers are in
-[docs/contract/compatibility.md](https://github.com/descipar/wled-mcp/blob/main/docs/contract/compatibility.md). This is not a
-support commitment (see [Support](https://github.com/descipar/wled-mcp/blob/main/README.md#support)).
+[docs/contract/compatibility.md](https://github.com/descipar/wled-mcp/blob/main/docs/contract/compatibility.md). This is not a support commitment (see [Support](https://github.com/descipar/wled-mcp/blob/main/README.md#support)).
 
 | Area | Status |
 | --- | --- |
@@ -128,11 +127,12 @@ support commitment (see [Support](https://github.com/descipar/wled-mcp/blob/main
 | Windows | experimental |
 | macOS | experimental |
 | WLED 16.0.1 | tested |
-| WLED 16.x other than 16.0.1 | unknown |
+| WLED 16.1.0 | expected |
+| WLED 16.x other than 16.0.1 and 16.1.0 | unknown |
 | WLED below 16.0.0, including 0.15.x | unsupported |
 
-Unsupported or unrecognized firmware is served with a warning and never refused;
-`wled_get_state` reports the tier in `diagnostics.firmware_support`.
+Unsupported or unrecognized firmware is served with a warning and never refused; `wled_get_state` reports the tier in `diagnostics.firmware_support`.
+`expected` (16.1.0, not yet released) means source review and mock tests, not hardware acceptance.
 
 ## Limitations
 

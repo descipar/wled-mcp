@@ -44,6 +44,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = [
     ("16.0.1", "tested", None),
     ("16.0.0", "unknown", None),
+    ("16.1.0", "expected", None),  # source review and mocks, #334
+    ("16.1.1", "unknown", None),
+    ("16.1.0-b1", "unknown", None),  # a suffixed build is not the reviewed release
+    ("16.1.0+mod", "unknown", None),
     ("16.2.3", "unknown", None),
     ("16.0.1-b1", "unknown", None),  # a build of a release above the floor
     ("17.0.0", "unknown", None),
@@ -79,18 +83,18 @@ def test_classify_never_raises_on_non_string_or_empty_input(value):
 
 
 def test_policy_data_matches_dec_020():
-    # DEC-020: floor 16.0.0, tested currently 16.0.1, expected empty until a review.
+    # DEC-020: floor 16.0.0, tested currently 16.0.1; 16.1.0 is expected (#334).
     assert MINIMUM_SUPPORTED == "16.0.0"
     assert compat.TESTED == frozenset({"16.0.1"})
-    assert compat.EXPECTED == frozenset()
+    assert compat.EXPECTED == frozenset({"16.1.0"})
     assert all(classify(version) == "tested" for version in compat.TESTED)
 
 
 def test_expected_tier_is_data_driven(monkeypatch):
     # Promotion to "expected" is a data edit with evidence, not a code change.
-    monkeypatch.setattr(compat, "EXPECTED", frozenset({"16.1.0"}))
-    assert classify("16.1.0") == "expected"
-    assert classify("16.1.1") == "unknown"
+    monkeypatch.setattr(compat, "EXPECTED", frozenset({"16.2.0"}))
+    assert classify("16.2.0") == "expected"
+    assert classify("16.2.1") == "unknown"
     # A listed version below the floor stays unsupported: the floor is checked first.
     monkeypatch.setattr(compat, "TESTED", frozenset({"16.0.1", "0.15.1"}))
     assert classify("0.15.1") == "unsupported"

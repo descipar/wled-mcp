@@ -49,7 +49,7 @@ Resource requirements MCPRES-01 to MCPRES-08 (#258): [contract/resources.md](con
 
 Address-only start and session enrollment ADDR-01 to ADDR-16 (#307): [contract/address-start.md](contract/address-start.md).
 
-Planned, not implemented: WLED 16.1.0 review FWREV-01 to FWREV-05 and flashing coverage FLASH-01 to FLASH-04 (#334): [contract/firmware-review.md](contract/firmware-review.md).
+Implemented, not yet released: WLED 16.1.0 review FWREV-01 to FWREV-05 and flashing coverage FLASH-01 to FLASH-04 (#334): [contract/firmware-review.md](contract/firmware-review.md).
 
 Planned, not implemented: write warnings WARN-01 to WARN-05 (#335): [contract/write-warnings.md](contract/write-warnings.md).
 

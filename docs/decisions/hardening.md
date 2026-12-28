@@ -382,3 +382,25 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-27.
     lock or mode calls. It would not stop the same writer from replacing content, and Windows lacks the primitives.
     Revisit only if a deployment with a less trusted writer becomes a requirement.
 - Affected: PRE-04, PRE-06, [SECURITY.md](../../SECURITY.md#practical-limits). Supersedes: no recorded decision.
+
+## Issue #334 decisions
+
+Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-28.
+
+### ISSUE-334-DEC-001 — Bounded live check of WLED 16.1.0 on the selected test controller
+
+- ID: ISSUE-334-DEC-001
+- Status: active for issue #334; expires when #334 closes.
+- Authority: human decision (owner statement relayed by the coordinator session, 2026-12-28): "[the test controller]
+  ist freigegeben um 16.1.0 zu testen" (English: "[the test controller] is authorized for testing 16.1.0"; the bracket
+  replaces the controller's name). The bounds below are the coordinator's
+  wording of the scope.
+- Scope: issue #334 only, on the one selected test controller (its address stays out of every committed file), through
+  a local stdio build with a scratch data directory and a one-device inventory, not the hub.
+- Decision: read-only probes and bounded, restorable test writes are allowed to verify the firmware facts of FWREV-01
+  on WLED 16.1.0, after a state snapshot and with the recorded baseline restored afterwards (off, brightness 47,
+  presets exactly one entry "Solid" in slot 1, default transition 700 ms). One or two evidence runs, no matrix (DEC-028).
+  A read-only `GET /json/info` on 2026-12-28 showed the controller already running 16.1.0.
+- Not covered: a firmware update or flash, any configuration change, other controllers, the hub, a tag, a release,
+  publication, deployment or a merge. If the controller is not on 16.1.0 the run stops for an owner decision.
+- Affected: FWREV-01 to FWREV-03, [firmware-review.md](../contract/firmware-review.md). Supersedes: none.

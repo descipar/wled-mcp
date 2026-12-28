@@ -711,7 +711,8 @@ delegated decision (not a human decision). Details are in the linked files.
   rejected); [ISSUE-10-DEC-001](decisions/stage-1.md) (agent, traceability file and check);
   [ISSUE-13-DEC-001](decisions/stage-1.md) (human, stage-1 scope), [ISSUE-13-DEC-002](decisions/stage-1.md)
   (agent, "not applicable" boxes).
-- Bug and hygiene issues: [ISSUE-48-DEC-001](decisions/hardening.md) (human, segment-tool input
+- Bug and hygiene issues: [ISSUE-334-DEC-001](decisions/hardening.md) (human, bounded live check of
+  WLED 16.1.0); [ISSUE-48-DEC-001](decisions/hardening.md) (human, segment-tool input
   rejection; supersedes parts of ISSUE-7-DEC-006); [ISSUE-52-DEC-001](decisions/hardening.md)
   (delegated, `wled_set_state` brightness on an off master); [ISSUE-53-DEC-001](decisions/hardening.md)
   (delegated, stdio socket guard); [ISSUE-55-DEC-001](decisions/hardening.md) (coordinator,

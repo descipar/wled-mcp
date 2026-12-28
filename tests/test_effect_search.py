@@ -51,12 +51,22 @@ WLED_16_0_1_EFFECTS = {
     9: "Rainbow",
     12: "Fade",
     17: "Twinkle",
+    22: "Sparkle+",
     23: "Strobe",
+    24: "Strobe Rainbow",
+    25: "Strobe Mega",
+    26: "Blink Rainbow",
+    57: "Lightning",
     67: "Colorwaves",
     72: "Noise 3",
     108: "Sine",
     115: "Blends",
 }
+
+# The same transcription for v16.1.0 (commit 3104d5c): the same pairs plus the one curated
+# effect that is new in that release.
+WLED_16_1_0_EFFECTS = {**WLED_16_0_1_EFFECTS, 221: "Morse Code"}
+FLASHING_334 = {22, 24, 25, 26, 57, 221}
 
 
 def prop(value, confidence="recommended", basis="author_judgement", evidence="synthetic"):
@@ -277,7 +287,7 @@ def test_ordering_limit_and_truncation():
     [
         ("16.0.1", "reviewed", False),
         ("16.0.1-custom", "unreviewed", True),
-        ("16.1.0", "unreviewed", True),
+        ("16.1.1", "unreviewed", True),
     ],
 )
 def test_firmware_review_state_warns_but_still_returns_exact_matches(version, match, warns):
@@ -301,8 +311,8 @@ def test_unsupported_or_unrecognizable_firmware_does_not_apply_the_catalog(versi
 
 def test_shipped_catalog_validates_and_matches_the_16_0_1_names_and_ids():
     shipped = shipped_catalog()
-    assert {e.id: e.name for e in shipped.effects} == WLED_16_0_1_EFFECTS
-    assert shipped.firmware.reviewed == ["16.0.1"]
+    assert {e.id: e.name for e in shipped.effects} == WLED_16_1_0_EFFECTS
+    assert shipped.firmware.reviewed == ["16.0.1", "16.1.0"]
     for entry in shipped.effects:
         for name, value in entry.properties.items():
             if name in ("motion", "strip_length", "visibility", "palette_saturation_need"):
@@ -361,6 +371,40 @@ def test_package_data_is_inside_the_package_tree():
     assert (ROOT / "src" / "wled_mcp" / "catalog_data" / "effect_properties.json").is_file()
     distribution = (ROOT / "scripts" / "check_distribution.py").read_text("utf-8")
     assert "wled_mcp/catalog_data/effect_properties.json" in distribution
+
+
+# ------------------------------------------------------------------ flashing coverage (#334)
+
+
+def device_list(effects: dict[int, str], length: int) -> list[str]:
+    return [effects.get(i, "RSVD") for i in range(length)]
+
+
+@pytest.mark.parametrize(
+    ("version", "effects", "length"),
+    [("16.0.1", WLED_16_0_1_EFFECTS, 220), ("16.1.0", WLED_16_1_0_EFFECTS, 223)],
+)
+def test_flashing_filter_returns_the_curated_flashers_present_on_the_device(
+    version, effects, length
+):
+    names = device_list(effects, length)
+    flashing, warnings = run(
+        shipped_catalog(), names, version=version, flashing=["occasional", "frequent"], limit=50
+    )
+    assert warnings == [] and flashing["catalog"]["firmware_match"] == "reviewed"
+    assert set(ids(flashing)) >= FLASHING_334 & set(effects)
+    assert 221 not in ids(flashing) or version == "16.1.0"
+    calm, _ = run(shipped_catalog(), names, version=version, flashing=["none"], limit=50)
+    assert not set(ids(calm)) & (FLASHING_334 | {1, 23})
+    # An effect without a flashing value is never reported as free of flashing.
+    uncovered = {e.id for e in shipped_catalog().effects if "flashing" not in e.properties}
+    assert uncovered and not set(ids(calm)) & uncovered
+    assert not set(ids(calm)) - set(effects)
+
+
+def test_screened_candidates_without_a_value_stay_uncurated():
+    curated = {e.id for e in shipped_catalog().effects}
+    assert not curated & {21, 31, 32, 220, 222}
 
 
 # -------------------------------------------------------------------- request validation

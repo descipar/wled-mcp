@@ -48,6 +48,8 @@ class PresetDevice:
         self.persist_delay = 0  # presets.json readbacks before psave/pdel become visible
         self.apply_delay = 0  # state readbacks before ps becomes visible
         self.persist = True  # False: ACK the POST but never store anything
+        # WLED 16.1.0 (#334): a delete of the boot preset also clears ``info.leds.bootps``.
+        self.clears_boot_preset = False
         self.post_mode = "ok"  # ok | timeout_after_apply | timeout_no_apply | connect_error
         self.entry_mutator: Callable[[dict[str, Any]], None] | None = None
         self.before_presets_get: Hook | None = None
@@ -177,6 +179,9 @@ class PresetDevice:
         elif kind == "pdel":
             if self.persist:
                 self.store.pop(str(body["pdel"]), None)
+                leds = self.info.get("leds", {})
+                if self.clears_boot_preset and leds.get("bootps") == body["pdel"]:
+                    leds["bootps"] = 0
         else:  # ps: applyPreset sets the active marker; a playlist sets pl
             identifier = body["ps"]
             entry = self.store.get(str(identifier)) or {}

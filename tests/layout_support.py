@@ -27,6 +27,11 @@ walks rows ``startY..stopY`` at ``x + width * y`` for a trailing strip too).
 or ``stop`` differs from the current value before any clamping, so a Y-only change keeps
 the name; ``si`` and ``set`` are constrained to 0-3 (L277-278), ``c3`` to 0-31 and ``m12``
 to 0-7; ``cct`` is applied by every build (``setCCT``), not only by WLED 16.
+
+WLED 16.1.0 behavior (#334, commit 3104d5c, opt-in ``v161=True``): ``setMainSegmentId``
+falls back to the last active segment (ID 0 if none) instead of accepting an inactive
+slot (also 16.0.1), and the rewritten ``setGeometry`` forces rows 0..1 on a trailing
+strip after the matrix.
 """
 
 from __future__ import annotations
@@ -82,6 +87,7 @@ class FakeWLED:
         v16: bool = False,
         matrix: tuple[int, int] | None = None,
         buses: list[tuple[int, int, int]] | None = None,
+        v161: bool = False,
     ) -> None:
         active = (
             segments
@@ -99,6 +105,7 @@ class FakeWLED:
         self.lc = lc
         self.seglc = seglc
         self.v16 = v16
+        self.v161 = v161
         self.matrix = matrix
         self.buses = buses
         for slot in self.slots:
@@ -196,8 +203,7 @@ class FakeWLED:
     def apply(self, body: dict[str, Any]) -> None:
         self._apply_master(body)
         if "mainseg" in body:
-            value = body["mainseg"]
-            self.mainseg = value if 0 <= value < len(self.slots) else 0
+            self._set_main(body["mainseg"])
         seg = body.get("seg")
         if isinstance(seg, dict):
             self._apply_segment(seg)
@@ -211,6 +217,14 @@ class FakeWLED:
                         deleted += 1
             if len(self.slots) > 3 and deleted >= len(self.slots) // 2:
                 self._purge()
+
+    def _set_main(self, value: int) -> None:
+        in_range = 0 <= value < len(self.slots)
+        if not self.v161:
+            self.mainseg = value if in_range else 0
+            return
+        active = [s["id"] for s in self.active()]
+        self.mainseg = value if value in active else max(active, default=0)
 
     def _apply_master(self, body: dict[str, Any]) -> None:
         """Top-level ``on``/``bri`` per pinned ``json.cpp`` L314-318 and ``toggleOnOff``."""
@@ -259,7 +273,7 @@ class FakeWLED:
             if stop <= start:
                 slot["stop"] = 0
                 if seg_id == self.mainseg:
-                    self.mainseg = 0
+                    self._set_main(0)
                 return
             slot["start"], slot["stop"] = start, stop
             if changed and "n" not in obj:
@@ -322,7 +336,7 @@ class FakeWLED:
         if i2 <= i1:
             slot["stop"] = 0
             if seg_id == self.mainseg:
-                self.mainseg = 0
+                self._set_main(0)
             return False
         if i1 < width or cells <= i1 < self.led_count:
             slot["start"] = i1
@@ -332,6 +346,8 @@ class FakeWLED:
             slot["stop"] = max(1, min(i2, width))
         slot["startY"] = i1y if i1y < height else 0
         slot["stopY"] = max(1, min(i2y, height))
+        if self.v161 and slot["start"] >= cells:
+            slot["startY"], slot["stopY"] = 0, 1
         if slot["start"] >= slot["stop"] or slot["startY"] >= slot["stopY"]:
             slot["stop"] = 0
             return False

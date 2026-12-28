@@ -1,7 +1,7 @@
 # WLED 16.1.0 review and flashing coverage
 
-Requirements of [#334](https://github.com/descipar/wled-mcp/issues/334). **Planned, not implemented**: the current support
-tiers are in [compatibility.md](compatibility.md) and the current catalog in [effect-search.md](effect-search.md). Source:
+Requirements of [#334](https://github.com/descipar/wled-mcp/issues/334). **Implemented, not yet released**: the support
+tiers are in [compatibility.md](compatibility.md) and the catalog in [effect-search.md](effect-search.md). Source:
 proposals `2026-12-27-P1` and `2026-12-27-P5` of the [research report](../research/2026-12-27.md), selected by the
 maintainer in the project session, 2026-12-27. Items marked *proposed default* are technical choices that were not
 individually confirmed. Acceptance criteria are in the issue.
@@ -33,6 +33,8 @@ of [effect-search.md](effect-search.md).
 
 ## Exclusions
 
-No controller contact, hardware evidence or `tested` tier. No new tool, parameter or per-version behavior. No name-based
+No `tested` tier and no hardware acceptance claim for 16.1.0. A bounded live check of single FWREV-01 facts was allowed
+under ISSUE-334-DEC-001; it is recorded as a live observation ([validation](../validation/hardening.md)) and does not
+change the tier. No firmware update or configuration change. No new tool, parameter or per-version behavior. No name-based
 flashing heuristic. Effect hints for ignored settings (`2026-12-27-P4`) are deferred and have no requirement. Write-side
 warnings are [write-warnings.md](write-warnings.md).
