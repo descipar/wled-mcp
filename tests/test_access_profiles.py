@@ -266,6 +266,7 @@ MANAGE_TOOLS = frozenset(
         # Server backup files and preset restore (#347).
         "wled_create_backup",
         "wled_restore_backup_presets",
+        "wled_restore_backup_configuration",
         # Local persistent artifacts (stored definitions) are manage as well.
         "wled_save_group",
         "wled_delete_group",
@@ -487,6 +488,10 @@ WRITE_CALLS: dict[str, dict[str, Any]] = {
         "shuffle": False,
     },
     "wled_import_presets": {"device_id": "desk", "bundle": {}},
+    "wled_restore_backup_configuration": {
+        "device_id": "desk",
+        "backup_id": "c-20260101T000000Z-aaaaaaaaaaaa",
+    },
     "wled_restore_backup_presets": {
         "device_id": "desk",
         "backup_id": "c-20260101T000000Z-aaaaaaaaaaaa",
@@ -816,7 +821,8 @@ async def test_a_control_composite_cannot_reach_a_read_capped_device_even_when_l
 
 
 def test_post_state_is_referenced_only_by_the_engines_and_the_import_path():
-    allowed = {"client.py", "resources.py", "bundle_tools.py"}
+    # config_restore_tools: only the separate reboot request of #348, after require_write.
+    allowed = {"client.py", "resources.py", "bundle_tools.py", "config_restore_tools.py"}
     users = set()
     for path in sorted(SRC.glob("*.py")):
         tree_ = ast.parse(path.read_text("utf-8"))
@@ -830,6 +836,14 @@ def test_post_state_is_referenced_only_by_the_engines_and_the_import_path():
     # A new module calling the sink directly bypasses the guard: route it through a
     # Resources engine or an explicit Resources.require_write and extend this test.
     assert users == allowed, users
+
+
+def test_the_configuration_write_has_one_caller_that_checks_access_first():
+    users = {path.name for path in SRC.glob("*.py") if ".post_config(" in path.read_text("utf-8")}
+    assert users == {"config_restore_tools.py"}
+    text = (SRC / "config_restore_tools.py").read_text("utf-8")
+    body = text[text.index("async def restore_configuration") :]
+    assert body.index("resources.require_write(device.id)") < body.index("await restore_locked(")
 
 
 def test_every_engine_checks_access_as_its_first_statement():

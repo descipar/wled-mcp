@@ -1,4 +1,4 @@
-"""Controller backup and preset restore tools (issue #347).
+"""Controller backup and preset restore tools (issues #347 and #348).
 
 ``wled_create_backup`` only reads devices and writes one server file per controller;
 ``wled_restore_backup_presets`` writes entries through the same per-entry state and
@@ -8,6 +8,7 @@ returned or logged. Contract: docs/contract/controller-backup.md.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Final
 
 import anyio
@@ -43,6 +44,8 @@ from wled_mcp.capabilities import aggregate_cct, matrix_of
 from wled_mcp.catalogs import load_catalog
 from wled_mcp.client import ClientFailure, Deadline, Endpoint
 from wled_mcp.config import Device
+from wled_mcp.config_restore import is_complete
+from wled_mcp.config_restore_tools import build_restore_configuration
 from wled_mcp.controller_backups import BackupContent, ControllerBackupStore, Saved
 from wled_mcp.models import DomainError, Outcome
 from wled_mcp.preset_tools import DESTRUCTIVE, READ_ONLY
@@ -158,6 +161,26 @@ async def _names(context: OperationContext, endpoint: Endpoint) -> dict[int, str
     }
 
 
+async def _read_configuration(
+    context: OperationContext,
+) -> tuple[dict[str, JsonValue] | None, DomainError | None]:
+    """The configuration, or why it is missing; a failure never loses the presets."""
+    # Leave time to store the presets when this read is what runs out of time.
+    remaining = context.deadline.remaining()
+    bounded = Deadline(context.deadline.expires - min(1.0, remaining * 0.25))
+    try:
+        value = await context.client.read(context.device, Endpoint.CONFIG, bounded)
+    except ClientFailure as failure:
+        return None, failure.error
+    if not isinstance(value, dict) or not is_complete(value):
+        return None, DomainError(
+            code="INVALID_RESPONSE",
+            message="The controller's configuration was incomplete and was not stored.",
+            reconciliation="Nothing was written to the device.",
+        )
+    return value, None
+
+
 async def _read_content(context: OperationContext) -> BackupContent:
     info = as_dict(await context.read(Endpoint.INFO))
     identity = read_identity(info)
@@ -209,10 +232,13 @@ def build_backup_operations(resources: Resources) -> tuple[Operation, ...]:
         }
         saved: Saved | None = None
         count = 0
+        missing: DomainError | None = None
         try:
             resources.require_access(device_id, ToolClass.MANAGE)
             async with resources.operation(device_id) as context:
                 content = await _read_content(context)
+                configuration, missing = await _read_configuration(context)
+                content = replace(content, configuration=configuration)
                 count = len(content.presets or ())
                 if dry_run:
                     await anyio.to_thread.run_sync(store.check_size, device_id, content)
@@ -234,6 +260,9 @@ def build_backup_operations(resources: Resources) -> tuple[Operation, ...]:
                 return entry, []
         entry["status"] = "would_save" if dry_run else "saved"
         entry["preset_count"] = count
+        if missing is not None:  # the presets are stored, the controller still counts as failed
+            entry["status"] = "failed"
+            entry["error"] = missing.model_dump(mode="json")
         if saved is None:
             return entry, []
         entry["backup_id"], entry["pruned"] = saved.backup_id, saved.pruned
@@ -579,8 +608,8 @@ def build_backup_operations(resources: Resources) -> tuple[Operation, ...]:
             tool_class=ToolClass.MANAGE,
             group="backup",
             description=(
-                "Back up the presets and playlists of the listed device_ids, or of every "
-                "configured controller with all_devices=true, to one server file each. Only "
+                "Back up presets, playlists and configuration of the listed device_ids, or of "
+                "all controllers with all_devices=true, to one server file each. Only "
                 "reads the controllers; one failure does not stop the others (data.devices). "
                 "Beyond the retention limit the oldest backups of a controller are deleted. Use "
                 "dry_run=true to check without writing a file."
@@ -618,4 +647,5 @@ def build_backup_operations(resources: Resources) -> tuple[Operation, ...]:
             execute=restore_backup_presets,
             annotations=DESTRUCTIVE,
         ),
+        build_restore_configuration(resources, store),
     )

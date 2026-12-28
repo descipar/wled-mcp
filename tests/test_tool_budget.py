@@ -71,9 +71,10 @@ TOOL_BUDGET = {
     "wled_create_backup": 900,  # #347
     "wled_list_backups": 600,
     "wled_restore_backup_presets": 1900,
+    "wled_restore_backup_configuration": 1600,  # #348 (measured 1202)
 }
 # The same measure summed over the tools a profile serves.
-PROFILE_BUDGET = {"full": 68350, "control": 46050, "read-only": 22450}
+PROFILE_BUDGET = {"full": 69600, "control": 46050, "read-only": 22450}
 
 # The same measure summed over the tools of one group in the ``full`` profile (#236). Groups
 # are disjoint, so a selection costs the sum of its groups.
@@ -85,7 +86,7 @@ GROUP_BUDGET = {
     "signals": 4250,
     "diagnostics": 2050,
     "discovery": 3250,
-    "backup": 3400,  # #347
+    "backup": 3700,  # #347, #348
 }
 
 GROW = (

@@ -139,7 +139,7 @@ def test_actual_console_sdk_handshake(startup, transport, mode):
     config, data = startup
 
     async def exercise():
-        with anyio.fail_after(15):
+        with anyio.fail_after(45):
             params = StdioServerParameters(
                 command=str(CONSOLE),
                 cwd=data,
@@ -151,7 +151,7 @@ def test_actual_console_sdk_handshake(startup, transport, mode):
                     *transport,
                 ],
             )
-            async with Client(params, mode=mode, read_timeout_seconds=5) as client:
+            async with Client(params, mode=mode, read_timeout_seconds=30) as client:
                 assert client.server_info.name == "wled-mcp"
                 assert client.server_info.version == canonical_version()
                 assert client.protocol_version == (

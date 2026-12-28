@@ -33,7 +33,7 @@ on WLED 16.0.1 and 16.1.0. No support is promised
   it are refused); a stored group can be a room that `wled_apply_room` addresses
   as a whole ([rooms](https://github.com/descipar/wled-mcp/blob/main/docs/contract/rooms.md)).
 - Presets, groups and scenes: persistent presets with snapshots, restore, bundles and playlists; named groups and
-  multi-device scenes with a dry-run plan; multi-controller preset backup and restore ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/controller-backup.md), not yet released).
+  multi-device scenes with a dry-run plan; multi-controller preset backup and restore ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/controller-backup.md)) and restore of backed-up settings, never network or security ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/configuration-restore.md); not yet released).
 - Observe and explain (read-only): sampled live LED colours, an explanation of why a change may not
   show, and a static SVG layout preview. None proves a cause or colour accuracy.
 - Temporary signals: a colour on chosen segments for a bounded time, then restored only if nobody
@@ -50,7 +50,7 @@ All tools, each with its read-only, write or destructive hint, are listed in the
 [tool contract](https://github.com/descipar/wled-mcp/blob/main/docs/TOOL-CONTRACT.md#tools-at-a-glance).
 
 <!-- wled-coverage:start -->
-WLED feature coverage: 65 % of the planned scope, 52 % of WLED overall ([method and list](https://github.com/descipar/wled-mcp/blob/main/docs/WLED-COVERAGE.md)).
+WLED feature coverage: 70 % of the planned scope, 59 % of WLED overall ([method and list](https://github.com/descipar/wled-mcp/blob/main/docs/WLED-COVERAGE.md)).
 <!-- wled-coverage:end -->
 ## Safety model
 

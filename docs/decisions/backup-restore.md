@@ -1,8 +1,8 @@
 # Backup and restore decisions
 
 Read with [DECISIONS.md](../DECISIONS.md). The issue scopes are owner-approved (project session, 2026-12-28, paraphrase:
-both are selected, to be implemented before the next release, #347 first, one pull request each). The entries below are
-proposed technical defaults.
+both are selected, to be implemented before the next release, #347 first, one pull request each). The DEC-001 entries
+below are proposed technical defaults; ISSUE-348-DEC-002 is an owner decision.
 
 ## Issue #347 decisions
 
@@ -34,3 +34,17 @@ proposed technical defaults.
   remotes, configured I2C pins and differing chip type with hardware; one configuration POST and a separate reboot
   request. Details: [configuration-restore](../contract/configuration-restore.md).
 - Affected: CFGR-01 to CFGR-08. Revalidate after the hardware run.
+
+### ISSUE-348-DEC-002 — Additional restore exclusions confirmed
+
+- ID: ISSUE-348-DEC-002
+- Recorded date: 2026-12-28
+- Status: active
+- Authority: owner answer, project session and
+  [issue #348](https://github.com/descipar/wled-mcp/issues/348) comment, 2026-12-28 (paraphrase)
+- Scope: the configuration restore of issue #348 only
+- Decision: the proposed additional exclusions are confirmed. Besides network, access point, Wi-Fi, Ethernet and security
+  settings, a restore does not write MQTT, Hue, Alexa, realtime input, DMX or usermod settings, the mDNS name or the sync
+  ports.
+- Affected: CFGR-03, CFGR-04; [configuration-restore](../contract/configuration-restore.md). Confirms that part of
+  ISSUE-348-DEC-001; its other technical choices stay proposed defaults.

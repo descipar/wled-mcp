@@ -204,6 +204,8 @@ MODULE_GROUPS: dict[str, set[str]] = {
     "enroll_tools": {"discovery"},
     "config": {"discovery"},
     "backup_tools": {"backup"},
+    "config_restore": {"backup"},
+    "config_restore_tools": {"backup"},
     "backup_restore": {"backup"},
     "controller_backups": {"backup"},
     "guidance": set(TOOL_GROUPS),  # composed from the registered set; see the tests above

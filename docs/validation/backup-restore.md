@@ -16,3 +16,22 @@ Mock transport only (`tests/test_controller_backup.py`); no controller or LAN wa
 Not run: the hardware run of the [contract](../contract/controller-backup.md#hardware-evidence) (needs separate
 authorization). Mocks do not show that WLED stores the written entries. Restore across different LED counts or
 firmware versions is unverified on hardware.
+
+## Issue #348: configuration backup and restore (2026-12-28)
+
+Mock transport only (`tests/test_configuration_restore.py`, firmware model `tests/config_support.py`); no controller or
+LAN was contacted. The model reproduces the partial-write behavior read from the WLED source; it is not evidence that a
+device behaves that way.
+
+| Scenario | Status | Evidence |
+| --- | --- | --- |
+| CFGR-T01 | mocked | response stored verbatim, no value in results or logs; missing `um`, failed and timed-out read keep the presets with `configuration=null` |
+| CFGR-T02 | mocked | hostile and changed backups, with and without hardware: allowlisted keys only, excluded settings unchanged and reported by fixed names |
+| CFGR-T03 | mocked | compensation values, color order map, whole matrix, unexpected change fails, timer limit |
+| CFGR-T04 | mocked | dry run with reads only and no file; missing preset references; no difference sends nothing |
+| CFGR-T05 | mocked | hardware opt-in and chip type; version, I2C, SPI, linked remote, incomplete read, size, ceiling and ID refusals |
+| CFGR-T06 | mocked | prior backup before the one write; storage failure, concurrent change, timeout, PIN lock, mismatch and unreadable readback without retry |
+| CFGR-T07 | mocked | reboot only on request and need, verified, lost configuration, controller that stays away, missing uptime |
+
+Not run: the hardware run of the [contract](../contract/configuration-restore.md#hardware-evidence) (needs separate
+authorization). Nothing shows that a real build returns the expected keys, applies or saves a write, or reboots.

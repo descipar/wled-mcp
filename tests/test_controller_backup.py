@@ -16,6 +16,7 @@ from tests.bundle_support import (
     state_preset,
     stored_playlist,
 )
+from tests.config_support import make_config
 from tests.preset_support import PresetFleet
 from tests.symlink_support import symlink_or_skip
 from tests.test_inventory_client import config, device
@@ -175,16 +176,17 @@ async def test_file_keeps_every_entry_and_results_carry_no_content(tmp_path):
     backup_id = await rig.backup("desk")
     document = json.loads(rig.path("desk", backup_id).read_text("utf-8"))
     assert document["format"] == "wled-mcp.controller-backup" and document["format_version"] == 1
-    assert document["configuration"] is None
+    assert document["configuration"] == make_config()
     assert {str(e["source_id"]): e["preset"] for e in document["presets"]} == source_store()
     assert document["catalog"]["effects"]["1"] == EFFECTS[1]
     listed = await rig.call("wled_list_backups")
     assert listed.data["count"] == 1 and listed.data["backups"][0]["preset_count"] == 7
-    assert listed.data["backups"][0]["has_configuration"] is False
+    assert listed.data["backups"][0]["has_configuration"] is True
     dry = await restore(rig, backup_id, device_id="desk", dry_run=True)
     for result in (listed, dry):
         text = result.model_dump_json()
         assert "&A=10" not in text and '"seg"' not in text and '"playlist":{' not in text
+        assert "synthetic-ssid" not in text and "synthetic-token" not in text
 
 
 @pytest.mark.anyio

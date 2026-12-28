@@ -31,7 +31,7 @@ There is no backup delete tool, no CLI command and no tool that returns the cont
 - Format: `format` `"wled-mcp.controller-backup"`, `format_version` 1, `backup_id`, `device_id`, `created_at`,
   `firmware` (`version`, `arch`), `capabilities` (`led_count`, `max_segments`, `matrix`), `catalog` (effect and palette
   names by ID), `presets` (list of `source_id`, `name`, `type`, `preset` as in bundle format 1, or `null`) and
-  `configuration` (object or `null`; always `null` until #348). Unknown keys, another format version, duplicate keys
+  `configuration` (object, or `null` when it could not be read completely or in files written before #348). Unknown keys, another format version, duplicate keys
   and non-finite numbers are `VALIDATION_ERROR` before any device I/O.
 - Every non-empty entry of `/presets.json` is stored verbatim, including `api-command`, `unknown` and malformed ones.
   The bundle export's address scan and 192 KiB limit do not apply, because the file is not returned.
@@ -40,10 +40,14 @@ There is no backup delete tool, no CLI command and no tool that returns the cont
 ## Create
 
 Controllers are processed independently, at most four at a time, each under its device lock and its own operation
-deadline. Reads per controller: `/json/info`, `/presets.json`, `/json/eff`, `/json/pal` (and `/json/cfg` with #348).
+deadline. Reads per controller: `/json/info`, `/presets.json`, `/json/eff`, `/json/pal` and `/json/cfg`
+([configuration-restore](configuration-restore.md#backup)).
 A failed read, an invalid `/presets.json` or a storage failure fails that controller only; no file is created for it.
 A controller whose `max_class` is below `manage` is reported `ACCESS_DENIED` without a read. An unknown ID in
 `device_ids` rejects the whole call before any I/O. A controller with no presets gets a valid backup with an empty list.
+
+A controller whose configuration could not be read completely is `failed` with the reason, but keeps its `backup_id`
+and `preset_count`.
 
 Envelope: `device_id=null`, `application=not_attempted`, `verification=not_requested`; `data.devices[]` in request or
 inventory order with `device_id`, `status` (`saved`, `would_save` or `failed`), `backup_id`, `preset_count`, `pruned`,

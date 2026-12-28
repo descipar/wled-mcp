@@ -1,9 +1,11 @@
 # Configuration backup and restore (issue #348)
 
-Contract for [issue #348](https://github.com/descipar/wled-mcp/issues/348) (CFGR-01 to CFGR-08). Not implemented yet.
+Contract for [issue #348](https://github.com/descipar/wled-mcp/issues/348) (CFGR-01 to CFGR-08). Implemented, not yet released;
+mock tests only ([validation](../validation/backup-restore.md#issue-348-configuration-backup-and-restore-2026-12-28)).
 Builds on [controller-backup.md](controller-backup.md) (#347). Authority:
 [DEC-045](../DECISIONS.md#dec-045--configuration-writes-for-restore-only); technical choices are proposed defaults
-([ISSUE-348-DEC-001](../decisions/backup-restore.md)). Firmware facts:
+([ISSUE-348-DEC-001](../decisions/backup-restore.md)); the additional exclusions are confirmed
+([ISSUE-348-DEC-002](../decisions/backup-restore.md)). Firmware facts:
 [SOURCES.md](../SOURCES.md#issue-348-wled-configuration-evidence). Everything here rests on source reading; none of it is
 hardware evidence.
 
@@ -42,10 +44,16 @@ Only these keys, built from an allowlist (never by removing keys from the backup
 network, access point, Wi-Fi, Ethernet and security settings: `nw`, `ap`, `wifi`, `eth`, `ota`, a PIN or any password
 field.
 
-**Also not restored (proposed defaults, not confirmed,
-[ISSUE-348-DEC-001](../decisions/backup-restore.md)):** `id.mdns`, `if.sync.port0`, `port1`, `espnow`, `if.nodes`,
-`if.live`, `dmx`, `if.mqtt`, `if.hue`, `if.va`, `id.inv`, `um`, `hw.btn.mqtt`, `rev`, `vid`, `sv`, `rb`. Custom ledmap
-and palette files are not part of a backup.
+**Also never written (confirmed, [ISSUE-348-DEC-002](../decisions/backup-restore.md)):** MQTT (`if.mqtt`,
+`hw.btn.mqtt`), Hue (`if.hue`), Alexa (`if.va`, `id.inv`), realtime input (`if.live`), DMX (`dmx`), usermod settings
+(`um`), the mDNS name (`id.mdns`) and the sync ports (`if.sync.port0`, `port1`).
+
+**Also never written (technical defaults):** `if.sync.espnow`, `if.nodes`, `rev`, `vid`, `sv`, `rb`, and every key the
+allowlist does not name. Custom ledmap and palette files are not part of a backup.
+
+Every allowlisted value is also checked for its expected type and range, and list entries (`timers.ins`,
+`hw.led.ins`, `hw.led.matrix.panels`, `hw.btn.ins`, `hw.com`) are rebuilt from their known keys, so unknown keys in a
+backup never reach the device. A value that does not fit is left out and listed.
 
 ## Refusals (whole request, before any write)
 
@@ -53,7 +61,10 @@ and palette files are not part of a backup.
 - No stored configuration, or an incomplete target read.
 - Target `nw.linked_remote` is not empty: every configuration POST clears that list, and restoring it would write a
   network setting.
-- Target has both `hw.if.i2c-pin` values set: by source, any later configuration POST on ESP32 can clear them.
+- Target has any `hw.if.i2c-pin` value set: by source, any later configuration POST on ESP32 can clear them.
+- Target has an SPI pin set without both MOSI and clock: any configuration POST clears it.
+- Target lacks a value that must be sent back (`hw.led.rgbwm`, `hw.led.fps`, `light.gc.*`), `nw`, or the pin lists,
+  or holds a gamma value outside the firmware's range: it cannot be preserved.
 - `hardware=true` and source or target `info.arch` is missing or they differ. `esp32` does not distinguish classic
   ESP32 module variants; the plan warns that pins must fit the board.
 - The serialized payload exceeds 8 KiB.
@@ -62,16 +73,24 @@ and palette files are not part of a backup.
 
 The plan compares backup and target and returns `changes` (every setting that would change: `path`, `from`, `to`,
 `section`, `needs_reboot`) and `not_restored` (every other difference: `path` and reason `never_written`,
-`not_supported`, `hardware_not_requested`, `absent_on_target`, `cannot_replace`; no values). Arrays replaced as a whole
+`not_supported`, `hardware_not_requested`, `absent_on_target`, `cannot_replace`; no values). Paths are fixed names:
+excluded areas appear as one entry (`nw`, `um`, `if.mqtt`), and a key without a rule appears as its parent with `.*`, so
+no key taken from a backup or device is returned. Arrays replaced as a whole
 (`timers.ins`, `hw.led.ins`, `hw.led.matrix.panels`, `hw.btn.ins`) are one change each.
 
 - `hw.com` is written only when the target's list is empty, because the firmware appends to it (`cannot_replace`).
-- A 2D matrix cannot be switched off by a configuration POST (`cannot_replace`).
+- A 2D matrix cannot be switched off by a configuration POST (`cannot_replace`). It is sent with both `mpc` and
+  `panels`, because a matrix without panels clears the panel list.
+- On a chip other than ESP32, a timer list longer than 16 is left out (`not_supported`): the firmware would drop
+  entries.
+- A button entry without a valid pin is ignored when comparing and verifying, because the firmware drops it.
 - Warnings: boot, nightlight, countdown, timer or button preset IDs absent on the target; sync send changes may
-  affect other controllers; segments and live transition can change; a wrong LED or pin setup can leave the strip dark
-  or need physical access.
+  affect other controllers; any write resets the live transition and the live UDP sync send toggle to the configured
+  values and segments can change; a wrong LED or pin setup can leave the strip dark or need physical access; network LED
+  outputs send to the addresses stored in the backup.
 
-A dry run stops here: two reads of the target, no POST, no file. No difference is `ok` with nothing sent.
+A dry run stops here: two reads of the target (a third, `/presets.json`, only when a planned change refers to a
+preset), no POST, no file. No difference is `ok` with nothing sent.
 
 ## Write sequence
 
@@ -88,8 +107,10 @@ Inside the target's device lock:
 5. The answer `{"success": true}` proves nothing. Poll `/json/cfg` until the sent values match. Report `mismatch`
    paths and `unexpected_changes` (any other path that differs from step 3, names only). Never correct or roll back.
 
-A settings PIN lock is rejected by the device and reported; the server never sends a PIN. Timeouts follow the preset
-writes (`WRITE_OUTCOME_UNKNOWN`, `VERIFICATION_MISMATCH`, `no_replay`).
+A settings PIN lock is rejected by the device (HTTP 401) and reported as `ACCESS_DENIED` with `not_applied`, as are
+HTTP 400 and 403; the server never sends a PIN. Timeouts follow the preset writes (`WRITE_OUTCOME_UNKNOWN`,
+`VERIFICATION_MISMATCH`, `no_replay`). Any path in `mismatch` or `unexpected_changes` makes the call fail with
+`VERIFICATION_MISMATCH` and no reboot is sent.
 
 Recovery is a new explicit call with `backup_id=prior_backup_id`; it is bound by the same rules, so it cannot undo an
 added color order map or a newly enabled matrix.
@@ -101,7 +122,9 @@ of them apply live). Without `reboot=true` the result reports `reboot_required: 
 verified readback and only if `reboot_required`, the server sends one `{"rb": true}` to `/json/state`, waits up to 60
 seconds for the controller to report a lower uptime and reads the configuration again. Result `reboot`: `not_needed`,
 `not_requested`, `verified`, `mismatch` or `unconfirmed`. The reboot is never sent in the configuration POST (it could
-run before the save) and never repeated.
+run before the save) and never repeated. `unconfirmed` fails the call with `WRITE_OUTCOME_UNKNOWN`. `reboot=true` is
+refused before any write when the controller reports no uptime. A call that finds nothing to change sends no reboot, so
+a reboot that was not requested with the restore is done in the WLED interface or by power.
 
 Readback before a reboot shows the running configuration, not that it was saved: `persistence` is `unverified` unless
 the reboot readback matched.
