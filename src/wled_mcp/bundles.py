@@ -119,6 +119,8 @@ class Bundle:
     effects: dict[int, str]
     palettes: dict[int, str]
     entries: tuple[BundleEntry, ...]
+    # What planning messages call the source; a controller backup is planned the same way.
+    origin: str = "bundle"
 
 
 # -------------------------------------------------------------------------- parser
@@ -189,7 +191,7 @@ def parse_bundle(raw: str | dict[str, JsonValue]) -> Bundle:
         matrix,
         effects,
         palettes,
-        _parse_entries(document["presets"]),
+        parse_entries(document["presets"]),
     )
 
 
@@ -235,7 +237,7 @@ def _parse_source(value: object) -> tuple[str, int | None, int | None, tuple[int
     )
 
 
-def _parse_names(value: object, where: str) -> dict[int, str]:
+def parse_names(value: object, where: str) -> dict[int, str]:
     if not isinstance(value, dict):
         raise _bad(f"'{where}' must be an object of ID to name.")
     names: dict[int, str] = {}
@@ -254,12 +256,12 @@ def _parse_names(value: object, where: str) -> dict[int, str]:
 def _parse_catalog(value: object) -> tuple[dict[int, str], dict[int, str]]:
     catalog = _exact_keys(value, {"effects", "palettes"}, "catalog")
     return (
-        _parse_names(catalog["effects"], "catalog.effects"),
-        _parse_names(catalog["palettes"], "catalog.palettes"),
+        parse_names(catalog["effects"], "catalog.effects"),
+        parse_names(catalog["palettes"], "catalog.palettes"),
     )
 
 
-def _parse_entries(value: object) -> tuple[BundleEntry, ...]:
+def parse_entries(value: object) -> tuple[BundleEntry, ...]:
     if not isinstance(value, list):
         raise _bad("'presets' must be a list.")
     if len(value) > MAX_BUNDLE_ENTRIES:
@@ -546,6 +548,7 @@ def _map_catalog(
     explicit: dict[int, int],
     planned: PlannedEntry,
     required: dict[tuple[str, int], dict[str, JsonValue]],
+    origin: str,
 ) -> int | None:
     """Target ID for one source effect/palette ID, or None (a finding is recorded)."""
     label = f"{kind}_map"
@@ -579,7 +582,7 @@ def _map_catalog(
     if source_name is None:
         planned.block(
             "UNSUPPORTED_CAPABILITY",
-            f"The bundle does not name {kind} {source_id}, so its identity on the target "
+            f"The {origin} does not name {kind} {source_id}, so its identity on the target "
             f"cannot be checked; map it explicitly in {label}.",
         )
         required.setdefault((kind, source_id), {"kind": kind, "source_id": source_id})
@@ -607,7 +610,7 @@ def _map_catalog(
     return None
 
 
-def _plan_state(
+def plan_state(
     planned: PlannedEntry,
     bundle: Bundle,
     target: Target,
@@ -646,10 +649,11 @@ def _plan_state(
                 f"{label}: ID is not below the target maximum {target.max_segments}.",
             )
         if _is_int(stop) and target.led_count is not None and stop > target.led_count:  # type: ignore[operator]
+            hint = ", edit the bundle" if bundle.origin == "bundle" else ""
             planned.block(
                 "UNSUPPORTED_CAPABILITY",
                 f"{label}: stop {stop} exceeds the target LED count {target.led_count}; "
-                "nothing is rescaled, edit the bundle.",
+                f"nothing is rescaled{hint}.",
             )
         if "startY" in segment or "stopY" in segment:
             two_d = True
@@ -676,6 +680,7 @@ def _plan_state(
                 explicit,
                 planned,
                 required,
+                bundle.origin,
             )
             if mapped is not None and mapped != value:
                 segment[key] = mapped
@@ -687,7 +692,8 @@ def _plan_state(
         )
     if "ledmap" in preset:
         planned.warnings.append(
-            "The entry selects a ledmap, a file on the device that is not part of the bundle."
+            "The entry selects a ledmap, a file on the device that is not part of the "
+            f"{bundle.origin}."
         )
     planned.route = "state"
     planned.entry = preset
@@ -905,7 +911,7 @@ def plan_import(bundle: Bundle, target: Target, mappings: Mappings) -> ImportPla
         if entry.destination is None:
             continue
         if entry.source.type == "state":
-            _plan_state(entry, bundle, target, mappings, required)
+            plan_state(entry, bundle, target, mappings, required)
     for entry in planned:
         if entry.destination is not None and entry.source.type == "playlist":
             _plan_playlist(entry, target, by_source, mappings, state_destinations)

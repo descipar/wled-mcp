@@ -203,6 +203,9 @@ MODULE_GROUPS: dict[str, set[str]] = {
     "discovery_config_tools": {"discovery"},
     "enroll_tools": {"discovery"},
     "config": {"discovery"},
+    "backup_tools": {"backup"},
+    "backup_restore": {"backup"},
+    "controller_backups": {"backup"},
     "guidance": set(TOOL_GROUPS),  # composed from the registered set; see the tests above
 }
 
@@ -300,8 +303,9 @@ def test_invalid_group_lists_are_positional_and_value_free(access_text, located)
         validate_document(document(f"[access]\n{access_text}\n"))
     message = str(caught.value)
     assert located in message and SECRET not in message
-    assert "core, presets, scenes, layout, signals, diagnostics, discovery, all" in message or (
-        "[0]: invalid" in message
+    assert (
+        "core, presets, scenes, layout, signals, diagnostics, discovery, backup, all" in message
+        or ("[0]: invalid" in message)
     )
 
 
@@ -328,7 +332,10 @@ def test_invalid_option_values_name_the_position_and_never_echo(tmp_path, value)
         load_config(str(path), str(tmp_path), {}, tool_groups=value)
     message = str(caught.value)
     assert message.startswith("--tool-groups: ") and "at position " in message
-    assert "(valid: core, presets, scenes, layout, signals, diagnostics, discovery, all)" in message
+    assert (
+        "(valid: core, presets, scenes, layout, signals, diagnostics, discovery, backup, all)"
+        in message
+    )
     assert SECRET not in message
 
 

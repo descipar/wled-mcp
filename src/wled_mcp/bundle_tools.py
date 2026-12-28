@@ -48,7 +48,7 @@ from wled_mcp.capabilities import aggregate_cct, matrix_of
 from wled_mcp.catalogs import load_catalog
 from wled_mcp.client import ClientFailure, Deadline, Endpoint
 from wled_mcp.config import Device
-from wled_mcp.models import DomainError, Outcome
+from wled_mcp.models import Application, DomainError, Outcome, Verification
 from wled_mcp.preset_tools import DESTRUCTIVE, READ_ONLY
 from wled_mcp.preset_writes import (
     PLAYLIST_LIVE_EFFECT,
@@ -173,7 +173,7 @@ def _conflict(message: str) -> ClientFailure:
     return ClientFailure(
         "PRESET_CONFLICT",
         message,
-        reconciliation="Read the presets again; snapshots taken by this import are kept.",
+        reconciliation="Read the presets again; snapshots already taken are kept.",
     )
 
 
@@ -222,6 +222,8 @@ class Progress:
     bound: float = 0.0  # time bound of that step in seconds
     occupied: int = 0  # snapshots this import has to take
     call_bound: float | None = None  # set when the lock scope itself expired
+    noun: str = "import"  # the calling operation, named in failure messages
+    preparation_reconcile: str = PREPARATION_RECONCILE
 
     @property
     def backup_ids(self) -> list[str]:
@@ -242,10 +244,10 @@ def _preparation_timeout(progress: Progress, failure: ClientFailure) -> ClientFa
         limit = f"The call's bound of {progress.call_bound:g} s, lock wait included, expired."
     return ClientFailure(
         "TIMEOUT",
-        f"The import timed out while {step}, before the first write; nothing was sent. "
+        f"The {progress.noun} timed out while {step}, before the first write; nothing was sent. "
         f"{limit} Cause: {failure.error.message}",
         retryable=failure.error.read_retryable,
-        reconciliation=PREPARATION_RECONCILE,
+        reconciliation=progress.preparation_reconcile,
     )
 
 
@@ -264,11 +266,160 @@ def _destination_unchanged(store: PresetStore, planned: PlannedEntry) -> None:
         )
 
 
+async def write_entry(
+    resources: Resources, context: OperationContext, result: EntryResult, progress: Progress
+) -> None:
+    """One entry: recheck, one POST, readback until verified or the entry deadline."""
+    planned = result.planned
+    assert planned.destination is not None and planned.entry is not None
+    assert planned.route is not None
+    store = parse_store(as_dict(await context.read(Endpoint.PRESETS)))
+    store.require_wellformed()
+    _destination_unchanged(store, planned)
+    if planned.route == "playlist":
+        try:
+            check_playlist_members(store, planned.members, planned.destination)
+        except ClientFailure:
+            raise _conflict(
+                "A playlist member changed after planning; it was not written."
+            ) from None
+        refuse_running_playlist(live_before(as_dict(await context.read(Endpoint.STATE))))
+    destination = Destination(
+        planned.destination,
+        planned.allocated,
+        planned.existing,
+        planned.existing_type,
+        store,
+        [],
+    )
+    expected = expected_entry(planned.route, planned.entry, planned.destination)
+    body = resources.client.encode_payload(
+        route_payload(planned.route, planned.entry, planned.destination)
+    )
+    remaining = context.deadline.remaining()
+    if remaining < 0.02:
+        raise ClientFailure("TIMEOUT", "Insufficient remaining write/verification budget.")
+    dispatch_deadline = Deadline(context.deadline.expires - min(1.0, remaining * 0.25))
+    dispatch_deadline.remaining()
+    # From here the entry may have been applied: never resend, never not_attempted.
+    progress.dispatched = True
+    result.status = "unknown"
+    try:
+        await resources.client.post_state(context.device, body, dispatch_deadline)
+    except ClientFailure:
+        result.transport_error = True
+    last = None
+    route = planned.route
+    while True:
+        try:
+            value = await context.read(Endpoint.PRESETS)
+        except ClientFailure:
+            value = None
+        if isinstance(value, dict):
+            verdict = entry_verdict(route, expected, destination, value)
+            if verdict.matched:
+                result.status = "verified"
+                result.interference = list(verdict.interference)
+                return
+            last = verdict
+        try:
+            await anyio.sleep(min(resources.poll_interval_seconds, context.deadline.remaining()))
+        except ClientFailure:
+            break
+    if last is not None and not (result.transport_error and last.unchanged):
+        result.status = "mismatch"
+        result.differences = list(last.differences)
+        result.interference = list(last.interference)
+        result.observed = last.observed
+
+
+async def execute_writes(
+    resources: Resources,
+    device: Device,
+    context: OperationContext,
+    plan: ImportPlan,
+    firmware: Firmware,
+    progress: Progress,
+    overall: Deadline,
+    per_write: float,
+    relied: dict[int, JsonValue] | None = None,
+) -> None:
+    order = plan.write_order()
+    for planned in order:
+        if planned.existing is not None:
+            assert planned.destination is not None
+            progress.step = SNAPSHOTS
+            # No new snapshot after the preparation bound; a running one is shielded.
+            context.deadline.remaining()
+            record = await context.backup_preset(planned.destination, planned.existing, firmware)
+            # A later snapshot of this import must not prune an earlier one.
+            context.protected_backups.add(record.backup_id)
+    progress.step = RECHECK
+    fresh = parse_store(as_dict(await context.read(Endpoint.PRESETS)))
+    fresh.require_wellformed()
+    for planned in order:
+        _destination_unchanged(fresh, planned)
+    # Entries a later write depends on without writing them (identical playlist members).
+    for identifier, content in (relied or {}).items():
+        if not json_equal(fresh.entries.get(identifier), content):
+            raise _conflict(f"Preset {identifier} changed after planning; nothing was written.")
+    # The first entry's own check still precedes POST 1, in its per-write window.
+    progress.step, progress.bound = FIRST_CHECK, per_write
+    for result in progress.results:
+        entry_deadline = Deadline(min(overall.expires, anyio.current_time() + per_write))
+        try:
+            context_next = OperationContext(
+                device, resources.client, entry_deadline, store=resources.backups
+            )
+            await write_entry(resources, context_next, result, progress)
+        except ClientFailure as failure:
+            if result.status == "not_attempted":
+                result.reason = failure.error.message
+                if failure.error.code == "TIMEOUT" and not progress.dispatched:
+                    failure = _preparation_timeout(progress, failure)
+                progress.stop_error = failure.error
+                return
+            raise
+        if result.status != "verified":
+            return
+
+
+def stop_result(
+    failing: EntryResult, verified: int, progress: Progress, reconcile: str
+) -> tuple[Application, Verification, DomainError]:
+    """Application, verification and error of a write sequence that stopped at ``failing``."""
+    source_id = failing.planned.source.source_id
+    fallback: tuple[Application, Verification]
+    if failing.status == "unknown":
+        error = DomainError(
+            code="WRITE_OUTCOME_UNKNOWN",
+            message=f"The outcome of entry {source_id} could not be verified; later entries "
+            "were not attempted.",
+            reconciliation=reconcile,
+        )
+        fallback = ("unknown", "unknown")
+    elif failing.status == "mismatch":
+        error = DomainError(
+            code="VERIFICATION_MISMATCH",
+            message=f"Entry {source_id} did not match on readback; later entries were not "
+            "attempted.",
+            reconciliation=reconcile,
+        )
+        fallback = ("unknown", "mismatch")
+    else:
+        error = progress.stop_error or DomainError(
+            code="VALIDATION_ERROR",
+            message=f"The {progress.noun} stopped before this entry.",
+            reconciliation=reconcile,
+        )
+        fallback = ("not_attempted", "not_requested")
+    # Proven partial steps with the final postcondition not reached (R18-IMP-08).
+    application, verification = ("applied", "mismatch") if verified else fallback
+    return application, verification, error  # type: ignore[return-value]
+
+
 def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
     """Export and import tools, in registry order."""
-
-    def poll_interval() -> float:
-        return resources.poll_interval_seconds
 
     @asynccontextmanager
     async def locked(
@@ -471,115 +622,6 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
             },
         }
 
-    async def write_entry(
-        context: OperationContext, result: EntryResult, progress: Progress
-    ) -> None:
-        """One entry: recheck, one POST, readback until verified or the entry deadline."""
-        planned = result.planned
-        assert planned.destination is not None and planned.entry is not None
-        assert planned.route is not None
-        store = parse_store(as_dict(await context.read(Endpoint.PRESETS)))
-        store.require_wellformed()
-        _destination_unchanged(store, planned)
-        if planned.route == "playlist":
-            try:
-                check_playlist_members(store, planned.members, planned.destination)
-            except ClientFailure:
-                raise _conflict(
-                    "A playlist member changed after planning; it was not written."
-                ) from None
-            refuse_running_playlist(live_before(as_dict(await context.read(Endpoint.STATE))))
-        destination = Destination(
-            planned.destination,
-            planned.allocated,
-            planned.existing,
-            planned.existing_type,
-            store,
-            [],
-        )
-        expected = expected_entry(planned.route, planned.entry, planned.destination)
-        body = resources.client.encode_payload(
-            route_payload(planned.route, planned.entry, planned.destination)
-        )
-        remaining = context.deadline.remaining()
-        if remaining < 0.02:
-            raise ClientFailure("TIMEOUT", "Insufficient remaining write/verification budget.")
-        dispatch_deadline = Deadline(context.deadline.expires - min(1.0, remaining * 0.25))
-        dispatch_deadline.remaining()
-        # From here the entry may have been applied: never resend, never not_attempted.
-        progress.dispatched = True
-        result.status = "unknown"
-        try:
-            await resources.client.post_state(context.device, body, dispatch_deadline)
-        except ClientFailure:
-            result.transport_error = True
-        last = None
-        route = planned.route
-        while True:
-            try:
-                value = await context.read(Endpoint.PRESETS)
-            except ClientFailure:
-                value = None
-            if isinstance(value, dict):
-                verdict = entry_verdict(route, expected, destination, value)
-                if verdict.matched:
-                    result.status = "verified"
-                    result.interference = list(verdict.interference)
-                    return
-                last = verdict
-            try:
-                await anyio.sleep(min(poll_interval(), context.deadline.remaining()))
-            except ClientFailure:
-                break
-        if last is not None and not (result.transport_error and last.unchanged):
-            result.status = "mismatch"
-            result.differences = list(last.differences)
-            result.interference = list(last.interference)
-            result.observed = last.observed
-
-    async def execute(
-        device: Device,
-        context: OperationContext,
-        plan: ImportPlan,
-        firmware: Firmware,
-        progress: Progress,
-        overall: Deadline,
-        per_write: float,
-    ) -> None:
-        order = plan.write_order()
-        for planned in order:
-            if planned.existing is not None:
-                assert planned.destination is not None
-                progress.step = SNAPSHOTS
-                # No new snapshot after the preparation bound; a running one is shielded.
-                context.deadline.remaining()
-                record = await context.backup_preset(
-                    planned.destination, planned.existing, firmware
-                )
-                # A later snapshot of this import must not prune an earlier one.
-                context.protected_backups.add(record.backup_id)
-        progress.step = RECHECK
-        fresh = parse_store(as_dict(await context.read(Endpoint.PRESETS)))
-        fresh.require_wellformed()
-        for planned in order:
-            _destination_unchanged(fresh, planned)
-        # The first entry's own check still precedes POST 1, in its per-write window.
-        progress.step, progress.bound = FIRST_CHECK, per_write
-        for result in progress.results:
-            entry_deadline = Deadline(min(overall.expires, anyio.current_time() + per_write))
-            try:
-                await write_entry(context_for(device, entry_deadline), result, progress)
-            except ClientFailure as failure:
-                if result.status == "not_attempted":
-                    result.reason = failure.error.message
-                    if failure.error.code == "TIMEOUT" and not progress.dispatched:
-                        failure = _preparation_timeout(progress, failure)
-                    progress.stop_error = failure.error
-                    return
-                raise
-            if result.status != "verified":
-                return
-
     def outcome_of(
         name: str,
         device_id: str,
@@ -620,37 +662,15 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
                 data=data,
                 warnings=all_warnings,
             )
-        if failing.status == "unknown":
-            error = DomainError(
-                code="WRITE_OUTCOME_UNKNOWN",
-                message=f"The outcome of entry {failing.planned.source.source_id} could not be "
-                "verified; later entries were not attempted.",
-                reconciliation=IMPORT_RECONCILE,
-            )
-            fallback = ("unknown", "unknown")
-        elif failing.status == "mismatch":
-            error = DomainError(
-                code="VERIFICATION_MISMATCH",
-                message=f"Entry {failing.planned.source.source_id} did not match on readback; "
-                "later entries were not attempted.",
-                reconciliation=IMPORT_RECONCILE,
-            )
-            fallback = ("unknown", "mismatch")
-        else:
-            error = progress.stop_error or DomainError(
-                code="VALIDATION_ERROR",
-                message="The import stopped before this entry.",
-                reconciliation=IMPORT_RECONCILE,
-            )
-            fallback = ("not_attempted", "not_requested")
-        # Proven partial steps with the final postcondition not reached (R18-IMP-08).
-        application, verification = ("applied", "mismatch") if verified else fallback
+        application, verification, error = stop_result(
+            failing, verified, progress, IMPORT_RECONCILE
+        )
         return Outcome(
             ok=False,
             operation=name,
             device_id=device_id,
-            application=application,  # type: ignore[arg-type]
-            verification=verification,  # type: ignore[arg-type]
+            application=application,
+            verification=verification,
             data=data,
             warnings=all_warnings,
             error=error,
@@ -754,7 +774,9 @@ def build_bundle_operations(resources: Resources) -> tuple[Operation, ...]:
                 progress.bound = per_write * (progress.occupied + 2)
                 context.deadline = Deadline(start + progress.bound)
                 overall = Deadline(start + progress.bound + per_write * writes)
-                await execute(device, context, plan, firmware, progress, overall, per_write)
+                await execute_writes(
+                    resources, device, context, plan, firmware, progress, overall, per_write
+                )
         except ClientFailure as failure:
             if plan is None or not progress.dispatched:
                 if failure.error.code == "TIMEOUT" and progress.step is not None:

@@ -37,7 +37,7 @@ engine (#199; see [discovery.md](discovery.md) and DEC-035, which supersedes ISS
   file, `full`; no environment variable); see [profiles](profiles.md#configuration). An invalid value is the usage error
   below.
 - `--tool-groups core,presets` (comma list of `core`, `presets`, `scenes`, `layout`, `signals`, `diagnostics`,
-  `discovery`, `all`) selects the tool groups and overrides `[access] tool_groups` (precedence option, file, `all`; no
+  `discovery`, `backup`, `all`) selects the tool groups and overrides `[access] tool_groups` (precedence option, file, `all`; no
   environment variable; `core` is always served). An unknown group or an empty item exits 2 with
   `--tool-groups: unknown group at position N (valid: ...)`, never echoing the value; see
   [profiles](profiles.md#tool-groups).

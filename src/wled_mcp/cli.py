@@ -125,7 +125,7 @@ def build_parser() -> SafeParser:
         "--tool-groups",
         help=(
             "Comma list of tool groups to serve besides core: presets, scenes, layout, signals, "
-            "diagnostics, discovery or all (default: [access] tool_groups, else all)."
+            "diagnostics, discovery, backup or all (default: [access] tool_groups, else all)."
         ),
     )
     http = parser.add_argument_group("streamable-http options")

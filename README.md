@@ -32,8 +32,8 @@ on WLED 16.0.1 and 16.1.0. No support is promised
 - Zones and rooms: a zone file maps a physical region to devices and LED ranges (changes outside
   it are refused); a stored group can be a room that `wled_apply_room` addresses
   as a whole ([rooms](https://github.com/descipar/wled-mcp/blob/main/docs/contract/rooms.md)).
-- Presets, groups and scenes: persistent presets with snapshots, restore, bundles and playlists;
-  named groups and multi-device scenes with a dry-run plan.
+- Presets, groups and scenes: persistent presets with snapshots, restore, bundles and playlists; named groups and
+  multi-device scenes with a dry-run plan; multi-controller preset backup and restore ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/controller-backup.md), not yet released).
 - Observe and explain (read-only): sampled live LED colours, an explanation of why a change may not
   show, and a static SVG layout preview. None proves a cause or colour accuracy.
 - Temporary signals: a colour on chosen segments for a bounded time, then restored only if nobody

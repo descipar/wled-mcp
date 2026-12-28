@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from wled_mcp import __version__, compat
 from wled_mcp.access import ToolClass
+from wled_mcp.backup_tools import build_backup_operations
 from wled_mcp.backups import Firmware
 from wled_mcp.catalogs import (
     AmbiguousName,
@@ -1499,6 +1500,7 @@ def build_operations(resources: Resources) -> tuple[Operation, ...]:
         *build_room_operations(resources),
         build_preview_operation(resources),
         *build_signal_operations(resources),
+        *build_backup_operations(resources),
         build_discovery_operation(resources),
         *build_discovery_config_operations(resources),
         *build_enroll_operations(resources),

@@ -56,6 +56,7 @@ TOOL_GROUPS: tuple[str, ...] = (
     "signals",
     "diagnostics",
     "discovery",
+    "backup",
 )
 GROUP_ALL = "all"
 CORE_GROUP = "core"

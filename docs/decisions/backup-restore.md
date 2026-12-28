@@ -1,0 +1,36 @@
+# Backup and restore decisions
+
+Read with [DECISIONS.md](../DECISIONS.md). The issue scopes are owner-approved (project session, 2026-12-28, paraphrase:
+both are selected, to be implemented before the next release, #347 first, one pull request each). The entries below are
+proposed technical defaults.
+
+## Issue #347 decisions
+
+### ISSUE-347-DEC-001 — Technical defaults for backup and preset restore
+
+- ID: ISSUE-347-DEC-001
+- Recorded date: 2026-12-28
+- Status: active
+- Authority: technical proposal (requirements agent), not an owner answer
+- Scope: issue #347
+- Decision: tools `wled_create_backup`, `wled_list_backups`, `wled_restore_backup_presets` in a new group `backup`; one
+  JSON file per controller and call under `controller-backups/`, format version 1; retention reuses
+  `[backups].retain_per_device`; no CLI, delete tool or content export; restore keeps preset IDs, skips identical
+  entries, writes at most 50 entries and one playlist per call and lists the rest. Details:
+  [controller-backup](../contract/controller-backup.md).
+- Affected: BAK-01 to BAK-06. Supersedes: none. The bulk bundle import rules stay unchanged.
+
+## Issue #348 decisions
+
+### ISSUE-348-DEC-001 — Technical defaults for configuration restore
+
+- ID: ISSUE-348-DEC-001
+- Recorded date: 2026-12-28
+- Status: active
+- Authority: technical proposal (requirements agent); the write itself rests on DEC-045
+- Scope: issue #348
+- Decision: separate tool `wled_restore_backup_configuration`; allowlisted payload with compensation values; MQTT, Hue,
+  Alexa, realtime input, DMX and usermod settings are not restored; refusals for unreviewed versions, ESP-NOW linked
+  remotes, configured I2C pins and differing chip type with hardware; one configuration POST and a separate reboot
+  request. Details: [configuration-restore](../contract/configuration-restore.md).
+- Affected: CFGR-01 to CFGR-08. Revalidate after the hardware run.

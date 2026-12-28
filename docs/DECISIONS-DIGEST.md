@@ -50,6 +50,7 @@ and the file stays within 150 lines.
 | DEC-037 | Project / operations | A reinstall of the MCPHub itself is never authorized or part of a test, rollback or release step. | h:bd4f06c7 |
 | DEC-039 | Workflow / branches | `main` is the integration line (short-lived feature branches, one PR at a time); releases are tags on a reviewed `main` commit. | h:ae832d61 |
 | DEC-044 | Project / decision-record language | Owner answers are recorded only as English paraphrase, never quoted verbatim, in files, issue and PR text and comments. | h:916c0fb7 |
+| DEC-045 | Project / device configuration | Configuration writes only to restore a backed-up configuration, never network, AP, Wi-Fi, Ethernet or security; hardware settings need a matching chip type and a request. | h:a3ad40df |
 
 ## Bounded approvals (scope and expiry shown)
 

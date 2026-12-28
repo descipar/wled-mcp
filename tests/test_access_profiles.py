@@ -263,6 +263,9 @@ MANAGE_TOOLS = frozenset(
         "wled_store_preset",
         "wled_save_playlist",
         "wled_import_presets",
+        # Server backup files and preset restore (#347).
+        "wled_create_backup",
+        "wled_restore_backup_presets",
         # Local persistent artifacts (stored definitions) are manage as well.
         "wled_save_group",
         "wled_delete_group",
@@ -276,6 +279,8 @@ MANAGE_TOOLS = frozenset(
 # Manage tools without a top-level device_id: only the registration filter applies to them.
 LOCAL_FILE_TOOLS = frozenset(
     {
+        # No top-level device_id: the tool checks each selected controller itself (#347).
+        "wled_create_backup",
         "wled_save_group",
         "wled_delete_group",
         "wled_save_scene",
@@ -326,6 +331,7 @@ READ_CALLS: dict[str, dict[str, Any]] = {
     "wled_list_presets": {"device_id": "desk"},
     "wled_get_preset": {"device_id": "desk", "preset_id": 1},
     "wled_list_snapshots": {"device_id": "desk"},
+    "wled_list_backups": {},
     "wled_export_presets": {"device_id": "desk"},
     "wled_list_groups": {},
     "wled_list_scenes": {},
@@ -481,6 +487,10 @@ WRITE_CALLS: dict[str, dict[str, Any]] = {
         "shuffle": False,
     },
     "wled_import_presets": {"device_id": "desk", "bundle": {}},
+    "wled_restore_backup_presets": {
+        "device_id": "desk",
+        "backup_id": "c-20260101T000000Z-aaaaaaaaaaaa",
+    },
 }
 DEVICE_TOOLS = [t.name for t in EXPECTED_TOOLS if t.name != "wled_list_devices"]
 
@@ -1038,7 +1048,7 @@ async def test_serve_passes_the_policy_to_create_server_and_logs_one_startup_eve
     events = [r.getMessage() for r in caplog.records if r.name == "wled_mcp"]
     assert events == [
         "service starting: transport=stdio profile=control capped_devices=1 "
-        "tool_groups=core,diagnostics,discovery,layout,presets,scenes,signals"
+        "tool_groups=backup,core,diagnostics,discovery,layout,presets,scenes,signals"
     ]
     assert "desk" not in events[0] and str(tmp_path) not in events[0]
 
@@ -1072,7 +1082,7 @@ async def test_serve_http_passes_the_policy_to_create_server_and_logs_the_event(
     assert received == {"access": config.access, "served": True}
     assert [r.getMessage() for r in caplog.records if r.name == "wled_mcp"] == [
         "service starting: transport=streamable-http profile=read-only capped_devices=0 "
-        "tool_groups=core,diagnostics,discovery,layout,presets,scenes,signals"
+        "tool_groups=backup,core,diagnostics,discovery,layout,presets,scenes,signals"
     ]
 
 

@@ -1,13 +1,14 @@
 # Per-endpoint tool sets over HTTP (design note, #237)
 
 **Status: accepted target design for [#237](https://github.com/descipar/wled-mcp/issues/237),
-not implemented and not scheduled in M9; no behavior changes.** The design is accepted by
+not implemented and not built for now
+([ISSUE-300-DEC-001](../decisions/m7-m8.md#issue-300-decisions)); no behavior changes.** The design is accepted by
 [ISSUE-237-DEC-001](../decisions/m7-m8.md#issue-237-decisions) (2026-11-27, a delegated decision of
 the main session; the owner can change it). The spike
 ([#300](https://github.com/descipar/wled-mcp/issues/300),
 [findings](../validation/http-endpoints.md#300-spike-for-per-endpoint-tool-sets-design-c-of-237))
-found it feasible (GO) with the corrections noted below; the deployed hub build is still
-unverified. Implementation issues are not opened; they belong in Backlog or a later milestone.
+found it feasible (GO) with the corrections noted below; the deployed hub build stays
+unverified (check waived). Implementation issues are not opened.
 Names, paths and tokens below are synthetic.
 
 ## Problem and non-goals

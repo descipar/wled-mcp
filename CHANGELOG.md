@@ -9,6 +9,12 @@ this file. Fixes are made for the latest release only. See
 
 ### Added
 
+- **Controller backups and preset restore (#347).** New tool group `backup`: `wled_create_backup` stores the
+  presets and playlists of one, several or all controllers in server files, `wled_list_backups` lists them and
+  `wled_restore_backup_presets` writes them to the same or another controller with a per-preset preview.
+  Occupied presets stay unless `overwrite=true`, which takes a snapshot first. Mock tests only, no hardware run.
+  A server configured with an explicit `tool_groups` list serves these tools only when it lists `backup`. See
+  [controller-backup](docs/contract/controller-backup.md).
 - **Write warnings (#335).** Advisory `warnings` only: writes that change the lights say when the controller has UDP
   sync send enabled, so the change may also be applied to other WLED controllers, and `wled_delete_preset` says when the
   preset is the configured boot preset. No write, request, field or outcome changes. See
