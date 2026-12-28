@@ -33,7 +33,7 @@ device behaves that way.
 | CFGR-T07 | mocked | reboot only on request and need, verified, lost configuration, controller that stays away, missing and large uptime, button dropped at boot |
 
 The table records mock evidence. The later [hardware acceptance run](#hardware-acceptance-of-347-and-348-2026-12-28)
-covers part of this on one controller.
+and its follow-ups cover part of this on two controllers.
 
 ## Hardware acceptance of #347 and #348 (2026-12-28)
 
@@ -84,7 +84,22 @@ coordinator with the server at commit `ecdd0c3`.
 | Real restore | applied and verified; the preset appeared on A in the same slot and its 14-LED segment was applied to A; `cct` warning as before |
 | Cleanup | temporary preset deleted on both, lighting state restored; state, configuration and presets of both equal to the values before the run |
 
-Not covered by either run: pin, LED count, matrix or button changes; I2C and linked-remote refusals; preset overwrite
-from one controller to another; configuration restore onto another controller; restore onto a replacement controller;
-recovery with `prior_backup_id`; reboot after a very long uptime (about three days here); HTTP transport; WLED 16.0.1;
-ESP8266 and other chips; effect or palette mapping; a visual check.
+### Follow-up run: configuration restore from one controller to the other
+
+Separately authorized ([ISSUE-348-DEC-005](../decisions/backup-restore.md), spent), configuration writes on B only,
+performed by the coordinator with the server at commit `7c6b815` (A and B: ESP32-C3, WLED 16.1.0).
+
+| Step | Result |
+| --- | --- |
+| Backup of A and B | done |
+| Restore of A's configuration onto B without `hardware`, dry run | 14 changed paths: device name, gamma `val` and `col`, nightlight target brightness, boot preset, the timer list (two disabled placeholders), four UDP sync send flags, NTP enable, offset, longitude and latitude; network, AP, MQTT, Alexa, OTA, mDNS name, invocation name and LED outputs omitted; warning that preset 1, referenced by the settings, is absent on B |
+| Real restore | applied and verified, no mismatch, no unexpected changes |
+| Recovery: restore of the `prior_backup_id` stored by that call | applied and verified, the same 14 paths back |
+| End state | state, configuration and presets of both equal to the values before the run |
+
+No reboot was requested, so persistence is unverified.
+
+Not covered by any run: pin, LED count, matrix or button changes; I2C and linked-remote refusals; preset overwrite from
+one controller to another; restore onto a replacement controller with different hardware; reboot after a very long uptime
+(about three days at the first run); HTTP transport; WLED 16.0.1; ESP8266 and other chips; effect or palette mapping; a
+visual check.

@@ -1,9 +1,8 @@
 # Configuration backup and restore (issue #348)
 
 Contract for [issue #348](https://github.com/descipar/wled-mcp/issues/348) (CFGR-01 to CFGR-08). Implemented, not yet released;
-mock tests
-([validation](../validation/backup-restore.md#issue-348-configuration-backup-and-restore-2026-12-28)) and one partial
-hardware run on one controller ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
+mock tests ([validation](../validation/backup-restore.md#issue-348-configuration-backup-and-restore-2026-12-28)) and
+partial hardware runs on two controllers ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 Builds on [controller-backup.md](controller-backup.md) (#347). Authority:
 [DEC-045](../DECISIONS.md#dec-045--configuration-writes-for-restore-only); technical choices are proposed defaults
 ([ISSUE-348-DEC-001](../decisions/backup-restore.md)); the additional exclusions are confirmed
@@ -175,6 +174,10 @@ run holds no password values, only their lengths, and the MQTT user name field (
 settings are included, so a backup stays sensitive, and usermod settings were not examined for secrets
 ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 
+A follow-up run restored the non-hardware settings of one controller onto the other (14 paths) and recovered with the
+stored `prior_backup_id`, both verified by readback and without a reboot
+([record](../validation/backup-restore.md#follow-up-run-configuration-restore-from-one-controller-to-the-other)).
+
 Not settled by source reading and staying unverified unless a run covers them: I2C pin clearing, clearing of linked
 remotes, color map appending, which changes need a reboot, the request size limit of the web server, ESP8266 buffer
-truncation, other chip types, usermod builds and restore onto a replacement controller.
+truncation, other chip types, usermod builds and restore onto a replacement controller with different hardware.

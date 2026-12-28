@@ -3,7 +3,8 @@
 Read with [DECISIONS.md](../DECISIONS.md). The issue scopes are owner-approved (project session, 2026-12-28, paraphrase:
 both are selected, to be implemented before the next release, #347 first, one pull request each). The DEC-001 entries
 below are proposed technical defaults; ISSUE-348-DEC-002, ISSUE-348-DEC-003 and
-ISSUE-348-DEC-004 and ISSUE-347-DEC-002 are owner decisions.
+ISSUE-348-DEC-004, ISSUE-348-DEC-005 and ISSUE-347-DEC-002
+are owner decisions.
 
 ## Issue #347 decisions
 
@@ -83,3 +84,14 @@ ISSUE-348-DEC-004 and ISSUE-347-DEC-002 are owner decisions.
 - Decision: presets may be written on both controllers as needed and configuration on one of them only, with the previous
   state restored afterwards. It grants no further device writes.
 - Affected: [validation](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28).
+
+### ISSUE-348-DEC-005 — One follow-up run for a configuration restore between controllers
+
+- ID: ISSUE-348-DEC-005
+- Recorded date: 2026-12-28
+- Status: spent (the one run is done)
+- Authority: owner authorization, project session, 2026-12-28 (paraphrase)
+- Scope: one follow-up hardware run for #348 on the two designated controllers
+- Decision: one more run to close the hardware gap of the configuration restore, with configuration writes on one
+  controller only and the previous values restored. It grants no further device writes.
+- Affected: [validation](../validation/backup-restore.md#follow-up-run-configuration-restore-from-one-controller-to-the-other).
