@@ -73,8 +73,9 @@ State of the evidence and the limits of the source releases (see also the
   (HTTP 501), so no positive snapshot was observed. Name resolution in segment writes and the
   served guidance have mocked or local-client tests only; zones and the 1D layout preview had their
   first hardware run in the WLED 16.1.0 acceptance, on one controller.
-- Controller backup and restore had partial runs on two ESP32-C3 controllers with WLED 16.1.0; no preset overwrite
-  between controllers, no restore onto a replacement controller and no pin, LED count, matrix or button restore ran
+- Controller backup and restore had partial runs on two ESP32-C3 controllers with WLED 16.1.0, including a non-hardware
+  configuration restore from one onto the other and its recovery; no preset overwrite between controllers, no restore
+  onto a replacement controller and no pin, LED count, matrix or button restore ran
   ([validation/backup-restore.md](validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 - Storing, restoring or importing a preset without changing the live output is not possible on
   WLED 16, and saving a playlist starts it. Imports do not rescale LED ranges or convert matrix
