@@ -73,6 +73,9 @@ State of the evidence and the limits of the source releases (see also the
   (HTTP 501), so no positive snapshot was observed. Name resolution in segment writes and the
   served guidance have mocked or local-client tests only; zones and the 1D layout preview had their
   first hardware run in the WLED 16.1.0 acceptance, on one controller.
+- Controller backup and restore had one partial run on two ESP32-C3 controllers with WLED 16.1.0; no write from one
+  controller to another and no pin, LED count, matrix or button restore ran
+  ([validation/backup-restore.md](validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 - Storing, restoring or importing a preset without changing the live output is not possible on
   WLED 16, and saving a playlist starts it. Imports do not rescale LED ranges or convert matrix
   layouts and import one playlist per call ([#18](https://github.com/descipar/wled-mcp/issues/18), closed).
@@ -454,7 +457,7 @@ issue or record (rules in the [validation README](validation/README.md)).
 | [validation/stage-2-core.md](validation/stage-2-core.md) | #16 setup, `config validate`, `doctor`; #17 groups, scenes, plan, sharing; #18 preset restore, supplied-state save, snapshots, playlists, bundles; #19 capability model and WLED 16 segment fields; #20 tool profiles, guard layers, call logs, status tool (mock and loopback evidence) |
 | [validation/stage-2-release.md](validation/stage-2-release.md) | #21 version source, CI matrix, compatibility policy; #22 PyPI publish workflow (nothing published by it); #24 registry metadata and listing drafts; #151 MCPB bundle and cross-check |
 | [validation/stage-3.md](validation/stage-3.md) | #27 zones; #28 temporary signals (two live runs recorded); #29 SVG layout preview; #30 lighting explanation (one read-only live run) |
-| [validation/backup-restore.md](validation/backup-restore.md) | #347 controller backups and preset restore; #348 configuration backup and restore (mock evidence only) |
+| [validation/backup-restore.md](validation/backup-restore.md) | #347 controller backups and preset restore; #348 configuration backup and restore (mock evidence and one partial hardware run) |
 | [validation/hardening.md](validation/hardening.md) | #334 live observation and hardware acceptance of WLED 16.1.0 (one controller); #335 write warnings (mocked and one hardware run) |
 | [validation/m3-m6.md](validation/m3-m6.md) | #147 agent guidance (local stdio check, ISSUE-147-DEC-001); #148 parsed effect metadata; #149 effect and palette names; #150 live snapshot; #181 source security review |
 | [validation/m7-m8.md](validation/m7-m8.md) | #183 rooms; #200 `wled_discover_devices`; #203 `wled_add_device`; #204 M8 documentation, live runs and release preparation; #235 slim tool schemas and token budget; #265 configured-only live run |

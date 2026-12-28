@@ -1,6 +1,7 @@
 # Controller backup and preset restore (issue #347)
 
-Contract for [issue #347](https://github.com/descipar/wled-mcp/issues/347) (BAK-01 to BAK-06). Implemented, not yet released; mock tests only
+Contract for [issue #347](https://github.com/descipar/wled-mcp/issues/347) (BAK-01 to BAK-06). Implemented, not yet released; mock tests and one partial
+hardware run ([validation](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28))
 ([validation](../validation/backup-restore.md)).
 Configuration content and its restore are [configuration-restore.md](configuration-restore.md) (#348). Decisions:
 [ISSUE-347-DEC-001](../decisions/backup-restore.md) (proposed technical defaults). Everything in
@@ -134,3 +135,6 @@ One bounded run (DEC-028), separately authorized with named controllers: backup 
 a selected target including one create, one overwrite (snapshot checked) and one playlist, with the previous state
 restored afterwards. Mocks do not show that WLED stores the written entries. Restore across different LED counts or
 firmware versions stays unverified unless the run includes it.
+
+The run of 2026-12-28 covered these steps on one controller, but no cross-controller write
+([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).

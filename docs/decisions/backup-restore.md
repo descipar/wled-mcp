@@ -61,3 +61,14 @@ owner decisions.
   warns that a factory reset erases presets and the configuration including Wi-Fi, triggered by releasing button 0 after
   more than 10 seconds.
 - Affected: CFGR-06; [configuration-restore](../contract/configuration-restore.md).
+
+### ISSUE-348-DEC-004 — One hardware acceptance run for backup and restore
+
+- ID: ISSUE-348-DEC-004
+- Recorded date: 2026-12-28
+- Status: spent (the one run is done)
+- Authority: owner authorization, project session, 2026-12-28 (paraphrase)
+- Scope: one hardware acceptance run for #347 and #348 on two designated controllers
+- Decision: presets may be written on both controllers as needed and configuration on one of them only, with the previous
+  state restored afterwards. It grants no further device writes.
+- Affected: [validation](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28).

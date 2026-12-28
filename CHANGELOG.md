@@ -12,7 +12,8 @@ this file. Fixes are made for the latest release only. See
 - **Controller backups and preset restore (#347).** New tool group `backup`: `wled_create_backup` stores the
   presets and playlists of one, several or all controllers in server files, `wled_list_backups` lists them and
   `wled_restore_backup_presets` writes them to the same or another controller with a per-preset preview.
-  Occupied presets stay unless `overwrite=true`, which takes a snapshot first. Mock tests only, no hardware run.
+  Occupied presets stay unless `overwrite=true`, which takes a snapshot first. Mock tests and one hardware run on two controllers; no write from one controller to another
+  was demonstrated there.
   A server configured with an explicit `tool_groups` list serves these tools only when it lists `backup`. See
   [controller-backup](docs/contract/controller-backup.md).
 - **Configuration backup and restore (#348).** `wled_create_backup` now also stores each controller's configuration in
@@ -21,7 +22,8 @@ this file. Fixes are made for the latest release only. See
   name, light defaults, boot, overlay, timers, UDP sync flags and time, and on request LED, pin and matrix settings for
   the same chip type. Network, access point, Wi-Fi, Ethernet, security, MQTT, Hue, Alexa, realtime input, DMX, usermod
   settings, the mDNS name, sync ports and I2C pins are never written. Dry run, prior backup, one verified write, optional reboot.
-  WLED 16.0.1 and 16.1.0 only. Mock tests only, no hardware run. See
+  WLED 16.0.1 and 16.1.0 only. Mock tests and one partial hardware run (one ESP32-C3, WLED 16.1.0: name, boot
+  brightness and color order; no pin, LED count, matrix or button change). See
   [configuration-restore](docs/contract/configuration-restore.md).
 - **Write warnings (#335).** Advisory `warnings` only: writes that change the lights say when the controller has UDP
   sync send enabled, so the change may also be applied to other WLED controllers, and `wled_delete_preset` says when the

@@ -85,8 +85,9 @@ Implemented, not yet in a wled-mcp release: write warnings WARN-01 to WARN-05 (#
 Basis: confirmed scope from the approved texts of [#347](https://github.com/descipar/wled-mcp/issues/347) and
 [#348](https://github.com/descipar/wled-mcp/issues/348) (owner selection, 2026-12-28); details in the contract files are
 proposed defaults. Status: BAK-01 to BAK-06 (#347) implemented and mock-tested, not yet released
-([validation](validation/backup-restore.md), no hardware run); CFGR-01 to CFGR-08 (#348) implemented and mock-tested,
-not yet released, hardware acceptance pending. CFGR-03, CFGR-04, CFGR-06 and CFGR-07 are safety requirements (Must).
+and in part run on hardware; CFGR-01 to CFGR-08 (#348) implemented and mock-tested, not yet released, with partial
+hardware evidence on one controller ([validation](validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)
+lists what was not covered). CFGR-03, CFGR-04, CFGR-06 and CFGR-07 are safety requirements (Must).
 
 - **BAK-01 Should — Back up one, several or all controllers.** One call writes a timestamped server file per selected controller with its presets and playlists; each reports its own result and one failure does not fail the rest.
 - **BAK-02 Should — Stored, listable, contained.** Backups stay on the server, can be listed, are never returned inline, lose no entry and follow the data directory's path, durability and retention rules.

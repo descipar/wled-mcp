@@ -714,6 +714,7 @@ rest. Add a row when a decision is superseded in full; the entry keeps its histo
   technical defaults, not owner decisions; the authority for configuration writes is DEC-045), and
   [ISSUE-348-DEC-002 and ISSUE-348-DEC-003](decisions/backup-restore.md) (owner-confirmed additional restore
   exclusions; button assignments stay in the restore with a warning).
+- Backlog: [ISSUE-348-DEC-004](decisions/backup-restore.md) (one authorized hardware run for #347 and #348, spent).
 - Backlog: [ISSUE-300-DEC-001](decisions/m7-m8.md) (spike closed, deployed-hub check waived, design C not built for
   now; owner decision, 2026-12-28).
 - Workflow/tooling: [ISSUE-292-DEC-001](decisions/workflow.md) (human, competitor

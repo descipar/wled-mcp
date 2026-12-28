@@ -13,9 +13,8 @@ Mock transport only (`tests/test_controller_backup.py`); no controller or LAN wa
 | BAK-T05 | mocked | uncertain write and mismatch stop without replay; a repeated call skips identical entries; changed relied member and snapshot failure send nothing |
 | BAK-T06 | mocked | device ceiling refusals without I/O; unknown backup, path-like IDs and other format version send nothing; unconfigured source |
 
-Not run: the hardware run of the [contract](../contract/controller-backup.md#hardware-evidence) (needs separate
-authorization). Mocks do not show that WLED stores the written entries. Restore across different LED counts or
-firmware versions is unverified on hardware.
+The table records mock evidence. The later [hardware acceptance run](#hardware-acceptance-of-347-and-348-2026-12-28)
+covers part of this on two controllers.
 
 ## Issue #348: configuration backup and restore (2026-12-28)
 
@@ -33,5 +32,40 @@ device behaves that way.
 | CFGR-T06 | mocked | prior backup before the one write; pruned count, storage failure, concurrent change, timeout, PIN lock, mismatch and unreadable readback without retry |
 | CFGR-T07 | mocked | reboot only on request and need, verified, lost configuration, controller that stays away, missing and large uptime, button dropped at boot |
 
-Not run: the hardware run of the [contract](../contract/configuration-restore.md#hardware-evidence) (needs separate
-authorization). Nothing shows that a real build returns the expected keys, applies or saves a write, or reboots.
+The table records mock evidence. The later [hardware acceptance run](#hardware-acceptance-of-347-and-348-2026-12-28)
+covers part of this on one controller.
+
+## Hardware acceptance of #347 and #348 (2026-12-28)
+
+Authorized run ([ISSUE-348-DEC-004](../decisions/backup-restore.md), spent), performed by the coordinator with the server
+at commit `d8eb525` over stdio MCP, profile `full`. Controllers A (133 LEDs) and B (14 LEDs), both ESP32-C3 with WLED
+16.1.0, without I2C pins or linked remotes. Presets were written as needed; configuration was written on B only.
+
+### #347: controller backups and preset restore
+
+| Step | Result |
+| --- | --- |
+| Backup of A and B | succeeded |
+| A's one preset onto B, dry run and real call | `not_restorable` (segment stop 133 exceeds 14 LEDs); no write, so a cross-controller write was **not** demonstrated |
+| B, temporary presets: backup, then one preset deleted and one changed; dry run | without `overwrite`: create 1, skip 1; with `overwrite`: create 1, overwrite 1 |
+| Real restore | both applied and verified, one snapshot taken; repeated dry run: skip 2 |
+| Playlist: backup with two states and a playlist, playlist deleted, restore | planned create 1, skip 2; applied and verified; the playlist started and finished |
+
+All temporary presets were removed. The restored entries carried a warning that `cct` is written although the target
+reports no CCT capability.
+
+### #348: configuration backup and restore (B)
+
+| Step | Result |
+| --- | --- |
+| Backup | included the configuration |
+| Device name and boot brightness changed by a direct configuration write; dry run | listed exactly those two |
+| Restore | applied and verified, readback equal to the original; persistence `unverified` (no reboot) |
+| LED color order changed; dry run without `hardware` | no change planned; `hw.led.ins` reported as `hardware_not_requested` |
+| Restore with `hardware` and `reboot` | one change, applied, reboot and persistence verified, no mismatch, no unexpected changes; the configuration after the reboot equalled the original |
+
+End state: state, configuration and presets of both controllers equalled the baseline.
+
+Not covered: pin, LED count, matrix or button changes; I2C and linked-remote refusals; restore onto a different or
+replacement controller; recovery with `prior_backup_id`; reboot after a very long uptime (about three days here); HTTP
+transport; WLED 16.0.1; ESP8266 and other chips; effect or palette mapping; a visual check.

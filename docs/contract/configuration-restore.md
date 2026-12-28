@@ -1,13 +1,15 @@
 # Configuration backup and restore (issue #348)
 
 Contract for [issue #348](https://github.com/descipar/wled-mcp/issues/348) (CFGR-01 to CFGR-08). Implemented, not yet released;
-mock tests only ([validation](../validation/backup-restore.md#issue-348-configuration-backup-and-restore-2026-12-28)).
+mock tests
+([validation](../validation/backup-restore.md#issue-348-configuration-backup-and-restore-2026-12-28)) and one partial
+hardware run on one controller ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 Builds on [controller-backup.md](controller-backup.md) (#347). Authority:
 [DEC-045](../DECISIONS.md#dec-045--configuration-writes-for-restore-only); technical choices are proposed defaults
 ([ISSUE-348-DEC-001](../decisions/backup-restore.md)); the additional exclusions are confirmed
 ([ISSUE-348-DEC-002](../decisions/backup-restore.md)). Firmware facts:
-[SOURCES.md](../SOURCES.md#issue-348-wled-configuration-evidence). Everything here rests on source reading; none of it is
-hardware evidence.
+[SOURCES.md](../SOURCES.md#issue-348-wled-configuration-evidence). The behavior described here rests on source reading
+except for what the hardware record lists.
 
 ## Backup
 
@@ -166,6 +168,10 @@ items) on named controllers with physical access and the configuration saved out
    white mode and frame rate values, is unchanged after a reboot.
 3. A hardware restore of an LED length or color order change applies and survives a reboot.
 4. The reboot request and the uptime-based detection work.
+
+The run of 2026-12-28 covered a non-hardware restore (name and boot brightness), a color order restore and the reboot
+with uptime detection on one ESP32-C3 with WLED 16.1.0; the password-field check of item 1 is not part of its record
+([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 
 Not settled by source reading and staying unverified unless a run covers them: I2C pin clearing, clearing of linked
 remotes, color map appending, which changes need a reboot, the request size limit of the web server, ESP8266 buffer
