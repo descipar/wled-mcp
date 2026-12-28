@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = [
     ("16.0.1", "tested", None),
     ("16.0.0", "unknown", None),
-    ("16.1.0", "expected", None),  # source review and mocks, #334
+    ("16.1.0", "tested", None),  # hardware acceptance, #334
     ("16.1.1", "unknown", None),
     ("16.1.0-b1", "unknown", None),  # a suffixed build is not the reviewed release
     ("16.1.0+mod", "unknown", None),
@@ -83,10 +83,10 @@ def test_classify_never_raises_on_non_string_or_empty_input(value):
 
 
 def test_policy_data_matches_dec_020():
-    # DEC-020: floor 16.0.0, tested currently 16.0.1; 16.1.0 is expected (#334).
+    # DEC-020: floor 16.0.0; 16.0.1 and 16.1.0 are tested (#334), nothing is merely expected.
     assert MINIMUM_SUPPORTED == "16.0.0"
-    assert compat.TESTED == frozenset({"16.0.1"})
-    assert compat.EXPECTED == frozenset({"16.1.0"})
+    assert compat.TESTED == frozenset({"16.0.1", "16.1.0"})
+    assert compat.EXPECTED == frozenset()
     assert all(classify(version) == "tested" for version in compat.TESTED)
 
 

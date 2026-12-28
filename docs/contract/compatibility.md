@@ -24,7 +24,7 @@ The README shows the first two columns; `tests/test_readme.py` checks that both 
 | Windows | experimental | No CI job; development platform notes in [DEVELOPMENT.md](../DEVELOPMENT.md#platform-notes) |
 | macOS | experimental | No CI job; not run |
 | WLED 16.0.1 | tested | Hardware acceptance on one RGB controller ([VALIDATION.md](../VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)) |
-| WLED 16.1.0 | expected | Source review and mock tests, no hardware acceptance ([SOURCES.md](../SOURCES.md#issue-334-wled-1610-review)); not yet in a wled-mcp release |
+| WLED 16.1.0 | tested | Source review ([SOURCES.md](../SOURCES.md#issue-334-wled-1610-review)) and hardware acceptance on one RGB controller ([record and limits](../validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28)); not yet in a wled-mcp release |
 | WLED 16.x other than 16.0.1 and 16.1.0 | unknown | No claim; no source review recorded |
 | WLED below 16.0.0, including 0.15.x | unsupported | Served with a warning, never refused |
 <!-- support-matrix:end -->
@@ -51,8 +51,8 @@ DEC-020 sets the floor at WLED 16.0.0. `src/wled_mcp/compat.py` classifies `info
 
 | Tier | Versions | Meaning | Warning |
 | --- | --- | --- | --- |
-| `tested` | 16.0.1 | Recorded hardware evidence | no |
-| `expected` | 16.1.0 | Source-reviewed and mock-tested, without hardware evidence | no |
+| `tested` | 16.0.1, 16.1.0 | Recorded hardware evidence | no |
+| `expected` | none at present | Source-reviewed and mock-tested, without hardware evidence | no |
 | `unknown` | every other release from 16.0.0 on | No claim either way | no |
 | `unsupported` | below 16.0.0, including every 0.x release and any suffixed 16.0.0: pre-releases (`16.0.0-b1`) and builds (`16.0.0+mod`, `16.0.0-custom`) | Outside the support policy | yes |
 | `unrecognized` | no leading ASCII-numeric `MAJOR.MINOR.PATCH` (other Unicode digits included) | Support cannot be determined | yes |
@@ -72,7 +72,7 @@ DEC-020 sets the floor at WLED 16.0.0. `src/wled_mcp/compat.py` classifies `info
 ### Firmware behavior baseline
 
 The server has no per-version behavior. Its WLED model is "baseline profile 0": derived from the
-WLED v0.15.1 source and observed unchanged on 16.0.1. The one 16-specific difference that needs
+WLED v0.15.1 source and observed unchanged on 16.0.1 and 16.1.0. The one 16-specific difference that needs
 handling, the top-level `bs` blending key that WLED 16 stores in presets, is accepted as light state
 on every firmware (ISSUE-66-DEC-001; TD-21-7): a 0.15.x controller is served like a supported one,
 only with the warning. The [16.1.0 source review](../SOURCES.md#issue-334-wled-1610-review) (#334)

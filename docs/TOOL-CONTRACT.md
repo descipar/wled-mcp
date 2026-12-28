@@ -695,7 +695,7 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [effect-metadata](contract/effect-metadata.md): fxdata parsing and effect catalog filters (#148).
 - [effect-search](contract/effect-search.md): `wled_search_effects` and its property catalog (#31).
 - [explain](contract/explain.md): `wled_explain_lighting`, evidence allowlist, cause codes (#30).
-- [firmware-review](contract/firmware-review.md): WLED 16.1.0 compatibility review and flashing coverage, not yet in a wled-mcp release (#334).
+- [firmware-review](contract/firmware-review.md): WLED 16.1.0 compatibility review, `tested` tier and flashing coverage, not yet in a wled-mcp release (#334).
 - [zones](contract/zones.md): named lighting zones and the existing-segments policy (#27).
 - [groups-scenes](contract/groups-scenes.md): device groups, scenes, plan, apply and sharing (#17).
 - [per-endpoint-tool-sets](contract/per-endpoint-tool-sets.md): accepted target design, not implemented and not scheduled in M9 (#237).

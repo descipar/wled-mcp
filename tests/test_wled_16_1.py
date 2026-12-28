@@ -30,13 +30,13 @@ def info_16_1(**overrides):
 
 
 @pytest.mark.anyio
-async def test_state_reports_16_1_0_as_expected_without_a_warning(tmp_path):
+async def test_state_reports_16_1_0_as_tested_without_a_warning(tmp_path):
     router = Router()
     router.device(DESK, info=info_16_1())
     async with open_catalogs(tmp_path, router) as resources:
         result = await call(resources, "wled_get_state", device_id="desk")
     assert result.ok
-    assert result.data["diagnostics"]["firmware_support"]["tier"] == "expected"
+    assert result.data["diagnostics"]["firmware_support"]["tier"] == "tested"
     assert not any("firmware" in w.lower() for w in result.warnings)
 
 

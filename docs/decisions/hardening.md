@@ -404,3 +404,30 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-28.
 - Not covered: a firmware update or flash, any configuration change, other controllers, the hub, a tag, a release,
   publication, deployment or a merge. If the controller is not on 16.1.0 the run stops for an owner decision.
 - Affected: FWREV-01 to FWREV-03, [firmware-review.md](../contract/firmware-review.md). Supersedes: none.
+
+### ISSUE-334-DEC-002 — Acceptance run and the `tested` tier for WLED 16.1.0
+
+- ID: ISSUE-334-DEC-002
+- Status: active for issue #334; the run authorization expires when #334 closes.
+- Authority: human decision (owner statement relayed by the coordinator session, 2026-12-28, after being told that
+  `tested` needs a hardware acceptance run with additional writes): "nein, ich will testet, freigabe dafür" (English:
+  "no, I want tested, approval for it"; "testet" means the `tested` tier). The bounds below are the coordinator's
+  wording of the scope.
+- Scope: issue #334, the same test controller and the same local stdio setup as ISSUE-334-DEC-001.
+- Decision: one acceptance run (at most a second one for failed or unclear items, DEC-028) with the scope of the 16.0.1
+  acceptance ([Issue-12 records](../VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)) as far as this RGB 1D
+  controller supports it, with the safety rules and baseline restore of ISSUE-334-DEC-001. If the run passes, 16.1.0 is
+  `tested`, with the items not covered stated.
+- Widened the same day. Owner statement relayed by the coordinator session, 2026-12-28: "du hast die freigabe
+  komplett alles zu testen, ohne ausnahme" (English: "you have the approval to test absolutely everything, without
+  exception"). On the same controller every supported item may now be run, including a boot preset delete, the
+  configuration writes needed to set up and restore a test, a reboot, the main-segment fallback, nightlight, playlists,
+  signals, scenes, zones and groups, a local loopback HTTP service from this checkout and brief flashing effects at low
+  brightness.
+- Bounds that stay (coordinator wording): this one controller and issue #334 only; no other controller, hub or LAN
+  discovery scan; no firmware update or flash; no release, deployment or merge. Configuration and presets are backed up
+  outside git before any configuration write or reboot; Wi-Fi, network and security settings are never written; the full
+  baseline, including the boot preset setting and the configuration, is restored and verified afterwards.
+- Affected: FWREV-03, [compatibility.md](../contract/compatibility.md),
+  [firmware-review.md](../contract/firmware-review.md). Extends ISSUE-334-DEC-001 and supersedes its `expected` only
+  effect and the FWREV-03 rule that `tested` stays unchanged.

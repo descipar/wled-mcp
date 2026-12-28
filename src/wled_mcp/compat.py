@@ -30,8 +30,8 @@ Tier = Literal["tested", "expected", "unknown", "unsupported", "unrecognized"]
 
 _FLOOR: Final = (16, 0, 0)
 MINIMUM_SUPPORTED: Final = ".".join(map(str, _FLOOR))
-TESTED: Final[frozenset[str]] = frozenset({"16.0.1"})
-EXPECTED: Final[frozenset[str]] = frozenset({"16.1.0"})
+TESTED: Final[frozenset[str]] = frozenset({"16.0.1", "16.1.0"})
+EXPECTED: Final[frozenset[str]] = frozenset()
 
 # Leading ASCII-numeric core (re.ASCII: no other Unicode digits); anything after it
 # (``-b1``, ``-mod``, ``+custom``) is a suffix.

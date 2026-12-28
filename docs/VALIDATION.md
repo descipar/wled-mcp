@@ -57,7 +57,9 @@ State of the evidence and the limits of the source releases (see also the
   the deployed HTTP service against a non-routed address ([validation/hardware-checks.md](validation/hardware-checks.md));
   reboot persistence and the other "Not run" items are pending. No compatibility with other
   controllers or firmware is claimed. A short live check of the second release over HTTP and stdio is in
-  [validation/hardware-checks.md](validation/hardware-checks.md).
+  [validation/hardware-checks.md](validation/hardware-checks.md). WLED 16.1.0 has one later acceptance on one RGB
+  controller, which also covered reboot persistence, with its own limits
+  ([validation/hardening.md](validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28)).
 - A hardware run of the stage-2 features (WLED 16.0.1, one RGB segment, HTTP service on the hub)
   covered a one-device group and scene, preset store, export, import and restore with snapshots on
   unused slots, and one single-entry playlist; every write was verified and the controller state,
@@ -450,7 +452,7 @@ issue or record (rules in the [validation README](validation/README.md)).
 | [validation/stage-2-core.md](validation/stage-2-core.md) | #16 setup, `config validate`, `doctor`; #17 groups, scenes, plan, sharing; #18 preset restore, supplied-state save, snapshots, playlists, bundles; #19 capability model and WLED 16 segment fields; #20 tool profiles, guard layers, call logs, status tool (mock and loopback evidence) |
 | [validation/stage-2-release.md](validation/stage-2-release.md) | #21 version source, CI matrix, compatibility policy; #22 PyPI publish workflow (nothing published by it); #24 registry metadata and listing drafts; #151 MCPB bundle and cross-check |
 | [validation/stage-3.md](validation/stage-3.md) | #27 zones; #28 temporary signals (two live runs recorded); #29 SVG layout preview; #30 lighting explanation (one read-only live run) |
-| [validation/hardening.md](validation/hardening.md) | #334 live observation of WLED 16.1.0 (not hardware acceptance) |
+| [validation/hardening.md](validation/hardening.md) | #334 live observation and hardware acceptance of WLED 16.1.0 (one controller) |
 | [validation/m3-m6.md](validation/m3-m6.md) | #147 agent guidance (local stdio check, ISSUE-147-DEC-001); #148 parsed effect metadata; #149 effect and palette names; #150 live snapshot; #181 source security review |
 | [validation/m7-m8.md](validation/m7-m8.md) | #183 rooms; #200 `wled_discover_devices`; #203 `wled_add_device`; #204 M8 documentation, live runs and release preparation; #235 slim tool schemas and token budget |
 | [validation/m10.md](validation/m10.md) | #238 runtime diagnostics and palette colours and #239 state extras (mock evidence and the live runs of 2026-12-11) |

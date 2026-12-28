@@ -15,7 +15,7 @@ supported by the WLED project or MCPHub.
 installs from its Git tag. The server is listed in the official
 [MCP Registry](https://registry.modelcontextprotocol.io/) as `io.github.descipar/wled-mcp`.
 The container image is not published to GHCR. Hardware acceptance is partial: one controller
-on WLED 16.0.1. No support is promised
+on WLED 16.0.1 and 16.1.0. No support is promised
 ([Support](https://github.com/descipar/wled-mcp/blob/main/README.md#support)).
 
 ## What it does
@@ -127,20 +127,20 @@ What the checks cover; the evidence and the firmware tiers are in
 | Windows | experimental |
 | macOS | experimental |
 | WLED 16.0.1 | tested |
-| WLED 16.1.0 | expected |
+| WLED 16.1.0 | tested |
 | WLED 16.x other than 16.0.1 and 16.1.0 | unknown |
 | WLED below 16.0.0, including 0.15.x | unsupported |
 
 Unsupported or unrecognized firmware is served with a warning and never refused; `wled_get_state` reports the tier in `diagnostics.firmware_support`.
-`expected` (16.1.0, not yet in a wled-mcp release) means source review and mock tests, not hardware acceptance.
+16.1.0 is `tested` on one RGB 1D controller (not yet in a wled-mcp release).
 
 ## Limitations
 
 Automated tests use mocks and synthetic loopback devices. Hardware acceptance is partial:
-core features ran on one RGB controller with WLED 16.0.1, and an offline controller was checked
-once ([evidence](https://github.com/descipar/wled-mcp/blob/main/docs/validation/hardware-checks.md)). Multi-device scenes, profiles, zones, the layout preview and
-CCT, RGBW or 2D controllers have no hardware run, and temporary signals ran only twice
-on one controller; details are in [docs/VALIDATION.md](https://github.com/descipar/wled-mcp/blob/main/docs/VALIDATION.md#known-limitations).
+core features ran on one RGB controller with WLED 16.0.1 and 16.1.0, and an offline controller was checked
+once ([evidence](https://github.com/descipar/wled-mcp/blob/main/docs/validation/hardware-checks.md)). Multi-device scenes, tool profiles and CCT, RGBW or physical 2D
+controllers have no hardware run, and zones, signals and the layout preview ran on one
+controller only; details are in [docs/VALIDATION.md](https://github.com/descipar/wled-mcp/blob/main/docs/VALIDATION.md#known-limitations).
 
 - Snapshots can be deleted on request (`wled_delete_snapshots`, irreversible); retention keeps 20 per controller.
 - On WLED 16, storing, restoring or importing a preset changes the live output, and saving a
