@@ -33,7 +33,7 @@ device behaves that way.
 | CFGR-T07 | mocked | reboot only on request and need, verified, lost configuration, controller that stays away, missing and large uptime, button dropped at boot |
 
 The table records mock evidence. The later [hardware acceptance run](#hardware-acceptance-of-347-and-348-2026-12-28)
-covers part of this on one controller.
+and its follow-ups cover part of this on two controllers.
 
 ## Hardware acceptance of #347 and #348 (2026-12-28)
 
