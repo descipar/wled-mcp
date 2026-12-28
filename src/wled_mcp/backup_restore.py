@@ -103,6 +103,7 @@ def _bundle(content: BackupContent) -> Bundle:
         content.effects,
         content.palettes,
         content.presets or (),
+        origin="backup",
     )
 
 
@@ -203,6 +204,11 @@ def plan_restore(
         planned.position = writes
         writes += 1
         written[planned.destination] = decision
+        if planned.existing is not None and planned.existing_type != planned.source.type:
+            plan.warnings.append(
+                f"Preset {planned.destination}: the existing '{planned.existing_type}' entry is "
+                f"replaced by a {planned.source.type} entry."
+            )
         if planned.existing is not None:
             users = referencing_playlists(target.store, planned.destination)
             if users:
@@ -216,7 +222,7 @@ def plan_restore(
                 "replaced."
             )
 
-    def member_status(member: int) -> str | None:
+    def member_status(member: int, relied: dict[int, JsonValue]) -> str | None:
         """None when ``member`` will be the backed-up preset; else why it will not."""
         if member in written:
             return None
@@ -226,7 +232,7 @@ def plan_restore(
         planned, reason = _plan_entry(content, source, target, mappings, {})
         current = target.store.entries.get(member)
         if reason is None and _identical(planned, current):
-            plan.relied[member] = current
+            relied[member] = current
             return None
         deferred = any(
             d.planned.destination == member and d.outcome == "deferred" for d in plan.decisions
@@ -244,8 +250,9 @@ def plan_restore(
             return
         if not occupancy(decision):
             return
+        relied: dict[int, JsonValue] = {}
         if planned.route == "playlist":
-            states = {member: member_status(member) for member in planned.members}
+            states = {member: member_status(member, relied) for member in planned.members}
             bad = [member for member, state in states.items() if state == "not_restorable"]
             if bad:
                 decision.reason = (
@@ -266,6 +273,7 @@ def plan_restore(
             decision.outcome, decision.reason = "deferred", "call_limit"
             return
         schedule(decision)
+        plan.relied.update(relied)  # only a playlist that is written depends on them
 
     ordered = sorted(selected, key=lambda entry: (entry.type == "playlist", entry.source_id))
     for source in ordered:

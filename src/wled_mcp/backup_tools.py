@@ -367,7 +367,9 @@ def build_backup_operations(resources: Resources) -> tuple[Operation, ...]:
                 "reason": decision.reason,
             }
             if result is not None:
-                item.update(result.data())
+                written = result.data()
+                written.pop("observed", None)  # backup content is never returned (BAK-02)
+                item.update(written)
             if planned.mappings:
                 item["catalog_mappings"] = list(planned.mappings)
             entries.append(item)

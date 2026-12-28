@@ -84,7 +84,8 @@ Implemented, not yet in a wled-mcp release: write warnings WARN-01 to WARN-05 (#
 
 Basis: confirmed scope from the approved texts of [#347](https://github.com/descipar/wled-mcp/issues/347) and
 [#348](https://github.com/descipar/wled-mcp/issues/348) (owner selection, 2026-12-28); details in the contract files are
-proposed defaults. Status: not implemented.
+proposed defaults. Status: BAK-01 to BAK-06 (#347) implemented and mock-tested, not yet released
+([validation](validation/backup-restore.md), no hardware run); CFGR-01 to CFGR-08 (#348) not implemented.
 CFGR-03, CFGR-04, CFGR-06 and CFGR-07 are safety requirements; the #348 pull request raises them to Must together with
 their traceability rows, which need existing tests.
 

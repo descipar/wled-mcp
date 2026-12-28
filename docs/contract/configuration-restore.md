@@ -38,9 +38,14 @@ Only these keys, built from an allowlist (never by removing keys from the backup
 | sync and time | `if.sync.recv.{bri,col,fx,pal,grp,seg,sb}`, `if.sync.send.{en,dir,btn,va,hue,grp,ret}`, `if.ntp.{en,host,tz,offset,ampm,ln,lt}` | always |
 | hardware | `hw.led.{maxpwr,cct,cr,ic,cb,fps,rgbwm}`, `hw.led.ins`, `hw.led.matrix`, `hw.com`, `hw.btn.{pull,tt,ins}`, `hw.ir.{pin,type,sel}`, `hw.relay.{pin,rev,odrain}`, `hw.baud`, `hw.if.{i2c-pin,spi-pin}` | `hardware=true` and the same chip type |
 
-**Never written:** `nw`, `ap`, `wifi`, `eth`, `ota`, a PIN or any password field, `id.mdns`, `if.sync.port0`, `port1`,
-`espnow`, `if.nodes`, `if.live`, `dmx`. Also not restored (proposed default): `if.mqtt`, `if.hue`, `if.va`, `id.inv`,
-`um`, `hw.btn.mqtt`, `rev`, `vid`, `sv`, `rb`. Custom ledmap and palette files are not part of a backup.
+**Never written (confirmed limits, [DEC-045](../DECISIONS.md#dec-045--configuration-writes-for-restore-only)):**
+network, access point, Wi-Fi, Ethernet and security settings: `nw`, `ap`, `wifi`, `eth`, `ota`, a PIN or any password
+field.
+
+**Also not restored (proposed defaults, not confirmed,
+[ISSUE-348-DEC-001](../decisions/backup-restore.md)):** `id.mdns`, `if.sync.port0`, `port1`, `espnow`, `if.nodes`,
+`if.live`, `dmx`, `if.mqtt`, `if.hue`, `if.va`, `id.inv`, `um`, `hw.btn.mqtt`, `rev`, `vid`, `sv`, `rb`. Custom ledmap
+and palette files are not part of a backup.
 
 ## Refusals (whole request, before any write)
 

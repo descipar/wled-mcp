@@ -408,6 +408,16 @@ async def test_mismatch_and_snapshot_failure(tmp_path, monkeypatch):
     shelf.persist = False
     result = await restore(rig, backup_id, preset_ids=[1, 2])
     assert result.error.code == "VERIFICATION_MISMATCH" and len(shelf.posts) == 1
+    failed = result.data["entries"][0]
+    assert failed["status"] == "mismatch" and failed["differences"] == ["entry"]
+    assert "observed" not in failed
+    shelf.persist = True
+    shelf.on_post = lambda body: body.update(bri=1)  # stored, but reads back differently
+    result = await restore(rig, backup_id, preset_ids=[2])
+    failed = result.data["entries"][0]
+    assert failed["differences"] == ["bri"] and "observed" not in failed
+    assert '"seg"' not in result.model_dump_json()
+    shelf.on_post = None
     shelf.posts.clear()
     (tmp_path / "backups").write_text("not a directory")
     result = await restore(rig, backup_id, preset_ids=[3], overwrite=True)
@@ -428,6 +438,33 @@ async def test_a_changed_destination_or_relied_member_sends_nothing(tmp_path):
     shelf.before_presets_get = change
     result = await restore(rig, backup_id, preset_ids=[7])
     assert result.error.code == "PRESET_CONFLICT" and shelf.posts == []
+
+
+@pytest.mark.anyio
+async def test_type_change_warning_and_backup_reason_texts(tmp_path):
+    rig = pair(tmp_path, {"1": {"win": "&A=1", "n": "Macro"}}, led_count=90)
+    backup_id = await rig.backup("desk")
+    result = await restore(rig, backup_id, preset_ids=[1, 5], overwrite=True, dry_run=True)
+    assert any("'api-command' entry is replaced by a state" in w for w in result.warnings)
+    assert "nothing is rescaled" in outcomes(result)[5][1]
+    assert "bundle" not in result.model_dump_json()
+
+
+@pytest.mark.anyio
+async def test_a_deferred_playlist_relies_on_no_member(tmp_path):
+    rig = pair(tmp_path, {"2": state_preset("Beta", fx=1)})
+    backup_id = await rig.backup("desk")
+    shelf = rig.devices["shelf"]
+    shelf.state["pl"] = 9
+
+    def change(fake: Any) -> None:
+        if fake.get_counts["presets.json"] == 2:
+            fake.store["2"] = state_preset("Changed")
+
+    shelf.before_presets_get = change
+    result = await restore(rig, backup_id, preset_ids=[3, 8])
+    assert result.ok, result.error
+    assert outcomes(result) == {3: ("create", None), 8: ("deferred", "playlist_running")}
 
 
 # ------------------------------------------------------------------ BAK-T06
