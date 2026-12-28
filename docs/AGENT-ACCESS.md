@@ -13,7 +13,7 @@ them on the actual installation, and never commit or print a token ([DEPLOYMENT.
 The server enforces the access profile inside the process, identically for stdio and Streamable HTTP
 ([profiles](contract/profiles.md), "Enforcement"). Nothing new has to be built for this page.
 
-- Profile `read-only` registers only the class `read`: 20 of the 42 tools at the time of writing. A write
+- Profile `read-only` registers only the class `read`: 21 of the 45 tools at the time of writing. A write
   tool is absent from `tools/list`, and a direct `tools/call` of its name fails as an unknown tool
   (`-32602`) before any device or file access.
 - Profile `control` is **not** read-only: its class writes live device output (`wled_set_state`,
@@ -30,7 +30,7 @@ POST, an excluded tool is an unknown tool before any I/O, the served list equals
 stdio and HTTP, device ceilings and write engines refuse a `read` call) and `tests/test_agent_access_docs.py`
 (the examples on this page).
 
-The 20 tools a `read-only` server lists (guarded against the tool registry by the test):
+The 21 tools a `read-only` server lists (guarded against the tool registry by the test):
 
 ```text agent-readonly-tools
 wled_list_devices
@@ -52,10 +52,11 @@ wled_list_zones
 wled_plan_zone
 wled_preview_layout
 wled_get_signal_status
+wled_list_backups
 wled_discover_devices
 ```
 
-The 22 tools that must be absent (class `control` or `manage`):
+The 24 tools that must be absent (class `control` or `manage`):
 
 ```text agent-write-tools
 wled_set_state
@@ -78,6 +79,8 @@ wled_apply_zone
 wled_apply_room
 wled_start_signal
 wled_cancel_signal
+wled_create_backup
+wled_restore_backup_presets
 wled_set_discovery_ranges
 wled_add_device
 ```
@@ -227,9 +230,9 @@ copy and restarting.
    EOF
    ```
 
-   Expected: `20` followed by exactly the 20 names of the first list above, and none of the 22 names of the
+   Expected: `21` followed by exactly the 21 names of the first list above, and none of the 24 names of the
    second list.
-2. From the agent session after R1 to R4: list the WLED tools the session sees (expected: the same 20, no
+2. From the agent session after R1 to R4: list the WLED tools the session sees (expected: the same 21, no
    `control` or `manage` name) and call `wled_get_service_status` once (expected `access.profile` of
    `read-only`). If a write tool is visible, stop and report it; do not call it. Absence from the list is the
    observable fact, and calling a write tool to "prove" the refusal is not part of the check.

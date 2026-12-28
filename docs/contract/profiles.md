@@ -29,16 +29,18 @@ tools where one exists.
 
 | Class | Meaning | Tools |
 | --- | --- | --- |
-| `read` | No live, storage or local file mutation | `wled_list_devices`, `wled_get_state`, `wled_get_effects`, `wled_get_palettes`, `wled_search_effects`, `wled_list_presets`, `wled_get_preset`, `wled_list_snapshots`, `wled_export_presets`, `wled_list_groups`, `wled_list_scenes`, `wled_plan_scene`, `wled_list_zones`, `wled_plan_zone`, `wled_preview_layout`, `wled_get_signal_status`, `wled_discover_devices` |
+| `read` | No live, storage or local file mutation | `wled_list_devices`, `wled_get_state`, `wled_get_effects`, `wled_get_palettes`, `wled_search_effects`, `wled_list_presets`, `wled_get_preset`, `wled_list_snapshots`, `wled_export_presets`, `wled_list_groups`, `wled_list_scenes`, `wled_plan_scene`, `wled_list_zones`, `wled_plan_zone`, `wled_preview_layout`, `wled_get_signal_status`, `wled_discover_devices`, `wled_list_backups` |
 | `control` | Live device output only; never device storage or a local persistent artifact | `wled_set_state`, `wled_patch_segments`, `wled_replace_layout`, `wled_activate_preset`, `wled_apply_scene`, `wled_apply_zone`, `wled_apply_room`, `wled_start_signal`, `wled_cancel_signal` |
-| `manage` | Device storage or local persistent artifacts | `wled_save_preset`, `wled_delete_preset`, `wled_delete_snapshots`, `wled_restore_preset`, `wled_store_preset`, `wled_save_playlist`, `wled_import_presets`, `wled_save_group`, `wled_delete_group`, `wled_save_scene`, `wled_delete_scene`, `wled_set_discovery_ranges`, `wled_add_device` |
+| `manage` | Device storage or local persistent artifacts | `wled_save_preset`, `wled_delete_preset`, `wled_delete_snapshots`, `wled_restore_preset`, `wled_store_preset`, `wled_save_playlist`, `wled_import_presets`, `wled_save_group`, `wled_delete_group`, `wled_save_scene`, `wled_delete_scene`, `wled_set_discovery_ranges`, `wled_add_device`, `wled_create_backup`, `wled_restore_backup_presets` |
 
 `wled_replace_layout` is `control` (ISSUE-20-DEC-001, D1): the live segment layout is device
 output, although the call is destructive for the current layout. `wled_import_presets` and
 `wled_restore_preset` are `manage` although they also change live output. Group and scene tools
 that store or delete a definition file are `manage` ([groups-scenes.md](groups-scenes.md)); they
 take no `device_id`, so only the registration filter applies. `wled_plan_scene` is `read`.
-`wled_apply_scene` (#17) is `control`, applies through the write engines and calls
+`wled_create_backup` and `wled_restore_backup_presets` (#347) are `manage` ([controller-backup.md](controller-backup.md));
+create takes no `device_id` and checks the ceiling of each selected controller itself, restore is checked
+against its target. `wled_apply_scene` (#17) is `control`, applies through the write engines and calls
 `Resources.require_access` in its preflight once per expanded device
 ([groups-scenes.md](groups-scenes.md#apply-wled_apply_scene)).
 
@@ -119,6 +121,7 @@ expectation is `tests/tool_contract.py`).
 | `signals` | `wled_get_signal_status` r, `wled_start_signal` c, `wled_cancel_signal` c | 3 |
 | `diagnostics` | `wled_get_live_snapshot` r, `wled_explain_lighting` r | 2 |
 | `discovery` | `wled_discover_devices` r, `wled_set_discovery_ranges` m, `wled_add_device` m | 3 |
+| `backup` | `wled_list_backups` r, `wled_create_backup` m, `wled_restore_backup_presets` m | 3 |
 
 (r, c, m: `read`, `control`, `manage`.) `scenes` holds groups, rooms, scenes and zones together
 because their tools refer to each other and share stores; `discovery` isolates the tools that
@@ -139,7 +142,7 @@ write the inventory.
 - Errors (exit 2, stderr `Startup configuration error: ...`, positional, the value is never
   echoed; the valid names are project vocabulary): `access.tool_groups: invalid (expected a
   non-empty list of at most 16 group names: core, presets, scenes, layout, signals, diagnostics,
-  discovery, all)` for an empty list, a wrong type or too many items;
+  discovery, backup, all)` for an empty list, a wrong type or too many items;
   `access.tool_groups[1]: unknown group (valid: ...)`; on the command line
   `--tool-groups: unknown group at position 2 (valid: ...)` (also `empty item`; positions count
   from 1 there, from 0 in the file as for other list locators).
@@ -204,6 +207,7 @@ with the live registry (tool counts exactly, characters and tokens within 3 %) a
 new numbers: a deliberate update of test and table, as for the tool budget. The `discovery` and
 `all groups` figures were remeasured with #287 (`configured_only`), `presets` and `all groups` in
 `full` with #138 (`wled_delete_snapshots`).
+The `backup` row and the `all groups` figures were measured with #347 on its branch.
 
 <!-- group-cost:start -->
 | Group | `full` tools | `full` chars (tokens) | `control` tools | `control` chars (tokens) | `read-only` tools | `read-only` chars (tokens) |
@@ -215,10 +219,11 @@ new numbers: a deliberate update of test and table, as for the tool budget. The 
 | signals | 3 | 4038 (1154) | 3 | 4038 (1154) | 1 | 765 (219) |
 | diagnostics | 2 | 1919 (548) | 2 | 1919 (548) | 2 | 1919 (548) |
 | discovery | 3 | 3192 (912) | 1 | 1071 (306) | 1 | 1071 (306) |
-| all groups | 42 | 64912 (18546) | 29 | 45130 (12894) | 20 | 21289 (6083) |
+| backup | 3 | 2341 (669) | 1 | 272 (78) | 1 | 272 (78) |
+| all groups | 45 | 67253 (19215) | 30 | 45380 (12966) | 21 | 21643 (6184) |
 <!-- group-cost:end -->
 
-`core` alone is about 81 % smaller than the unfiltered `full` list (3432 against 18546 tokens);
+`core` alone is about 82 % smaller than the unfiltered `full` list (3432 against 19215 tokens);
 `core,presets` costs 26910 characters (7689 tokens) in `full`, 14801 (4229) in `control` and 6246
 (1785) in `read-only`. `core` is dominated by `wled_patch_segments` (about 5785 characters) and
 `layout` (two segment-schema tools) is the second-largest cost for its tool count; splitting or

@@ -77,6 +77,9 @@ EXPECTED_TOOLS: tuple[ExpectedTool, ...] = (
     ExpectedTool("wled_start_signal", CONTROL, destructive=False, group="signals"),
     ExpectedTool("wled_get_signal_status", READ, destructive=False, group="signals"),
     ExpectedTool("wled_cancel_signal", CONTROL, destructive=False, group="signals"),
+    ExpectedTool("wled_create_backup", MANAGE, destructive=True, group="backup"),
+    ExpectedTool("wled_list_backups", READ, destructive=False, group="backup"),
+    ExpectedTool("wled_restore_backup_presets", MANAGE, destructive=True, group="backup"),
     ExpectedTool("wled_discover_devices", READ, destructive=False, group="discovery"),
     ExpectedTool("wled_set_discovery_ranges", MANAGE, destructive=True, group="discovery"),
     ExpectedTool("wled_add_device", MANAGE, destructive=False, group="discovery"),
@@ -110,6 +113,7 @@ TOOL_GROUPS: tuple[str, ...] = (
     "signals",
     "diagnostics",
     "discovery",
+    "backup",
 )
 
 

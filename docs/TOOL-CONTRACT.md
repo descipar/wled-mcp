@@ -66,6 +66,9 @@ essential inputs of each tool.
 | `wled_start_signal` | write | Temporary colour on chosen segments for 1 to 300 seconds, then conditional restore |
 | `wled_get_signal_status` | read-only | Temporary signals from process memory; contacts no device |
 | `wled_cancel_signal` | write | End a signal now with the same conditional restore |
+| `wled_create_backup` | destructive | One server file per controller with its presets and playlists; reads only on devices, retention deletes the oldest ([controller-backup](contract/controller-backup.md)) |
+| `wled_list_backups` | read-only | Stored controller backups, metadata only; no device I/O |
+| `wled_restore_backup_presets` | destructive | Write backed-up presets and playlists to a controller, live, one entry at a time |
 | `wled_discover_devices` | read-only | Candidate controllers from mDNS and stored ranges; writes nothing ([contract/discovery.md](contract/discovery.md)) |
 | `wled_set_discovery_ranges` | destructive | Replace the stored discovery ranges; local inventory file only |
 | `wled_add_device` | write | Add one controller after one read-only `GET /json/info` (inventory file, or session only with `persist=false`); no device write |
@@ -131,6 +134,9 @@ essential inputs of each tool.
 | `wled_save_playlist` | `device_id`, `name`, `entries`, `repeat`, `shuffle`, optional `end_preset_id`, `preset_id`, `overwrite=false`, `dry_run` | Native playlist of existing state presets; saving starts it, then it is stored | Should; #18 |
 | `wled_export_presets` | `device_id`, optional `preset_ids`, `include_unwritable=false` | Versioned preset bundle without device data, returned inline | Should; #18 |
 | `wled_import_presets` | `device_id`, `bundle`, optional `id_map`, `effect_map`, `palette_map`, `overwrite_ids`, `dry_run` | Dry-run preview, explicit mappings, snapshots first, per-entry single writes, stop at the first unverified entry | Should; #18 |
+| `wled_create_backup` | exactly one of `device_ids` and `all_devices=true`; `dry_run` | One backup file per controller, each with its own result; only GETs | Should; #347 ([controller-backup](contract/controller-backup.md)) |
+| `wled_list_backups` | optional `device_id` | Backup metadata, newest first; never content; no device I/O | Should; #347 |
+| `wled_restore_backup_presets` | `device_id` (target), `backup_id`, optional `source_device_id`, `preset_ids`, `overwrite=false`, `effect_map`, `palette_map`, `dry_run` | Per-entry outcome (`create`, `overwrite`, `skip`, `not_restorable`, `deferred`); at most 50 writes and one playlist per call, snapshots first, verified, never replayed | Should; #347 |
 | `wled_list_groups` | optional `group_id` | Stored groups with the exact member expansion; one group with its document; local files only | Should; #17 ([groups-scenes](contract/groups-scenes.md)) |
 | `wled_save_group` | `group_id`, `name`, `members` (`device`, optional `segments`), `kind="group"` (or `room`), `overwrite=false`, `dry_run` | Create or replace a group of configured devices as a local file; no device I/O | Should; #17 |
 | `wled_delete_group` | `group_id`, `dry_run` | Delete one stored group file | Should; #17 |
@@ -694,7 +700,7 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [cli](contract/cli.md): `config` and `doctor` commands, exit codes, sanitized export (#16).
 - [compatibility](contract/compatibility.md): support matrix, WLED firmware tiers (#21).
 - [configuration-restore](contract/configuration-restore.md): configuration in backups and its restore-only write (DEC-045, #348); not implemented yet.
-- [controller-backup](contract/controller-backup.md): backups of several controllers and preset restore across them (#347); not implemented yet.
+- [controller-backup](contract/controller-backup.md): backups of several controllers and preset restore across them (#347); not yet released.
 - [dependencies](contract/dependencies.md): runtime dependency ranges and installation (#22).
 - [diagnostics](contract/diagnostics.md): correlation ID, call logs, `wled_get_service_status`, rotation/tenancy (#20).
 - [discovery](contract/discovery.md): discovery, enrollment and range tools, hard caps, coverage report (DEC-035, #198-#203).

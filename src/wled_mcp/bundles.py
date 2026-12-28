@@ -189,7 +189,7 @@ def parse_bundle(raw: str | dict[str, JsonValue]) -> Bundle:
         matrix,
         effects,
         palettes,
-        _parse_entries(document["presets"]),
+        parse_entries(document["presets"]),
     )
 
 
@@ -235,7 +235,7 @@ def _parse_source(value: object) -> tuple[str, int | None, int | None, tuple[int
     )
 
 
-def _parse_names(value: object, where: str) -> dict[int, str]:
+def parse_names(value: object, where: str) -> dict[int, str]:
     if not isinstance(value, dict):
         raise _bad(f"'{where}' must be an object of ID to name.")
     names: dict[int, str] = {}
@@ -254,12 +254,12 @@ def _parse_names(value: object, where: str) -> dict[int, str]:
 def _parse_catalog(value: object) -> tuple[dict[int, str], dict[int, str]]:
     catalog = _exact_keys(value, {"effects", "palettes"}, "catalog")
     return (
-        _parse_names(catalog["effects"], "catalog.effects"),
-        _parse_names(catalog["palettes"], "catalog.palettes"),
+        parse_names(catalog["effects"], "catalog.effects"),
+        parse_names(catalog["palettes"], "catalog.palettes"),
     )
 
 
-def _parse_entries(value: object) -> tuple[BundleEntry, ...]:
+def parse_entries(value: object) -> tuple[BundleEntry, ...]:
     if not isinstance(value, list):
         raise _bad("'presets' must be a list.")
     if len(value) > MAX_BUNDLE_ENTRIES:
@@ -607,7 +607,7 @@ def _map_catalog(
     return None
 
 
-def _plan_state(
+def plan_state(
     planned: PlannedEntry,
     bundle: Bundle,
     target: Target,
@@ -905,7 +905,7 @@ def plan_import(bundle: Bundle, target: Target, mappings: Mappings) -> ImportPla
         if entry.destination is None:
             continue
         if entry.source.type == "state":
-            _plan_state(entry, bundle, target, mappings, required)
+            plan_state(entry, bundle, target, mappings, required)
     for entry in planned:
         if entry.destination is not None and entry.source.type == "playlist":
             _plan_playlist(entry, target, by_source, mappings, state_destinations)

@@ -228,6 +228,57 @@ def parse_snapshot(raw: bytes, device_id: str, backup_id: str) -> Snapshot:
     )
 
 
+def promote_file(
+    directory: Path,
+    file_id: str,
+    body: bytes,
+    validate: Callable[[bytes], object],
+    fsync_directory: Callable[[Path], None],
+) -> bool:
+    """Durable create of ``<file_id>.json`` (also used by the controller backups, #347).
+
+    Write temp, fsync, validate, link to the final name, fsync the directory, revalidate.
+    Returns False on an ID collision. Never overwrites.
+    """
+    temp = directory / f".{file_id}.tmp"
+    final = directory / f"{file_id}.json"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(temp, flags, 0o600)
+    except FileExistsError:
+        return False
+    linked = False
+    try:
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(body)
+                handle.flush()
+                os.fsync(handle.fileno())
+            if temp.read_bytes() != body:
+                raise OSError("temporary snapshot readback mismatch")
+            validate(temp.read_bytes())
+            try:
+                os.link(temp, final)
+            except FileExistsError:
+                return False
+            linked = True
+            fsync_directory(directory)
+            if final.read_bytes() != body:
+                raise OSError("final snapshot readback mismatch")
+            validate(final.read_bytes())
+        except ClientFailure:
+            raise fail("BACKUP_FAILED", _SAFE["BACKUP_FAILED"]) from None
+        except OSError:
+            raise fail("BACKUP_FAILED", _SAFE["BACKUP_FAILED"]) from None
+    except ClientFailure:
+        if linked:
+            final.unlink(missing_ok=True)  # exclusively created by this call
+        raise
+    finally:
+        temp.unlink(missing_ok=True)
+    return True
+
+
 def _device_dir_ok(path: Path) -> bool:
     try:
         return stat.S_ISDIR(path.lstat().st_mode)
@@ -451,47 +502,14 @@ class SnapshotStore:
         return body
 
     def _promote(self, device_dir: Path, backup_id: str, body: bytes, device_id: str) -> bool:
-        """Write temp, fsync, validate, link to final name, fsync dir, revalidate.
-
-        Returns False on an ID collision (caller regenerates). Never overwrites.
-        """
-        temp = device_dir / f".{backup_id}.tmp"
-        final = device_dir / f"{backup_id}.json"
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-        try:
-            fd = os.open(temp, flags, 0o600)
-        except FileExistsError:
-            return False
-        linked = False
-        try:
-            try:
-                with os.fdopen(fd, "wb") as handle:
-                    handle.write(body)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                if temp.read_bytes() != body:
-                    raise OSError("temporary snapshot readback mismatch")
-                parse_snapshot(temp.read_bytes(), device_id, backup_id)
-                try:
-                    os.link(temp, final)
-                except FileExistsError:
-                    return False
-                linked = True
-                self._fsync_directory(device_dir)
-                if final.read_bytes() != body:
-                    raise OSError("final snapshot readback mismatch")
-                parse_snapshot(final.read_bytes(), device_id, backup_id)
-            except ClientFailure:
-                raise fail("BACKUP_FAILED", _SAFE["BACKUP_FAILED"]) from None
-            except OSError:
-                raise fail("BACKUP_FAILED", _SAFE["BACKUP_FAILED"]) from None
-        except ClientFailure:
-            if linked:
-                final.unlink(missing_ok=True)  # exclusively created by this call
-            raise
-        finally:
-            temp.unlink(missing_ok=True)
-        return True
+        """False on an ID collision (caller regenerates); never overwrites."""
+        return promote_file(
+            device_dir,
+            backup_id,
+            body,
+            lambda raw: parse_snapshot(raw, device_id, backup_id),
+            self._fsync_directory,
+        )
 
     @staticmethod
     def _fsync_directory(path: Path) -> None:

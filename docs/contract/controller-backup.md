@@ -1,6 +1,7 @@
 # Controller backup and preset restore (issue #347)
 
-Contract for [issue #347](https://github.com/descipar/wled-mcp/issues/347) (BAK-01 to BAK-06). Not implemented yet.
+Contract for [issue #347](https://github.com/descipar/wled-mcp/issues/347) (BAK-01 to BAK-06). Implemented, not yet released; mock tests only
+([validation](../validation/backup-restore.md)).
 Configuration content and its restore are [configuration-restore.md](configuration-restore.md) (#348). Decisions:
 [ISSUE-347-DEC-001](../decisions/backup-restore.md) (proposed technical defaults). Everything in
 [presets.md](presets.md) about write routes, verification, live effect, snapshots, locking and the result envelope
@@ -92,6 +93,19 @@ dispatch. `ok` is true when every planned write verified, also when entries were
 those counts and warnings are always present. A call with nothing to write is `ok`, `not_attempted`. The application,
 verification and error mapping for stops is the import's table. A dry run returns the same plan with bounded reads
 only.
+
+## Choices made in the implementation
+
+- `/presets.json` keys are read as for the other preset tools: IDs 1-250. ID 0 and 251-255 are not persistent
+  entries and are not stored. A file with other keys fails that controller, so that no entry is lost silently.
+- A palette ID at or above the length of the source's built-in catalog is a custom palette: the entry is
+  `not_restorable`, also onto the source controller and also with `palette_map`.
+- An entry whose write body exceeds `http.max_request_bytes` is `not_restorable`.
+- A playlist relies on identical members: they are re-read with the destinations before the first POST
+  (`PRESET_CONFLICT` on a change).
+- A target preset store with unrecognized keys refuses the restore (`INVALID_RESPONSE`).
+- Each `data.entries` item also carries `name`, `type` and `route`; an entry without a write has status `skipped`.
+- A backup file must be at most 4 MiB as compact JSON.
 
 ## Tool-surface budget
 

@@ -154,15 +154,15 @@ owning issue for planned rows and the decision for excluded rows.
 
 | ID | Feature | WLED key / route | Status | Delivered by | Link | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| W-PRESET-01 | List presets | `/presets.json` | supported | `wled_list_presets`, `wled_export_presets` | - | Export carries the stored objects in a versioned bundle without device data. |
+| W-PRESET-01 | List presets | `/presets.json` | supported | `wled_list_presets`, `wled_export_presets`, `wled_create_backup` | - | Export carries the stored objects in a versioned bundle without device data; a backup stores all of them in a server file. |
 | W-PRESET-02 | Read one preset | `/presets.json` | supported | `wled_get_preset` | - | Exact stored object. |
 | W-PRESET-03 | Activate a state preset | `ps` | supported | `wled_activate_preset` | - | - |
 | W-PRESET-04 | Activate a playlist | `ps` (playlist entry) | supported | `wled_activate_preset` | - | Members must be state presets. |
 | W-PRESET-05 | Save the current state as a preset | `psave` | supported | `wled_save_preset` | - | Overwrite needs `overwrite=true` and takes a snapshot. |
 | W-PRESET-06 | Delete a preset | `pdel` | supported | `wled_delete_preset` | - | Snapshot first. |
-| W-PRESET-07 | API-command presets | `win` in a preset | partial | `wled_list_presets`, `wled_get_preset`, `wled_export_presets` | - | Readable and backed up; activation is refused; exported for inspection only with `include_unwritable`, never imported or restored. |
-| W-PRESET-08 | Write a supplied preset object | `psave` with a supplied state object | supported | `wled_store_preset`, `wled_restore_preset`, `wled_import_presets` | - | Applied live, then stored (ISSUE-18-DEC-001); storing without a live change is unsupported on WLED 16; control keys are refused. |
-| W-PRESET-09 | Create and edit playlists | `playlist` (`ps`, `dur`, `transition`, `repeat`, `end`, `r`) | supported | `wled_save_playlist`, `wled_import_presets`, `wled_restore_preset` | - | Saving starts the playlist (ISSUE-18-DEC-001); refused while a playlist runs; `end=255` (refused for activation too) and negative `repeat` refused. |
+| W-PRESET-07 | API-command presets | `win` in a preset | partial | `wled_list_presets`, `wled_get_preset`, `wled_export_presets`, `wled_create_backup` | - | Readable and backed up; activation is refused; exported for inspection only with `include_unwritable`, never imported or restored. |
+| W-PRESET-08 | Write a supplied preset object | `psave` with a supplied state object | supported | `wled_store_preset`, `wled_restore_preset`, `wled_import_presets`, `wled_restore_backup_presets` | - | Applied live, then stored (ISSUE-18-DEC-001); storing without a live change is unsupported on WLED 16; control keys are refused. |
+| W-PRESET-09 | Create and edit playlists | `playlist` (`ps`, `dur`, `transition`, `repeat`, `end`, `r`) | supported | `wled_save_playlist`, `wled_import_presets`, `wled_restore_preset`, `wled_restore_backup_presets` | - | Saving starts the playlist (ISSUE-18-DEC-001); refused while a playlist runs; `end=255` (refused for activation too) and negative `repeat` refused. |
 | W-PRESET-10 | Upload the whole preset file | `/upload` (`presets.json`) | excluded | - | [ISSUE-18-DEC-001](decisions/stage-2.md#issue-18-dec-001--write-route-for-supplied-preset-and-playlist-objects) | - |
 | W-PRESET-11 | Quick-load labels | `ql` | unplanned | - | - | Preserved in stored presets; not settable. |
 | W-PRESET-12 | Preset cycling and random selection | `ps` (`"a~b~"`, `"r"`) | unplanned | - | - | - |
@@ -263,6 +263,8 @@ counted.
   no WLED feature is involved.
 - `wled_delete_snapshots`: deletes the server's own preset snapshots from the data directory
   (#138); no device is contacted and no WLED feature is involved.
+- `wled_list_backups`: lists the server's own controller backup files in the data directory (#347); no
+  device is contacted and no WLED feature is involved.
 - `wled_list_groups`: lists the server's own device groups (local files in the data
   directory, #17); WLED's own sync groups are a different feature (W-STATE-08).
 - `wled_save_group`: stores a device group as a local file; no device is contacted.
