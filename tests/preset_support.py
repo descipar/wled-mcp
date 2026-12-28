@@ -50,6 +50,8 @@ class PresetDevice:
         self.persist = True  # False: ACK the POST but never store anything
         # WLED 16.1.0 (#334): a delete of the boot preset also clears ``info.leds.bootps``.
         self.clears_boot_preset = False
+        # Raw /presets.json body served instead of the store (for an unparsable file).
+        self.raw_presets: bytes | None = None
         self.post_mode = "ok"  # ok | timeout_after_apply | timeout_no_apply | connect_error
         self.entry_mutator: Callable[[dict[str, Any]], None] | None = None
         self.before_presets_get: Hook | None = None
@@ -238,6 +240,8 @@ class PresetDevice:
                 if failure is not None:
                     raise failure
             self._tick("presets")
+            if self.raw_presets is not None:
+                return httpx.Response(200, content=self.raw_presets)
             return httpx.Response(200, json=copy.deepcopy(self.store))
         if path == "/json/state":
             self._tick("state")

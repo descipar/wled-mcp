@@ -55,6 +55,18 @@ async def test_deleting_the_boot_preset_also_clears_the_boot_setting(tmp_path):
     assert snapshot.preset["n"] == "Boot"
 
 
+@pytest.mark.anyio
+async def test_activation_over_an_unparsable_preset_file_is_refused_before_any_write(tmp_path):
+    # 16.1.0 no longer loads a malformed entry; the server refuses the file before that matters.
+    desk = desk_with({"5": state_entry()}, info=info_16_1())
+    desk.raw_presets = b'{"0":{},"5":{"on":true,"bri":}}'
+    async with open_presets(tmp_path, fleet_of(desk)) as resources:
+        outcome = await preset_call(resources, "wled_activate_preset", preset_id=5)
+    assert not outcome.ok
+    assert (outcome.error.code, outcome.application) == ("INVALID_RESPONSE", "not_attempted")
+    assert desk.posts == []
+
+
 def test_preset_fake_keeps_the_boot_setting_for_other_presets():
     desk = PresetDevice(info={"leds": {"bootps": 2}})
     desk.clears_boot_preset = True

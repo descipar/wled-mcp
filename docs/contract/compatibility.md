@@ -24,7 +24,7 @@ The README shows the first two columns; `tests/test_readme.py` checks that both 
 | Windows | experimental | No CI job; development platform notes in [DEVELOPMENT.md](../DEVELOPMENT.md#platform-notes) |
 | macOS | experimental | No CI job; not run |
 | WLED 16.0.1 | tested | Hardware acceptance on one RGB controller ([VALIDATION.md](../VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)) |
-| WLED 16.1.0 | expected | Source review and mock tests, no hardware acceptance ([SOURCES.md](../SOURCES.md#issue-334-wled-1610-review)); not yet released |
+| WLED 16.1.0 | expected | Source review and mock tests, no hardware acceptance ([SOURCES.md](../SOURCES.md#issue-334-wled-1610-review)); not yet in a wled-mcp release |
 | WLED 16.x other than 16.0.1 and 16.1.0 | unknown | No claim; no source review recorded |
 | WLED below 16.0.0, including 0.15.x | unsupported | Served with a warning, never refused |
 <!-- support-matrix:end -->

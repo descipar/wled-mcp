@@ -352,7 +352,7 @@
           "value": "frequent",
           "confidence": "verified",
           "basis": "source_review",
-          "evidence": "WLED v16.0.1 (29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_blink_rainbow calls blink(): the segment alternates a colour-wheel colour and colour 2 with a cycle down to two frames plus the on time set by intensity at maximum speed"
+          "evidence": "WLED v16.0.1 (29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_blink_rainbow calls blink(): colour-wheel colour and colour 2 alternate, cycle (255 - speed) * 20 ms plus two frames including the on time; at maximum speed two frames at any intensity"
         }
       }
     },

@@ -1,6 +1,6 @@
 # WLED 16.1.0 review and flashing coverage
 
-Requirements of [#334](https://github.com/descipar/wled-mcp/issues/334). **Implemented, not yet released**: the support
+Requirements of [#334](https://github.com/descipar/wled-mcp/issues/334). **Implemented, not yet in a wled-mcp release**: the support
 tiers are in [compatibility.md](compatibility.md) and the catalog in [effect-search.md](effect-search.md). Source:
 proposals `2026-12-27-P1` and `2026-12-27-P5` of the [research report](../research/2026-12-27.md), selected by the
 maintainer in the project session, 2026-12-27. Items marked *proposed default* are technical choices that were not
