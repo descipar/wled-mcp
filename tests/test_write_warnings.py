@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import anyio
 import pytest
 
 from tests import bundle_support
@@ -202,6 +203,28 @@ async def test_a_master_step_that_stays_uncertain_keeps_the_warning(tmp_path):
     assert len(fleet.devices["a.invalid"].posts) == 1
 
 
+async def test_a_segment_gone_after_preflight_sends_nothing_and_warns_nothing(tmp_path):
+    write_scene_file(
+        tmp_path,
+        scene_document(device_target("a", segments=[{"ids": [0], "brightness": 60}])),
+    )
+    fake = with_udpn(strip(), ON)
+    original, reads = fake.state, []
+
+    def state() -> dict[str, Any]:
+        reads.append(None)
+        if len(reads) == 2:  # the apply step's own read, after the preflight
+            fake.slots[0]["stop"] = fake.slots[0]["start"]
+        return original()
+
+    fake.state = state
+    async with open_fleet(tmp_path, SceneFleet(a=fake)) as resources:
+        outcome = await call(resources, "wled_apply_scene", scene_id="evening")
+    assert len(reads) == 2 and fake.posts == []
+    assert entry(outcome, "a")["application"] == "not_attempted"
+    assert counts(outcome.data["devices"]) == {"a": 0}
+
+
 async def test_the_room_action_warns_per_device(tmp_path):
     write_room(tmp_path, "living", *whole("a", "b"))
     fleet = two()
@@ -328,6 +351,25 @@ async def test_a_blocked_import_gives_no_sync_warning(tmp_path):
     assert desk.posts == []
 
 
+async def test_an_import_destination_taken_before_the_post_gives_no_sync_warning(tmp_path):
+    desk = preset_desk(ON)
+    async with open_resources(tmp_path, fleet_of(desk)) as resources:
+        exported = await preset_call(resources, "wled_export_presets", preset_ids=[1])
+        start = desk.get_counts["presets.json"]
+
+        def occupy(device: Any) -> None:
+            if device.get_counts["presets.json"] == start + 3:  # the entry's own check
+                device.store["9"] = state_preset("Other")
+
+        desk.before_presets_get = occupy
+        outcome = await preset_call(
+            resources, "wled_import_presets", bundle=exported.data["bundle"], id_map={"1": 9}
+        )
+    assert desk.get_counts["presets.json"] == start + 3 and desk.posts == []
+    assert not outcome.ok and outcome.application == "not_attempted"
+    assert syncs(outcome) == 0
+
+
 @pytest.mark.parametrize("dry_run", [True, False])
 async def test_save_and_delete_preset_carry_no_sync_warning(tmp_path, dry_run):
     desk = preset_desk(ON)
@@ -419,3 +461,24 @@ async def test_a_cancel_after_expiry_carries_no_warning(tmp_path):
         ended = await env.call("wled_cancel_signal", operation_id=identifier)
         status = await env.call("wled_get_signal_status", operation_id=identifier)
     assert ended.ok and syncs(ended) == 0 and syncs(status) == 0
+
+
+async def test_a_cancel_that_joins_an_expiry_restore_carries_no_warning(tmp_path):
+    async with signal_env(tmp_path, signalling(ON)) as env:
+        started = await env.start()
+        identifier = started.data["operation_id"]
+        results: list[Any] = []
+
+        async def cancel() -> None:
+            results.append(await env.call("wled_cancel_signal", operation_id=identifier))
+
+        async with anyio.create_task_group() as group:
+            async with env.resources.locks["desk"]:  # holds the expiry restore back
+                await env.advance(11, lambda: env.signals.get(identifier).status == "restoring")
+                group.start_soon(cancel)
+                await anyio.wait_all_tasks_blocked()
+        record = env.signals.get(identifier)
+    assert record.ended_by == "expired" and record.restore_sync
+    (joined,) = results
+    assert joined.ok and joined.application == "applied"
+    assert syncs(joined) == 0

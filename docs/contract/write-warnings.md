@@ -34,7 +34,7 @@ Source reading only, not hardware evidence; v16.0.1 `29b389df1c1aaec6ff53aea742d
 
 ## Behavior
 
-The fixed texts are in `src/wled_mcp/write_warnings.py`. Both are entries of `warnings`, after the existing ones.
+The fixed texts are in `src/wled_mcp/write_warnings.py`. Both are entries of `warnings`.
 
 | Case | Where the warning is |
 | --- | --- |
