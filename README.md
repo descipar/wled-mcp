@@ -14,7 +14,7 @@ supported by the WLED project or MCPHub.
 [`wled-mcp`](https://pypi.org/project/wled-mcp/); a release that is not listed there
 installs from its Git tag. The server is listed in the official
 [MCP Registry](https://registry.modelcontextprotocol.io/) as `io.github.descipar/wled-mcp`.
-The container image is not published to GHCR. Hardware acceptance is partial: one controller
+The container image is not published to GHCR. Hardware acceptance is partial: mostly one controller
 on WLED 16.0.1 and 16.1.0. No support is promised
 ([Support](https://github.com/descipar/wled-mcp/blob/main/README.md#support)).
 
