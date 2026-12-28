@@ -53,6 +53,12 @@ Each write is exactly one POST to `/json/state`, never repeated:
 
 No whole-file `/presets.json` upload, no `/upload` or `/edit`, no bulk restore (W-PRESET-10 stays excluded).
 
+## Boot preset
+
+On WLED 16.1.0, deleting the preset that is configured to apply at boot also clears that setting and saves the
+controller's configuration ([SOURCES.md](../SOURCES.md#issue-334-wled-1610-review)). `wled_delete_preset` sends and
+verifies the same single delete; restoring the snapshot stores the preset but never sets the boot setting again.
+
 ## Sequence
 
 Inside the device lock and one operation deadline:

@@ -7,8 +7,7 @@
 - Status: confirmed owner instruction, research workflow only.
 - Source: project session, 2026-11-25. The owner agreed to a reusable competitor
   research role, asked for a handoff after consultation to an agent that writes
-  requirements/issues, and then instructed: "ok, dann erstelle den agenten"
-  (English: "okay, then create the agent"). The preceding proposal identified
+  requirements/issues, and then instructed the agent to be created. The preceding proposal identified
   wled_researcher and reuse of wled_requirements through the coordinator.
 - Decision: add the research role with repository-backed context and dated
   evidence. Present concrete proposals; only explicitly owner-selected scope is

@@ -111,7 +111,9 @@ bumped on every change), `property_notes`, `firmware` (`reviewed` versions and `
 `effects` (`id`, exact `name`, `properties`). Unknown properties, values, extra keys, duplicate IDs
 or names and the placeholder name are rejected by the loader (pydantic, `extra=forbid`). An invalid
 file is a packaging error, covered by a test; the tool then fails with `INTERNAL_FAILURE` and never
-skips silently. Reviewed firmware: WLED 16.0.1, tag `v16.0.1` ([SOURCES.md](../SOURCES.md)).
+skips silently. Reviewed firmware: WLED 16.0.1 (tag `v16.0.1`) and 16.1.0 (tag `v16.1.0`,
+[review](../SOURCES.md#issue-334-wled-1610-review)); every entry was re-checked against 16.1.0 (names,
+IDs, metadata strings and effect functions are identical).
 
 ## Updating and contributing
 
@@ -135,9 +137,27 @@ Change list:
 
 - `2026-11-09`: initial catalog of 12 effects for WLED 16.0.1.
 - `2026-11-09.1`: review fix; provenance of the Sine, Noise 3 and Blends visibility entries.
+- `2026-12-28`: WLED 16.1.0 reviewed (not yet in a wled-mcp release); `flashing` entries `frequent` for Sparkle+,
+  Strobe Rainbow, Strobe Mega, Blink Rainbow, Lightning and Morse Code (#334).
+
+## Flashing coverage
+
+`flashing` is no photosensitivity or safety guarantee. Coverage is partial: an effect without an entry
+or without a `flashing` value is unknown, not known to be free of flashing. New entries (#334, not yet in a
+wled-mcp release) take the worst case over speed and intensity and only the `flashing` property.
+
+Screened and left without a value (WLED 16.1.0 source):
+
+| Effect | Reason |
+| --- | --- |
+| Sparkle Dark (21) | Flashes a single random pixel per update; not a strip-wide on/off alternation, and `none` would claim more than the source supports |
+| Chase Flash (31), Chase Flash Rnd (32) | Only two adjacent pixels flash while a pattern advances; same reason |
+| Analog Clock 2D (220) | Needs a matrix (static colour on 1D); draws clock hands, not a flash effect |
+| Xmas Twinkle (222) | Independent pixels switch on and off, abruptly at the default settings; not a synchronized alternation, and no value is defensible |
 
 ## Limits
 
-Curated and small; subjective labels are not measured; `flashing` is not a safety guarantee; no 2D
+Curated and small; subjective labels are not measured; `flashing` is not a safety guarantee and its
+coverage is partial, so an unlisted effect is not known to be free of flashing; no 2D
 properties; palettes are not searched (only a per-effect hint); no ranking. Mock and loopback
 evidence only.

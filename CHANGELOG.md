@@ -27,6 +27,12 @@ this file. Fixes are made for the latest release only. See
   key.
 - **Configured-only discovery (#265).** `wled_discover_devices` gains `configured_only` (default `false`) and
   `wled-mcp discover` gains `--configured-only`: only controllers that match the inventory are read and listed.
+- **WLED 16.1.0 tested (#334).** The firmware tier of 16.1.0 is `tested`: source review, mock tests and a hardware
+  acceptance on one RGB 1D controller; other 16.1.x releases and suffixed builds stay `unknown`. The effect catalog
+  lists 16.1.0 as reviewed and marks Sparkle+, Strobe Rainbow, Strobe Mega, Blink Rainbow, Lightning and Morse Code as
+  `flashing: frequent`. Coverage stays partial. On 16.1.0 deleting the boot preset also clears the boot setting. See
+  the [review](docs/SOURCES.md#issue-334-wled-1610-review) and the
+  [acceptance record](docs/validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28).
 
 ### Changed
 

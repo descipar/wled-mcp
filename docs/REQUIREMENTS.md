@@ -49,7 +49,7 @@ Resource requirements MCPRES-01 to MCPRES-08 (#258): [contract/resources.md](con
 
 Address-only start and session enrollment ADDR-01 to ADDR-16 (#307): [contract/address-start.md](contract/address-start.md).
 
-Planned, not implemented: WLED 16.1.0 review FWREV-01 to FWREV-05 and flashing coverage FLASH-01 to FLASH-04 (#334): [contract/firmware-review.md](contract/firmware-review.md).
+Implemented, not yet in a wled-mcp release: WLED 16.1.0 review FWREV-01 to FWREV-05 and flashing coverage FLASH-01 to FLASH-04, with 16.1.0 `tested` on one controller (#334): [contract/firmware-review.md](contract/firmware-review.md).
 
 Planned, not implemented: write warnings WARN-01 to WARN-05 (#335): [contract/write-warnings.md](contract/write-warnings.md).
 
@@ -110,8 +110,8 @@ No independent automation scheduler, cloud remote access, OAuth server, graphics
 
 | Input | Current state | Effect / progress without answer |
 | --- | --- | --- |
-| Device names/URLs, count, firmware | Resolved for stage-1 testing: one test controller released by ISSUE-12-DEC-001 ([#12](https://github.com/descipar/wled-mcp/issues/12)); firmware WLED 16.0.1 recorded in H01. The real inventory stays outside Git | Other controllers and firmware are unverified; no compatibility claim. Fixtures remain synthetic |
-| LED count/type, RGBW/CCT, 1D/2D | Resolved for the test controller: one RGB-only 1D strip (H01, #12). RGBW is mock-tested only; CCT and 2D are implemented by [#19](https://github.com/descipar/wled-mcp/issues/19) with mock and source evidence only | Gate extra capabilities; no RGBW, CCT or 2D hardware claim |
+| Device names/URLs, count, firmware | Resolved for stage-1 testing: one test controller released by ISSUE-12-DEC-001 ([#12](https://github.com/descipar/wled-mcp/issues/12)); firmware WLED 16.0.1 recorded in H01; WLED 16.1.0 was accepted later on one controller ([#334 record](validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28)). The real inventory stays outside Git | Other controllers and firmware versions are unverified; no compatibility claim. Fixtures remain synthetic |
+| LED count/type, RGBW/CCT, 1D/2D | Resolved for the test controller: one RGB-only 1D strip (H01, #12). RGBW is mock-tested only; CCT and 2D are implemented by [#19](https://github.com/descipar/wled-mcp/issues/19) with mock and source evidence, and 2D was also exercised with a temporary matrix setting on a 1D strip (#334) | Gate extra capabilities; no RGBW, CCT or 2D hardware claim |
 | Existing presets/playlists worth preserving | Resolved for #12: selected test slots and a captured, restored baseline per ISSUE-12-DEC-001 | Destructive hardware tests on any other controller or slot need a new selection and authorization |
 | Device reachability from actual WLED-MCP runtime | Resolved for one deployment: reads from the HTTP service context and through the hub in both modes ([#11](https://github.com/descipar/wled-mcp/issues/11), ISSUE-11-DEC-003; H02 in #12) | Other deployments check their own execution context; no network topology change assumed |
 | HTTP service topology and credential storage | Resolved for stage 1 by the #11 technical defaults ISSUE-11-DEC-002 (TD-4 separate Compose project on the hub network without a host port, TD-6 token from a git-ignored secret file); agent defaults, not human-confirmed | Actual network, service and credential names remain deployment-time facts; no public exposure assumed |

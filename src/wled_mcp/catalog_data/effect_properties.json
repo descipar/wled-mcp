@@ -1,12 +1,13 @@
 {
   "schema_version": 1,
-  "data_version": "2026-11-09.1",
+  "data_version": "2026-12-28",
   "property_notes": "Curated by hand from the WLED firmware source; see docs/contract/effect-search.md. Subjective properties are recommendations, never verified. A property that is absent is unknown. flashing is a comfort property and not a photosensitivity guarantee.",
   "firmware": {
     "reviewed": [
-      "16.0.1"
+      "16.0.1",
+      "16.1.0"
     ],
-    "source": "WLED tag v16.0.1, commit 29b389df1c1aaec6ff53aea742d17063b985906c, wled00/FX.h (IDs) and wled00/FX.cpp (names, metadata strings, effect functions)"
+    "source": "WLED tags v16.0.1 (commit 29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (commit 3104d5cc867b157d5836928af32085ca66786e32), wled00/FX.h (IDs) and wled00/FX.cpp (names, metadata strings, effect functions)"
   },
   "effects": [
     {
@@ -278,6 +279,18 @@
       }
     },
     {
+      "id": 22,
+      "name": "Sparkle+",
+      "properties": {
+        "flashing": {
+          "value": "frequent",
+          "confidence": "verified",
+          "basis": "source_review",
+          "evidence": "WLED v16.0.1 (29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_hyper_sparkle sets up to a third of the segment (random pixels) to colour 2 for one update and then repaints the background; without the Overlay option at maximum speed and intensity this repeats every frame"
+        }
+      }
+    },
+    {
       "id": 23,
       "name": "Strobe",
       "properties": {
@@ -304,6 +317,54 @@
           "confidence": "recommended",
           "basis": "author_judgement",
           "evidence": "Curated judgement of the catalog author; not measured on a device."
+        }
+      }
+    },
+    {
+      "id": 24,
+      "name": "Strobe Rainbow",
+      "properties": {
+        "flashing": {
+          "value": "frequent",
+          "confidence": "verified",
+          "basis": "source_review",
+          "evidence": "WLED v16.0.1 (29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_strobe_rainbow calls blink() with strobe=true: one-frame flashes of a colour-wheel colour, down to about 20 Hz at maximum speed"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "name": "Strobe Mega",
+      "properties": {
+        "flashing": {
+          "value": "frequent",
+          "confidence": "verified",
+          "basis": "source_review",
+          "evidence": "WLED v16.0.1 (29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_multi_strobe fills the segment with colour 1 for bursts of flashes (15 ms on, 50 ms back to the palette) with a pause of 50 ms at maximum speed"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "name": "Blink Rainbow",
+      "properties": {
+        "flashing": {
+          "value": "frequent",
+          "confidence": "verified",
+          "basis": "source_review",
+          "evidence": "WLED v16.0.1 (29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_blink_rainbow calls blink(): colour-wheel colour and colour 2 alternate, cycle (255 - speed) * 20 ms plus two frames including the on time; at maximum speed two frames at any intensity"
+        }
+      }
+    },
+    {
+      "id": 57,
+      "name": "Lightning",
+      "properties": {
+        "flashing": {
+          "value": "frequent",
+          "confidence": "verified",
+          "basis": "source_review",
+          "evidence": "WLED v16.0.1 (29b389df1c1aaec6ff53aea742d17063b985906c) and v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_lightning draws bursts of abrupt flashes over a random part of the segment, 50 to 149 ms apart; the pause between bursts is random up to (255 - speed) x 100 ms, none at maximum speed"
         }
       }
     },
@@ -484,6 +545,18 @@
           "confidence": "recommended",
           "basis": "observed_run",
           "evidence": "Owner comment on issue #31 (2026-11-08) and the owner remark in docs/validation/hardware-checks.md: soft effects were barely visible with pale palettes at low brightness; curated judgement, not measured."
+        }
+      }
+    },
+    {
+      "id": 221,
+      "name": "Morse Code",
+      "properties": {
+        "flashing": {
+          "value": "frequent",
+          "confidence": "verified",
+          "basis": "source_review",
+          "evidence": "WLED v16.1.0 (3104d5cc867b157d5836928af32085ca66786e32) wled00/FX.cpp: mode_morsecode with the Flash option switches the whole segment between colour and black per Morse unit of 50 + (255 - speed) x 3 ms"
         }
       }
     }

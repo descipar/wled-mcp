@@ -82,7 +82,7 @@ closing M6 and confirming M3 to M5 in GitHub (DEC-030).
 ### Release and registry publication 2026-11-13
 
 Recorded by the coordinator from the main session's commands and readbacks, each step on the owner's
-explicit instruction ("everything of the release", 2026-11-13;
+explicit instruction (paraphrase: all steps of that release, 2026-11-13;
 [DEC-023](../DECISIONS.md#dec-023--staged-first-public-release)).
 
 - PR #231 admin-merged on the owner's instruction (CI green); annotated tag and GitHub release `v0.4.0`.

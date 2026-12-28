@@ -8,8 +8,8 @@ read or write is performed. ``wled_get_state`` reports the tier in
 Tiers, in the vocabulary of docs/contract/compatibility.md:
 
 - ``tested``: a release recorded with hardware evidence (``TESTED``).
-- ``expected``: a release expected to work from a recorded source review (``EXPECTED``,
-  empty until such a review exists).
+- ``expected``: a release expected to work from a recorded source review plus mock
+  tests, without hardware evidence (``EXPECTED``).
 - ``unknown``: any other release at or above the floor; no claim either way.
 - ``unsupported``: below the floor, including every 0.x release and any suffixed
   version of the floor itself (pre-release ``16.0.0-b1`` or build ``16.0.0+mod``,
@@ -30,7 +30,7 @@ Tier = Literal["tested", "expected", "unknown", "unsupported", "unrecognized"]
 
 _FLOOR: Final = (16, 0, 0)
 MINIMUM_SUPPORTED: Final = ".".join(map(str, _FLOOR))
-TESTED: Final[frozenset[str]] = frozenset({"16.0.1"})
+TESTED: Final[frozenset[str]] = frozenset({"16.0.1", "16.1.0"})
 EXPECTED: Final[frozenset[str]] = frozenset()
 
 # Leading ASCII-numeric core (re.ASCII: no other Unicode digits); anything after it

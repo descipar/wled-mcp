@@ -10,9 +10,9 @@ before asking a question that may already have been answered. Start with the
 - Record a clear human answer as a concise, impersonal decision with ID, status,
   authority/source, scope, applicability, rationale if supplied, affected artifacts
   and any superseded decision. Do not invent a rationale or source permalink.
-- Quote a short non-English owner statement verbatim and follow it with an English
-  translation in the form `"original" (English: "translation")` (DEC-017). Typing
-  errors may be corrected if the record says so; meaning must not change.
+- Record owner answers only as an English paraphrase and never quote them verbatim, in committed
+  files, issue and pull request text and comments (DEC-044). The paraphrase keeps meaning, date,
+  source, scope and status.
 - Allocate the next unused sequential ID within the shared or issue-specific
   log, and never reuse an ID after supersession.
 - Use the narrowest supported scope: operation, issue, stage, workflow or project.
@@ -71,7 +71,7 @@ and handed off/committed through the current branch and PR workflow.
 | DEC-014 | Project / repository history | Keep the existing Git history and author identities, including the owner's commit e-mail address, when the repository becomes public; no history rewrite and no fresh public repository. Does not change visibility. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-014](#dec-014--keep-the-existing-git-history) and [issue #23](https://github.com/descipar/wled-mcp/issues/23) |
 | DEC-015 | Project / issue and PR review | Before the visibility change, review all issues, PRs, comments and their edit histories with a repeatable read-only scan plus one agent read-through; the owner approves the findings. Mandatory #23/#25 step; the script is #23 work. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-015](#dec-015--issue-and-pr-review-before-visibility-change) and [issue #23](https://github.com/descipar/wled-mcp/issues/23) |
 | DEC-016 | Project / public repository content | The agent tooling (AGENTS.md, CLAUDE.md, agent roles and generated client definitions, agent workflow docs and templates, sync script) and all decision records ship in the public repository; a short orientation for outside readers is #23 work. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-016](#dec-016--ship-the-agent-tooling-and-decision-records) and [issue #23](https://github.com/descipar/wled-mcp/issues/23) |
-| DEC-017 | Project / decision-record language | German owner quotes in decision records stay verbatim and carry an English translation; future records follow the same form. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-017](#dec-017--verbatim-owner-quotes-with-english-translation) and [issue #23](https://github.com/descipar/wled-mcp/issues/23) |
+| DEC-017 | Project / decision-record language | German owner quotes in decision records stay verbatim and carry an English translation; future records follow the same form. Superseded by DEC-044. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-017](#dec-017--verbatim-owner-quotes-with-english-translation) and [issue #23](https://github.com/descipar/wled-mcp/issues/23) |
 | DEC-018 | Project / private denylist and branch rules | The private denylist is a local untracked file plus a CI secret, built from an agent-proposed, owner-approved candidate list together with the DEC-015 review before the visibility change. At the visibility change `main` gets a ruleset: PRs only, required CI check, no force-push or deletion, no required reviews, owner bypass for the PR requirement only. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-018](#dec-018--private-denylist-and-main-branch-rules) and [issue #23](https://github.com/descipar/wled-mcp/issues/23) |
 | DEC-019 | Project / visibility timing | Decouple repository visibility from release: the repository becomes public once the readiness checklist of #90 is complete and the owner instructs it; package, image and marketplace publication stay in #25. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-019](#dec-019--make-the-repository-public-before-the-release) and [issue #90](https://github.com/descipar/wled-mcp/issues/90) |
 | DEC-020 | Project / support and version policy | Pre-1.0 `0.x` releases with migration notes; fixes only for the latest release. WLED support from 16.0.0 only, in tiers tested/expected/unknown; older firmware is unsupported and warned about, not refused. Python as tested in CI; Linux supported, Windows/macOS experimental; best-effort responses. | Confirmed owner decision, coordinator session, 2026-11-07; see [DEC-020](#dec-020--support-and-version-policy) and [issue #21](https://github.com/descipar/wled-mcp/issues/21) |
@@ -97,6 +97,7 @@ and handed off/committed through the current branch and PR workflow.
 | DEC-041 | Workflow / parallelism | When the owner commissions a milestone or several issues at once, the coordinator derives the parallel plan itself (dependency/hotspot analysis, at most two implementation tracks in isolated worktrees, serial where coupled) and starts it without asking back. Owner gates and per-PR safety rules are unchanged. | Owner request, main session, 2026-11-26; see [DEC-041](#dec-041--coordinator-plans-and-starts-parallel-issue-batches) |
 | DEC-042 | Project / roadmap | Milestone M10 is closed without its own minor release: the owner waives DEC-030 item 1 for M10. Its work (#238, #239) ships with the next minor release and stays under Unreleased in the changelog until then; the README marks it "not yet released". Applies to M10 only. | Confirmed owner statement relayed by the coordinator, 2026-12-11; see [DEC-042](#dec-042--m10-closes-without-its-own-release) |
 | DEC-043 | Workflow / Backlog run of 2026-12-27 | Standing merge approval for the Backlog run commissioned on 2026-12-27: a pull request of that run with a current-head review PASS and green CI is merged without a per-PR question. Device writes and hardware use, deployment, publication, visibility, secret and ruleset changes and open decisions keep their own gates. It includes pull requests that change code writing to devices. It ends with that run. | Owner statement, main session, 2026-12-27; see [DEC-043](#dec-043--standing-merge-approval-for-one-backlog-run) |
+| DEC-044 | Project / decision-record language | Owner answers are recorded only as English paraphrase, never quoted verbatim, in committed files, issue and PR text and comments. Supersedes DEC-017. | Confirmed owner instruction, coordinator session, 2026-12-28; see [DEC-044](#dec-044--owner-answers-are-recorded-as-english-paraphrase) |
 
 These seed entries restate decisions already present in the current project
 discussion/rules; they do not claim a separate human GitHub approval comment.
@@ -107,7 +108,7 @@ can explicitly amend them.
 
 Detail below is condensed: each entry keeps status, source, scope, the decision and
 supersession. Coordinator notes, long rationale and affected-file lists live in the
-contract files, CHANGELOG and git history. Quotes are verbatim with translation (DEC-017).
+contract files, CHANGELOG and git history. Owner statements are English paraphrases, never verbatim quotes (DEC-044).
 
 ### DEC-006 — Post-merge issue completion
 
@@ -152,9 +153,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 
 - Status: active project decision (superseded by DEC-029 for open and new work; closed
   history unchanged).
-- Source: owner instructions, coordinator session, 2026-11-06: "jedes Issue hat genau eine
-  Stage, sichtbar als 'Stage N: …' im Titel plus Label stage:N" (English: "every issue has
-  exactly one stage, visible as 'Stage N: …' in the title plus label stage:N").
+- Source: owner instructions, coordinator session, 2026-11-06 (paraphrase: every issue has
+  exactly one stage, visible as a `Stage N: …` title prefix plus a `stage:N` label).
 - Decision: every issue has one stage, shown as a `Stage N: ` title prefix and one `stage:N`
   label; #34 and #37 belong to stage 1. Coordinator-derived conventions: trackers use
   `Stage N epic: `, issues are sub-issues of their tracker, workflow issues get a stage too.
@@ -163,8 +163,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-011 — Apache-2.0 license with NOTICE attribution
 
 - Status: active project decision.
-- Source: owner instructions, coordinator session, 2026-11-07: "apache mit notice" (English:
-  "Apache with notice").
+- Source: owner instructions, coordinator session, 2026-11-07 (paraphrase: Apache license with a
+  NOTICE file).
 - Decision: license Apache-2.0; a `NOTICE` file carries copyright and author attribution that
   redistributions must retain (Section 4(d)). The author name in `NOTICE` and `pyproject.toml`
   is an explicit owner request and an exception to DEC-005 for those fields only.
@@ -185,7 +185,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-013 — General contact and no security support
 
 - Status: active project decision.
-- Source: owner instructions, coordinator session, 2026-11-07 (private product, "use at own risk").
+- Source: owner instructions, coordinator session, 2026-11-07 (paraphrase: a private product,
+  used at the user's own risk).
 - Decision: public contact is GitHub issues only, no e-mail in metadata or listings. No
   security support: no private reporting channel (private vulnerability reporting stays off),
   no response commitment, no advisories. `SECURITY.md` states this, allows issue reports
@@ -203,8 +204,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-015 — Issue and PR review before visibility change
 
 - Status: active project decision.
-- Source: owner instruction, coordinator session, 2026-11-07: "ja, mach DEC-015 so" (English:
-  "yes, do DEC-015 that way"), amended: the #11 revision may stay.
+- Source: owner instruction, coordinator session, 2026-11-07 (paraphrase: adopt DEC-015 as
+  proposed), amended: the #11 revision may stay.
 - Decision: (1) two layers: a repeatable read-only script (`scripts/check_issue_content.py`)
   scanning titles, bodies, comments and edit histories with the untracked private denylist,
   plus one agent read-through whose findings the owner approves; (2) the full review runs
@@ -215,7 +216,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-016 — Ship the agent tooling and decision records
 
 - Status: active project decision.
-- Source: owner instruction, coordinator session, 2026-11-07 ("ja, mach DEC-016 so").
+- Source: owner instruction, coordinator session, 2026-11-07 (paraphrase: adopt DEC-016 as
+  proposed).
 - Decision: the public repository ships AGENTS.md, CLAUDE.md, `agents/`, generated
   `.claude/agents/` and `.codex/` definitions, `docs/AGENT-*.md`, `docs/agent-workflow/`,
   `scripts/sync_agents.py` with tests, this log and `docs/decisions/`. A short orientation
@@ -223,16 +225,19 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 
 ### DEC-017 — Verbatim owner quotes with English translation
 
-- Status: active project decision.
-- Source: owner instruction, coordinator session, 2026-11-07 ("ja, mach DEC-017 so").
-- Decision: German owner quotes in decision records stay verbatim as source evidence and
-  carry an English translation, `"original" (English: "translation")`; future records use the
-  same form; quotes are never replaced by translations.
+- Status: superseded by DEC-044.
+- Source: owner instruction, coordinator session, 2026-11-07 (paraphrase: adopt DEC-017 as
+  proposed).
+- Decision (historical, no longer in force): German owner quotes in decision records were kept
+  verbatim as source evidence with an English translation, and future records were to use the
+  same form.
+- Superseded by [DEC-044](#dec-044--owner-answers-are-recorded-as-english-paraphrase).
 
 ### DEC-018 — Private denylist and main branch rules
 
 - Status: active project decision; item 3 (branch rules) is superseded by DEC-024.
-- Source: owner instruction, coordinator session, 2026-11-07 ("ja, mach DEC-018 so").
+- Source: owner instruction, coordinator session, 2026-11-07 (paraphrase: adopt DEC-018 as
+  proposed).
 - Decision: (1) the private denylist is a local untracked `runtime/private-denylist.txt` plus
   the same content as a GitHub Actions secret; CI writes it to a temporary file and sets
   `WLED_MCP_PRIVATE_DENYLIST` for `scripts/check_private_identifiers.py`; without the secret
@@ -244,7 +249,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-019 — Make the repository public before the release
 
 - Status: active project decision.
-- Source: owner instruction, coordinator session, 2026-11-07 ("ja, mach DEC-019 so").
+- Source: owner instruction, coordinator session, 2026-11-07 (paraphrase: adopt DEC-019 as
+  proposed).
 - Decision: visibility is decoupled from the release. The repository becomes public once the
   readiness checklist of [#90](https://github.com/descipar/wled-mcp/issues/90) is complete and
   the owner explicitly instructs it (DEC-015 review, DEC-018 denylist and CI step, DEC-016
@@ -255,9 +261,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-020 — Support and version policy
 
 - Status: active project decision.
-- Source: owner instruction, coordinator session, 2026-11-07: "ja, aber eine ergänzung
-  unterstützung erst ab wled 16.0.0" (English: "yes, but one addition: support only from WLED
-  16.0.0").
+- Source: owner instruction, coordinator session, 2026-11-07 (paraphrase: agreed, with one
+  addition, that WLED is supported only from 16.0.0).
 - Decision: (1) `0.x` releases until a separate `1.0` decision, breaking changes in minors with
   changelog migration notes, fixes only for the latest release; (2) WLED support starts at
   16.0.0, tiers tested (hardware evidence, currently 16.0.1), expected (source-reviewed and
@@ -268,8 +273,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-021 — Adopt the stage-2 parallel plan
 
 - Status: active stage-2 workflow decision.
-- Source: owner instructions, coordinator session, 2026-11-07: "zustimmen zu allen offenen
-  punkten im plan" (English: "agree to all open points in the plan").
+- Source: owner instructions, coordinator session, 2026-11-07 (paraphrase: agrees to all open
+  points in the plan).
 - Decision: (1) docs/STAGE-2-PARALLEL-PLAN.md is the adopted plan; (2) at most two
   implementation tracks at once, a third only for docs/read-only work; (3) #90 first;
   (4) one coordinator per issue in an isolated worktree and branch, the main session is
@@ -285,11 +290,9 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 
 - Status: active stage-2 workflow decision; the standing merge approval (item 4) is revalidated
   with the owner after three issues.
-- Source: owner instructions, coordinator session, 2026-11-08: "ersten 3 punkte so übernehmen
-  und auch so festschreiben das auf anderen rechner das so gemacht wird. pauschale freigabe
-  erteilt, sollte aber nach 3-4 issues nochmal überprüpft werden" (English: "adopt the first 3
-  points as proposed and record them so that it is done this way on other computers as well.
-  Blanket approval granted, but it should be reviewed again after 3-4 issues").
+- Source: owner instructions, coordinator session, 2026-11-08 (paraphrase: adopt the first three
+  points as proposed and record them so that work is done this way on other computers too; a
+  blanket approval is granted but should be reviewed again after three to four issues).
 - Decision:
   1. Nits do not start a review round. A PASS with no must-fix is mergeable; nits and optional
      should-fix items go to the next PR of the track (or a follow-up issue) and are listed in
@@ -318,12 +321,11 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
   counted from 2026-11-08 (PR-by-PR merges of partial scopes count within their issue); after the third the coordinator stops and asks the owner to
   confirm, adjust or end it; the owner may end it at any time. Owner-only actions and hardware
   authorization stay separate.
-- Revalidation, 2026-11-08 (owner): after #18, #21 and #19, the owner answered "Weiter für 3
-  Issues (meine Empfehlung): Die Bedingungen bleiben gleich, also PASS von Opus für den
-  aktuellen Stand und grüne CI. Danach frage ich wieder nach." (English: "Continue for 3 issues
-  (my recommendation): the conditions stay the same, i.e. PASS from Opus for the current head
-  and green CI. Afterwards I ask again."). Item 4 continues unchanged for the next three
-  issues, the first being #16. The unanswered S-1 question stays with ISSUE-19-DEC-003.
+- Revalidation, 2026-11-08 (owner): after #18, #21 and #19, the owner chose to continue item 4 for
+  three more issues, the option the coordinator had recommended, with unchanged conditions (a PASS
+  from Opus for the current head and green CI), after which the question is asked again. Item 4
+  continues unchanged for the next three issues, the first being #16. The unanswered S-1 question
+  stays with ISSUE-19-DEC-003.
 - Coordinator note: since the DEC-024 rulesets the merge command is
   `gh pr merge --squash --match-head-commit <sha>` and, only when refused for lack of an
   approving review, the same with `--admin` (the owner's bypass). `--admin` is no extra
@@ -337,8 +339,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 
 - Status: active stage-2 release decision; item 3 holds one coordinator reading awaiting owner
   confirmation.
-- Source: owner instructions, coordinator session, 2026-11-08: "Stufe 0, dann PyPI danach
-  entscheiden" (English: "Stage 0, then decide on PyPI afterwards").
+- Source: owner instructions, coordinator session, 2026-11-08 (paraphrase: stage 0 first, then
+  decide on PyPI afterwards).
 - Decision: (1) the first public release is stage 0: after the DEC-015 scan and owner approval
   the owner makes the repository public (DEC-019) and a GitHub release is created from an exact
   `main` commit, tagged with the version of the single version source (S2-COMPAT-01),
@@ -359,10 +361,9 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 
 - Status: active project decision; items 1 and 3 hold coordinator readings awaiting owner
   confirmation.
-- Source: owner instructions, coordinator session, 2026-11-08: "ja, mach DEC-024 so und schreib
-  die klickschritte bzw. prüfe über du das per api nicht selber kannst" (English: "yes, do
-  DEC-024 that way and write the click steps, or check via the API what you cannot do
-  yourself"); the aim is to see pull requests from outsiders before they run or merge.
+- Source: owner instructions, coordinator session, 2026-11-08 (paraphrase: adopt DEC-024 as
+  proposed and write down the click steps, or check through the API what the agent cannot do
+  itself); the aim is to see pull requests from outsiders before they run or merge.
 - Decision, applied by the owner at the visibility change (#90): (1) ruleset A, no bypass,
   default branch: required checks `checks (ubuntu-latest, 3.13)` and
   `checks (ubuntu-24.04-arm, 3.13)`, block force-push, restrict deletion, "up to date" not
@@ -380,12 +381,9 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-026 — Stage releases on the target machine
 
 - Status: active project decision. DEC-025 is reserved for the stage 4 plan (kept in issue #127).
-- Source: owner instructions, coordinator session, 2026-11-08: "ich will kein staging auf
-  windows und dann kopieren auf linux. stage immer auf dem rechner wo wir installieren wollen"
-  (English: "I do not want staging on Windows and then copying to Linux. Always stage on the
-  machine where we want to install"), and "das soll kein memory sein, sondern auch für andere
-  rechner gelten" (English: "that should not be a memory, it should also apply to other
-  computers").
+- Source: owner instructions, coordinator session, 2026-11-08 (paraphrase: no staging on Windows
+  followed by copying to Linux; always stage on the machine that will run the installation, and
+  this is a rule for other computers too, not only a memory note).
 - Decision: release directories (`deploy/stage_release.py`) are staged on the machine that will
   run them, from a clean checkout of the release tag or commit, never built elsewhere and
   copied. Applies on every host and for every agent.
@@ -398,8 +396,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 
 - Status: active project decision. Items 5 to 8 are coordinator defaults the owner did not
   decide explicitly and stay open for confirmation.
-- Source: owner instruction, coordinator session, 2026-11-08: "setze den plan vom review
-  einfach so um" (English: "just implement the plan from the review as it is").
+- Source: owner instruction, coordinator session, 2026-11-08 (paraphrase: implement the plan from
+  the review as it is).
 - Decision: (1) stage 2 closes out with #130, #131, #67 and a hardware check of the stage-2
   features on the test controller, limited to what one RGB controller can show (H07 and the
   live rollback stay with #25); (2) stage 3 order: #31, #30, #28, #27, #29; (3) stage 4
@@ -416,10 +414,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-028 — Pragmatic delivery
 
 - Status: active project workflow decision.
-- Source: owner instructions, main session, 2026-11-09: "ich will eine pragmatische
-  heransgehensweise und keine immer 100% lösung" (English: "I want a pragmatic approach and
-  not always a 100% solution") and "das gehört allgemein in das projekt" (English: "this belongs
-  in the project in general").
+- Source: owner instructions, main session, 2026-11-09 (paraphrase: wants a pragmatic approach
+  rather than always a complete solution, and this applies to the project in general).
 - Decision (item wording is the main session's): (1) aim for good enough; fix scope, evidence
   and review depth before starting, state them in the packet, weigh effort against risk in one
   or two lines; (2) evidence is one or two runs that show the point, not matrices; where thin,
@@ -455,8 +451,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-030 — Milestone closure includes a minor release
 
 - Status: active project decision.
-- Source: owner answers, main session, 2026-11-09 ("ja 1", English: "yes, 1", to "yes, from M1";
-  release scope: "full path as M1 criterion").
+- Source: owner answers, main session, 2026-11-09 (paraphrase: yes to option 1, which started the
+  rule with M1; for the release scope the full path was made an M1 criterion).
 - Decision: (1) a milestone is closed only after at least one minor (or higher) release that
   contains its merged work and after the README is adapted to its user-visible features;
   (2) applies from M1, which is re-opened until its release; #24 moved from M6 to M1;
@@ -475,9 +471,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-031 — Release scope for milestone M2
 
 - Status: active project decision, M2 only.
-- Source: owner answer, coordinator session, 2026-11-11: "ja, 0.3.0 vorbereiten,
-  Veröffentlichung später separat. Alle schritte" (English: "yes, prepare 0.3.0, publication
-  separately later. All steps").
+- Source: owner answer, coordinator session, 2026-11-11 (paraphrase: yes, prepare 0.3.0 with all
+  steps; publication follows later as a separate step).
 - Decision: (1) M2 release scope equals M1 (DEC-030 item 5): tag, GitHub release, PyPI upload,
   official MCP Registry; (2) preparing 0.3.0 (version, changelog, README, metadata, evidence) is
   allowed now in a repository change; (3) every publication step runs only on the owner's
@@ -491,8 +486,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-032 — M3 closes without its own release
 
 - Status: active project decision, M3 only.
-- Source: owner statement, coordinator session, 2026-11-11: "wir machen für m3 kein neues
-  release. das zu klein" (English: "we do not make a new release for M3. that is too small").
+- Source: owner statement, coordinator session, 2026-11-11 (paraphrase: no new release for M3,
+  which is too small for one).
 - Decision: the owner waives DEC-030 item 1 for M3 (under DEC-030 item 3). M3 closes once #27
   and #29 are closed and this record is merged; its work stays under `Unreleased` in
   `CHANGELOG.md` and ships with the next minor release; nothing is prepared for publication.
@@ -502,22 +497,19 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-033 — Windows is a supported development platform
 
 - Status: active project decision.
-- Source: owner statement, coordinator session, 2026-11-11 (issue #191): "Windows wird
-  unterstützt als entwicklungsplattform" (English: "Windows is supported as a development
-  platform").
+- Source: owner statement, coordinator session, 2026-11-11 (issue #191; paraphrase: Windows is
+  supported as a development platform).
 - Decision: the test suite, lint/type checks and local scripts are expected to work on a
   Windows checkout; a Windows-only failure is a defect to fix, or to skip on `win32` with a
   visible reason where behavior is POSIX-specific, without weakening the offline guarantee;
   #191 is implemented, not closed as unsupported.
 - Scope: development platform only. DEC-020 item 4 stays (Windows experimental for users; the
-  owner confirmed: "windows für nutzer experimental", English: "Windows stays experimental for
-  users"), as do the CI matrix (Linux authoritative) and DEC-026.
+  owner confirmed this), as do the CI matrix (Linux authoritative) and DEC-026.
 
 ### DEC-034 — M4 closes without its own release
 
 - Status: active project decision, M4 only.
-- Source: owner statement, coordinator session, 2026-11-12: "wir verzichten auf das release"
-  (English: "we waive the release").
+- Source: owner statement, coordinator session, 2026-11-12 (paraphrase: the release is waived).
 - Decision: the owner waives DEC-030 item 1 for M4. M4 closes once #28 is closed and this
   record is merged; its work stays under `Unreleased` with M3's and ships with the next minor
   release; nothing is prepared for publication. Scope: M4 only, extends no other waiver.
@@ -525,12 +517,10 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-041 — Coordinator plans and starts parallel issue batches
 
 - Status: active workflow decision, global.
-- Source: owner request, main session, 2026-11-26: "kann der koordinator so ergänz werden, das er
-  wenn bei der beautragung der umsetzung eines milestone oder von mehreren issues schaut wie diese
-  am besten parallel umgesetzt werden können und das dann ohne rückfrage anstößt?" (English: "can
-  the coordinator be extended so that, when commissioned to implement a milestone or several
-  issues, it works out how they can best be implemented in parallel and starts that without asking
-  back?"); confirmed with "Ja, mach das so" for the proposed role change.
+- Source: owner request, main session, 2026-11-26 (paraphrase: asked whether the coordinator can
+  be extended so that, when commissioned to implement a milestone or several issues, it works out
+  how they can best be implemented in parallel and starts that without asking back); the owner
+  then confirmed the proposed role change.
 - Decision: a request to implement a milestone or several issues authorizes the coordinator to
   (1) read issue, dependency, PR and decision state, (2) derive the plan itself: coupled issues
   and shared hotspots (the files listed in docs/STAGE-2-PARALLEL-PLAN.md) run serially or stacked,
@@ -548,8 +538,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 - Status: active project decision, M8 release 0.4.1 only.
 - Source: owner answer, main session, 2026-11-21. Question: whether publishing the M8 work as
   0.4.1 waives DEC-030 item 1 (option 1) or counts as satisfying it (option 2), with the note that
-  the number is then strictly not a minor release. Answer: "gilt als erfüllt" (English: "counts as
-  fulfilled"). The owner also chose the number 0.4.1 instead of the provisional 0.5.0.
+  the number is then strictly not a minor release. Answer: option 2, it counts as satisfying the
+  item. The owner also chose the number 0.4.1 instead of the provisional 0.5.0.
 - Decision: release 0.4.1, which carries M8 (and M7's waived work, DEC-038), counts as the DEC-030
   release for M8. It is not a waiver. Tag, GitHub release, PyPI and registry publication still need
   the owner's explicit instruction (DEC-023, DEC-030).
@@ -570,9 +560,9 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-043 — Standing merge approval for one Backlog run
 
 - Status: active bounded approval; expires when the run ends.
-- Source: owner statement, main session, 2026-12-27: "Merge-Freigabe für diesen Backlog-Lauf"
-  (English: "merge approval for this Backlog run"), given after the coordinator stated the
-  conditions under which it would then merge on its own.
+- Source: owner statement, main session, 2026-12-27 (paraphrase: merge approval for this Backlog
+  run), given after the coordinator stated the conditions under which it would then merge on its
+  own.
 - Decision (wording of scope and conditions is the coordinator's): a pull request of this run is
   merged without a per-PR question when the independent review reports PASS for exactly the
   current head, CI is green on that head, no decision is open and the change does not go beyond
@@ -580,8 +570,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
   (`--admin`) is used only when the missing approving review is the sole reason for refusal. Each
   merge is reported.
 - Device-writing code: asked whether the approval covers a pull request that changes code writing
-  to devices (raised for #117), the owner chose on 2026-12-27 "Ja, und allgemein so" (English:
-  "yes, and generally so"): such pull requests of this run are covered. Running anything against a
+  to devices (raised for #117), the owner answered on 2026-12-27 that it does, and generally so:
+  such pull requests of this run are covered. Running anything against a
   real device stays a separate authorization. For this run it is a bounded exception to the
   per-PR approval of device-writing changes (DEC-029 item 4, AGENTS.md).
 - Scope: the issues open in the Backlog milestone when the run was commissioned (#117, #138,
@@ -593,9 +583,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-039 — `main` is the integration line, releases are tags
 
 - Status: active workflow decision, global.
-- Source: owner statements, main session, 2026-11-18: "man kann auch einfach das release nehmen
-  dann" (English: "one can simply use the release instead"), after advice against a
-  long-lived milestone branch.
+- Source: owner statements, main session, 2026-11-18 (paraphrase: the release can simply be used
+  instead), after advice against a long-lived milestone branch.
 - Decision: (1) no long-lived milestone branch; issues use short-lived feature branches merged
   into `main` one PR at a time; (2) `main` is the integration line, green (CI and a
   current-head review PASS before every merge, DEC-022 sync rule) but not necessarily
@@ -611,8 +600,7 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-038 — M7 closes without its own release
 
 - Status: active project decision, M7 only.
-- Source: owner statement, coordinator session, 2026-11-16: "keine release für m7" (English: "no
-  release for M7").
+- Source: owner statement, coordinator session, 2026-11-16 (paraphrase: no release for M7).
 - Decision: the owner waives DEC-030 item 1 for M7. Its work (#183, rooms), once merged, ships
   with the next minor release and stays under Unreleased; the README marks room behavior "not yet
   released". M7 closes once #183 is closed and this record is merged. Scope: M7 only.
@@ -635,9 +623,8 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
 ### DEC-036 — M5 closes without its own release
 
 - Status: active project decision, M5 only.
-- Source: owner instruction, coordinator session, 2026-11-12: "M5 auf GitHub schließen und in der
-  roadmap vermerken" (English: "close M5 on GitHub and note it in the roadmap"), then
-  confirmed as a waiver: "kein minor release" (English: "no minor release").
+- Source: owner instruction, coordinator session, 2026-11-12 (paraphrase: close M5 on GitHub and
+  note it in the roadmap), then confirmed as a waiver of the minor release.
 - Decision: M5 is closed now; the owner waives DEC-030 item 1 for M5 (it only records hardware
   evidence and one mock test). Its work (#128) ships with the next minor release; nothing is
   prepared for publication; the README limitation already states the result; the roadmap
@@ -674,6 +661,18 @@ contract files, CHANGELOG and git history. Quotes are verbatim with translation 
   recorded as [ISSUE-198-DEC-001](decisions/m7-m8.md); the owner can override them
   ([contract/discovery.md](contract/discovery.md)).
 
+### DEC-044 — Owner answers are recorded as English paraphrase
+
+- Status: active project decision.
+- Source: owner instruction, coordinator session, 2026-12-28.
+- Decision: owner answers are recorded only as English paraphrase, never quoted verbatim, in
+  committed files, issue and pull request text and comments. The paraphrase keeps meaning, date,
+  source, scope and status. Supersedes [DEC-017](#dec-017--verbatim-owner-quotes-with-english-translation);
+  the existing quotes in the records were replaced.
+- Not covered (the coordinator's reading, not part of the owner instruction): quotes of tool
+  output, user interface text, product documentation and example request phrases, which are not
+  owner answers. Git history is not rewritten (DEC-014).
+
 ## Superseded decisions
 
 Decisions that no longer govern any current work. `scripts/check_agent_setup.py` (CI) fails when
@@ -687,6 +686,7 @@ rest. Add a row when a decision is superseded in full; the entry keeps its histo
 | ID | Replaced by | Applies to |
 | --- | --- | --- |
 | DEC-010 | DEC-029 | open and new work (closed history keeps its stage numbering) |
+| DEC-017 | DEC-044 | all records and texts; earlier verbatim quotes were replaced by paraphrases |
 | ISSUE-7-OPEN-001 | ISSUE-7-DEC-006 | resolved question about #6/#7 divergences |
 
 ## Issue-specific decisions (index)
@@ -711,7 +711,9 @@ delegated decision (not a human decision). Details are in the linked files.
   rejected); [ISSUE-10-DEC-001](decisions/stage-1.md) (agent, traceability file and check);
   [ISSUE-13-DEC-001](decisions/stage-1.md) (human, stage-1 scope), [ISSUE-13-DEC-002](decisions/stage-1.md)
   (agent, "not applicable" boxes).
-- Bug and hygiene issues: [ISSUE-48-DEC-001](decisions/hardening.md) (human, segment-tool input
+- Bug and hygiene issues: [ISSUE-334-DEC-001](decisions/hardening.md) (human, bounded live check of
+  WLED 16.1.0); [ISSUE-334-DEC-002](decisions/hardening.md) (human, acceptance run and `tested` tier
+  for WLED 16.1.0); [ISSUE-48-DEC-001](decisions/hardening.md) (human, segment-tool input
   rejection; supersedes parts of ISSUE-7-DEC-006); [ISSUE-52-DEC-001](decisions/hardening.md)
   (delegated, `wled_set_state` brightness on an off master); [ISSUE-53-DEC-001](decisions/hardening.md)
   (delegated, stdio socket guard); [ISSUE-55-DEC-001](decisions/hardening.md) (coordinator,

@@ -57,18 +57,22 @@ State of the evidence and the limits of the source releases (see also the
   the deployed HTTP service against a non-routed address ([validation/hardware-checks.md](validation/hardware-checks.md));
   reboot persistence and the other "Not run" items are pending. No compatibility with other
   controllers or firmware is claimed. A short live check of the second release over HTTP and stdio is in
-  [validation/hardware-checks.md](validation/hardware-checks.md).
+  [validation/hardware-checks.md](validation/hardware-checks.md). WLED 16.1.0 has one later acceptance on one RGB
+  controller, which also covered reboot persistence, with its own limits
+  ([validation/hardening.md](validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28)).
 - A hardware run of the stage-2 features (WLED 16.0.1, one RGB segment, HTTP service on the hub)
   covered a one-device group and scene, preset store, export, import and restore with snapshots on
   unused slots, and one single-entry playlist; every write was verified and the controller state,
   segment and preset list were restored ([validation/hardware-checks.md](validation/hardware-checks.md)). Four
   snapshots remain in the service data directory (no snapshot-delete tool). Not run on hardware:
   multi-device scenes, tool profiles, `discover`, restore onto an occupied slot, playlist import and
-  restoring a playlist preset. Advanced segment fields (CCT, RGBW, 2D) have mock and loopback evidence only.
+  restoring a playlist preset. Advanced segment fields (CCT, RGBW, 2D) have mock and loopback evidence only,
+  apart from the temporary 2D matrix setting in the WLED 16.1.0 acceptance.
 - Of the newer features, a read-only run covered the effect metadata and one effect search; one
   read-only explanation call ran, and the live colour snapshot reported the endpoint unavailable
-  (HTTP 501), so no positive snapshot was observed. Zones, name resolution in segment writes, the
-  served guidance and the layout preview have mocked or local-client tests only.
+  (HTTP 501), so no positive snapshot was observed. Name resolution in segment writes and the
+  served guidance have mocked or local-client tests only; zones and the 1D layout preview had their
+  first hardware run in the WLED 16.1.0 acceptance, on one controller.
 - Storing, restoring or importing a preset without changing the live output is not possible on
   WLED 16, and saving a playlist starts it. Imports do not rescale LED ranges or convert matrix
   layouts and import one playlist per call ([#18](https://github.com/descipar/wled-mcp/issues/18), closed).
@@ -332,11 +336,11 @@ Scenarios run: P0, HTTP update, L4, D3, visual A-C, stdio H04-H06, stdio load, s
 
 The owner watched the strip and replied with delay; writes ran through the hub's HTTP entry and were verified by readback.
 
-| Check | Command | Owner's observation (translated) |
+| Check | Command | Owner's observation (paraphrased) |
 | --- | --- | --- |
-| A | segment 0 [0,66) red, segment 1 [66,133) blue via patch, replace and brightness 120 | "left blue, right red" (LED 0 is on the right from the owner's view) |
-| B | `wled_replace_layout` to one green segment; stale segment ID 1 removed | "all green" |
-| C | `wled_activate_preset` 250 (saved after A, classified `state`) | "left blue, right red" |
+| A | segment 0 [0,66) red, segment 1 [66,133) blue via patch, replace and brightness 120 | blue on the left, red on the right (LED 0 is on the right from the owner's view) |
+| B | `wled_replace_layout` to one green segment; stale segment ID 1 removed | the whole strip green |
+| C | `wled_activate_preset` 250 (saved after A, classified `state`) | blue on the left, red on the right |
 
 Results: the [#66](https://github.com/descipar/wled-mcp/issues/66) hardware re-check (save then activate on WLED 16.0.1, verified and confirmed visually) passed; H05
 stale-ID removal on hardware passed (check B); colors, segment extents and preset recall were confirmed visually. Effect animation, speed, brightness level
@@ -382,13 +386,13 @@ Short owner-watched run on the same day and controller through the deployed HTTP
 
 All writes were typed tool calls applied and verified by readback except the first dimming call of E3 attempt 2 (`TIMEOUT`, below).
 
-| Check | Command | Owner's observation (translated) |
+| Check | Command | Owner's observation (paraphrased) |
 | --- | --- | --- |
-| E1 | segment 0 effect 9 (Rainbow), speed 30; master on, brightness 120 | "yes": slowly moving rainbow |
-| E2 | segment 0 speed 240 | "faster, clearly" |
+| E1 | segment 0 effect 9 (Rainbow), speed 30; master on, brightness 120 | confirmed: a slowly moving rainbow |
+| E2 | segment 0 speed 240 | clearly faster |
 | E3 attempt 1 | brightness 30, `transition_ms` 3000 (rainbow) | no dimming visible |
 | E3 attempt 2 | brightness 200, then 30 with `transition_ms` 5000 (rainbow) | no dimming visible |
-| E3 attempt 3 | solid red; brightness 80 (power estimate at the cap), 40 (645 mA, below the cap), then 2 with `transition_ms` 5000 | "yes, gently became darker" |
+| E3 attempt 3 | solid red; brightness 80 (power estimate at the cap), 40 (645 mA, below the cap), then 2 with `transition_ms` 5000 | confirmed: it dimmed gently |
 
 Results: E1/E2 confirmed visible animation and speed change; E3 confirmed a brightness transition (attempt 3). A visual intensity change was not part of this run and is not needed for
 #12 per ISSUE-12-DEC-008 (verified intensity readback in run 1 H04 plus the visible speed change E2); it is not claimed as visually observed. Attempts 1 and 2 showed no dimming; the likely
@@ -450,6 +454,7 @@ issue or record (rules in the [validation README](validation/README.md)).
 | [validation/stage-2-core.md](validation/stage-2-core.md) | #16 setup, `config validate`, `doctor`; #17 groups, scenes, plan, sharing; #18 preset restore, supplied-state save, snapshots, playlists, bundles; #19 capability model and WLED 16 segment fields; #20 tool profiles, guard layers, call logs, status tool (mock and loopback evidence) |
 | [validation/stage-2-release.md](validation/stage-2-release.md) | #21 version source, CI matrix, compatibility policy; #22 PyPI publish workflow (nothing published by it); #24 registry metadata and listing drafts; #151 MCPB bundle and cross-check |
 | [validation/stage-3.md](validation/stage-3.md) | #27 zones; #28 temporary signals (two live runs recorded); #29 SVG layout preview; #30 lighting explanation (one read-only live run) |
+| [validation/hardening.md](validation/hardening.md) | #334 live observation and hardware acceptance of WLED 16.1.0 (one controller) |
 | [validation/m3-m6.md](validation/m3-m6.md) | #147 agent guidance (local stdio check, ISSUE-147-DEC-001); #148 parsed effect metadata; #149 effect and palette names; #150 live snapshot; #181 source security review |
 | [validation/m7-m8.md](validation/m7-m8.md) | #183 rooms; #200 `wled_discover_devices`; #203 `wled_add_device`; #204 M8 documentation, live runs and release preparation; #235 slim tool schemas and token budget |
 | [validation/m10.md](validation/m10.md) | #238 runtime diagnostics and palette colours and #239 state extras (mock evidence and the live runs of 2026-12-11) |
