@@ -5,7 +5,7 @@
 Read-only probes and a minimal write set on one controller in three lock states, within
 [ISSUE-128-DEC-001](../decisions/m3-m6.md) (read-only probes) and
 [ISSUE-128-DEC-002](../decisions/m3-m6.md) (write set); neither is standing permission. The
-controller is "the secured test controller" of
+controller is the secured test controller of
 [#11](../VALIDATION.md#issue-11-live-deployment-check-2026-11-06) and
 [#12](../VALIDATION.md#issue-12-hardware-acceptance-2026-11-06). No host names, addresses or PIN or
 passphrase values were stored; raw outputs are local, git-ignored files.
@@ -69,7 +69,7 @@ One owner-authorized hardware run of the stage-2 features on the single test con
 deployed Streamable HTTP service on the hub. Scope follows
 [DEC-027](../DECISIONS.md#dec-027--re-stage-the-open-work-by-value-per-effort) and
 [ISSUE-134-DEC-001](../decisions/m3-m6.md), bounded to this run and not standing permission.
-Host names, addresses and the controller's name are omitted; "the test controller" is the one of
+Host names, addresses and the controller's name are omitted; the test controller is the one of
 [#11](../VALIDATION.md#issue-11-live-deployment-check-2026-11-06) and
 [#12](../VALIDATION.md#issue-12-hardware-acceptance-2026-11-06). The detailed record is a local,
 git-ignored file.

@@ -362,8 +362,8 @@ contract files, CHANGELOG and git history. Owner statements are English paraphra
 - Status: active project decision; items 1 and 3 hold coordinator readings awaiting owner
   confirmation.
 - Source: owner instructions, coordinator session, 2026-11-08 (paraphrase: adopt DEC-024 as
-  proposed and write down the click steps, or check through the API what the owner cannot do
-  alone); the aim is to see pull requests from outsiders before they run or merge.
+  proposed and write down the click steps, or check through the API what the agent cannot do
+  itself); the aim is to see pull requests from outsiders before they run or merge.
 - Decision, applied by the owner at the visibility change (#90): (1) ruleset A, no bypass,
   default branch: required checks `checks (ubuntu-latest, 3.13)` and
   `checks (ubuntu-24.04-arm, 3.13)`, block force-push, restrict deletion, "up to date" not
@@ -669,8 +669,9 @@ contract files, CHANGELOG and git history. Owner statements are English paraphra
   committed files, issue and pull request text and comments. The paraphrase keeps meaning, date,
   source, scope and status. Supersedes [DEC-017](#dec-017--verbatim-owner-quotes-with-english-translation);
   the existing quotes in the records were replaced.
-- Not covered: quotes of tool output, user interface text, product documentation and example
-  request phrases, which are not owner answers. Git history is not rewritten (DEC-014).
+- Not covered (the coordinator's reading, not part of the owner instruction): quotes of tool
+  output, user interface text, product documentation and example request phrases, which are not
+  owner answers. Git history is not rewritten (DEC-014).
 
 ## Superseded decisions
 

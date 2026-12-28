@@ -350,7 +350,7 @@ Delegation (applies to DEC-003 to DEC-005 and DEC-007 to DEC-009): in chat messa
 - Authority: human decision (option B, answering ISSUE-7-OPEN-001, 2026-11-05).
 - Scope: `wled_replace_layout` only (SEG-05).
 - Decision: align with `wled_patch_segments` (#6): `name` limit 32 characters, no extra upper bound for `grouping` (>= 1) and `spacing` (>= 0), `bri` sent as #6 sends it (an explicit requested `on` is sent). New IDs still receive every default explicitly (including `on=true`).
-- Clarification (confirmed by [ISSUE-7-DEC-007](#issue-7-dec-007--narrow-reading-of-dec-006-confirmed)): "bri handling as #6" covers only how `bri` is sent; the brightness=0 rejections of #7 stay.
+- Clarification (confirmed by [ISSUE-7-DEC-007](#issue-7-dec-007--narrow-reading-of-dec-006-confirmed)): the alignment of `bri` handling with #6 covers only how `bri` is sent; the brightness=0 rejections of #7 stay.
 - Known shared limits (TOOL-CONTRACT.md): over-long names truncated by the firmware, grouping/spacing above 255 wrap, `bri > 0` without `on` may switch an off segment on (readback then reports `VERIFICATION_MISMATCH`).
 
 ### ISSUE-7-DEC-007 — Narrow reading of DEC-006 confirmed
@@ -618,7 +618,7 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-11-06. Human sources ar
 
 - ID: ISSUE-12-DEC-006
 - Status: active.
-- Authority: human decision (paraphrase: yes, that is fine; stdio is only the second choice for now anyway, HTTP is preferred).
+- Authority: human decision (paraphrase: yes, that is fine; for that day stdio is only the second choice anyway, HTTP is preferred).
 - Scope: #12, stdio via uvx and its host-owned subprocess lifecycle (MCP-04 drain evidence).
 - Decision: the MCP host (MCPHub) closing the stdio connection on entry disable or stop without draining in-flight calls (second run) is accepted as a documented limitation for #12. Streamable HTTP is the preferred mode; no code change.
 - Conditions: #12 and the stdio host lifecycle only; not a deprecation of stdio or change of the two-transport scope. Guidance stays: read state before retrying a cut-off write. ISSUE-12-DEC-004 unchanged. Evidence: [VALIDATION.md](../VALIDATION.md#issue-12-hardware-acceptance-run-2-2026-11-06).
