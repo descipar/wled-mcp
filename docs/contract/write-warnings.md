@@ -1,7 +1,8 @@
 # Write warnings: boot preset delete and UDP sync send
 
 Requirements of [#335](https://github.com/descipar/wled-mcp/issues/335). **Implemented, not yet in a wled-mcp
-release**; mock evidence only ([validation](../validation/hardening.md#issue-335-validation-write-warnings)). Source: proposals `2026-12-27-P2` and `2026-12-27-P3` of the
+release**; mock tests and a bounded hardware run
+([validation](../validation/hardening.md#issue-335-validation-write-warnings)). Source: proposals `2026-12-27-P2` and `2026-12-27-P3` of the
 [research report](../research/2026-12-27.md), selected by the maintainer in the project session, 2026-12-27. Items marked
 *proposed default* are technical choices that were not individually confirmed. Acceptance criteria are in the issue.
 
@@ -21,6 +22,10 @@ Source reading only, not hardware evidence; v16.0.1 `29b389df1c1aaec6ff53aea742d
   [`notify()`](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/udp.cpp) sends nothing
   without send enabled or with no send group, and depends further on the connection and on settings that the state does
   not report.
+
+Observed on hardware (16.1.0, [run](../validation/hardening.md#hardware-run-2026-12-28)): a firmware setting that the
+state does not report can stop propagation. With "send on direct change" (`if.sync.send.dir`) off, a warned write did not
+reach the second controller.
 
 ## Requirements
 

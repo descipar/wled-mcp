@@ -96,13 +96,48 @@ counts under load and stdio drain under a host; discovery, `wled_add_device`, di
 ## Issue #335 validation: write warnings
 
 Requirements: WARN-01 to WARN-05 of [contract/write-warnings.md](../contract/write-warnings.md), including its proposed
-defaults, adopted as technical defaults and not owner answers. Mocked evidence only (`tests/test_write_warnings.py`,
-mock transports and `tmp_path`): no device, LAN or hub contact. The firmware facts stay source reading.
+defaults, adopted as technical defaults and not owner answers. Mocked evidence (`tests/test_write_warnings.py`, mock
+transports and `tmp_path`, no device contact) plus the [hardware run](#hardware-run-2026-12-28) below.
 
 Covered: both warnings on dry run and result; silent values of `udpn` and `bootps`; `sgrp` 0 and a plan without a write;
 identical request logs and POST bodies with and without the condition; uncertain writes keep the warning and are not
 replayed; per-device attribution for scene, room and zone; signal start, cancel and expiry. Every tool of WARN-04 already
 made a fresh `/json/state` read, so no read was added.
 
-Not covered: whether a real controller with sync send actually changes another one (the wording claims a possibility
-only); separate stdio and Streamable HTTP runs for these texts (both transports call the same operations).
+Not covered by the mocks: what a real controller does with sync send (see the hardware run); separate stdio and
+Streamable HTTP runs for these texts (both transports call the same operations).
+
+### Hardware run, 2026-12-28
+
+Decision: [ISSUE-335-DEC-001](../decisions/hardening.md). Server at `8d774fe` over stdio MCP (profile `full`, temporary
+inventory with controller A only); A is the selected test controller, B a second designated controller, both on firmware
+16.1.0.
+
+Boot preset (sync off): a temporary preset was saved into a free slot with `wled_save_preset` and the boot preset was
+pointed at it by a direct configuration write, not through the server.
+
+| Step | Result |
+| --- | --- |
+| Dry-run delete of another, non-boot preset | No warning |
+| Dry run and real delete of the temporary boot preset | Warning on both; the real delete was applied and verified |
+| Boot setting afterwards | The firmware reported no boot preset (cleared to 0, as described for 16.1.0) |
+| Restore | The original boot preset setting was restored |
+
+UDP sync (`udpn` set by direct state writes, not through the server):
+
+| Condition on A | Warning | B |
+| --- | --- | --- |
+| Send off: write | None | Unchanged |
+| Send on, send group 0: dry run and write | None | Unchanged |
+| Send on, an otherwise unused send group also set as B's receive group: dry run | Warned | Unchanged |
+| The same, real write, with A's "send on direct change" setting (`if.sync.send.dir`) off | Warned; applied and verified | Unchanged |
+| The same kind of write with that setting temporarily on | Warned | Took over state, brightness and colour |
+
+So the warning can appear although nothing propagates, consistent with its "may" wording.
+
+Restore: state and presets of both controllers and the configuration of B match the baseline. The configuration of A
+differs in one field: `nw.linked_remote` `[""]` became `[]` (firmware normalization on a configuration save; ESP-NOW
+off).
+
+Not covered: the other WARN-04 tools, the HTTP transport, firmware 16.0.1 on hardware, a visual check, and any effect on
+other devices on the network (not probed).

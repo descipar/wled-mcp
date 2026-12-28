@@ -797,6 +797,8 @@ delegated decision (not a human decision). Details are in the linked files.
   defaults, not an owner decision).
 - Backlog: [ISSUE-117-DEC-001](decisions/hardening.md) (time bounds of the bundle import before the first
   write; coordinator defaults, not an owner decision).
+- Backlog: [ISSUE-335-DEC-001](decisions/hardening.md) (hardware test of the write warnings; owner
+  authorization, spent).
 - Backlog: [ISSUE-223-DEC-001](decisions/hardening.md) (which caller input a rejection may name; owner
   answer, 2026-12-27, design points are coordinator defaults).
 - Backlog: [ISSUE-220-DEC-001](decisions/hardening.md) (supported local storage threat model, documentation only;

@@ -430,3 +430,20 @@ Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-28.
 - Affected: FWREV-03, [compatibility.md](../contract/compatibility.md),
   [firmware-review.md](../contract/firmware-review.md). Extends ISSUE-334-DEC-001 and supersedes its `expected` only
   effect and the FWREV-03 rule that `tested` stays unchanged.
+
+## Issue #335 decisions
+
+Read with [DECISIONS.md](../DECISIONS.md). Recorded 2026-12-28.
+
+### ISSUE-335-DEC-001 — Hardware test of the write warnings
+
+- ID: ISSUE-335-DEC-001
+- Status: spent (the one run is done)
+- Authority: human decision (owner instruction relayed by the coordinator session, 2026-12-28; paraphrase: full
+  authorization to test the warnings on two controllers, with restore).
+- Scope: issue #335, the selected test controller and a second designated controller.
+- Decision: one hardware test of the warnings, including the direct test setup writes it needs, with the previous state
+  restored afterwards.
+- Not covered: any further run, other controllers, the hub, a release, publication, deployment or a merge.
+- Affected: WARN-01 to WARN-04,
+  [the run record](../validation/hardening.md#hardware-run-2026-12-28). Supersedes: none.
