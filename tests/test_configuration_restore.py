@@ -747,3 +747,13 @@ async def test_cfgr_t05_restored_buttons_warn_about_the_factory_reset(tmp_path):
     assert any("factory reset" in warning for warning in result.warnings)
     plain = await restore(rig, backup_id, dry_run=True)
     assert not any("factory reset" in warning for warning in plain.warnings)
+
+
+@pytest.mark.anyio
+async def test_cfgr_t05_any_button_setting_warns_about_the_factory_reset(tmp_path):
+    source = make_config()
+    source["hw"]["btn"]["pull"] = not source["hw"]["btn"]["pull"]
+    rig = rig_of(tmp_path, source=fake(source), target=fake())
+    result = await restore(rig, await prepared(rig), hardware=True, dry_run=True)
+    assert paths(result) == ["hw.btn.pull"]
+    assert any("Wi-Fi are erased" in warning for warning in result.warnings)

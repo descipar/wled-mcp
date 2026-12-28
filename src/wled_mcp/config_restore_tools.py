@@ -58,8 +58,9 @@ WARN_HARDWARE: Final = (
     "check does not distinguish module variants, so check that the pins fit this board."
 )
 WARN_BUTTONS: Final = (
-    "WLED formats its file system (factory reset, all presets lost) when button 0 is held for "
-    "more than 10 seconds: check that no restored button pin is held active on this board."
+    "WLED does a factory reset when button 0 is released after more than 10 seconds: presets and "
+    "configuration including Wi-Fi are erased and the controller leaves the network. Check that "
+    "the restored button settings fit this board's pins."
 )
 WARN_I2C: Final = (
     "The backup's I2C pins are not restored, because a configured pin blocks every later "
@@ -333,7 +334,7 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
         progress.warnings.append(WARN_LIVE)
         if any(change.section == "hardware" for change in planned.changes):
             progress.warnings.append(WARN_HARDWARE)
-            if "hw.btn.ins" in planned.paths:
+            if any(path.startswith("hw.btn.") for path in planned.paths):
                 progress.warnings.append(WARN_BUTTONS)
             if network_outputs(planned.payload):
                 progress.warnings.append(WARN_NETWORK_OUTPUT)

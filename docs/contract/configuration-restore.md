@@ -94,8 +94,10 @@ no key taken from a backup or device is returned. Arrays replaced as a whole
 - Warnings: boot, nightlight, countdown, timer or button preset IDs absent on the target; sync send changes may
   affect other controllers; any write resets the live transition and the live UDP sync send toggle to the configured
   values and segments can change; a wrong LED or pin setup can leave the strip dark or need physical access; network LED
-  outputs send to the addresses stored in the backup; a restored button list warns that WLED formats its file system
-  when button 0 is held for more than 10 seconds, so no button pin may be held active on the board.
+  outputs send to the addresses stored in the backup; any planned `hw.btn.` setting warns that WLED does a factory
+  reset when button 0 is released after more than 10 seconds, which erases presets and the configuration including Wi-Fi,
+  so the controller leaves the network. Button assignments stay part of the restore with this warning
+  (ISSUE-348-DEC-003).
 
 `changes` returns the old and new values of the differing allowlisted settings, including location and LED output
 addresses. The stored configuration as a whole and every excluded setting are never returned.

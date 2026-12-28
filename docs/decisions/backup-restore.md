@@ -48,3 +48,15 @@ below are proposed technical defaults; ISSUE-348-DEC-002 is an owner decision.
   ports.
 - Affected: CFGR-03, CFGR-04; [configuration-restore](../contract/configuration-restore.md). Confirms that part of
   ISSUE-348-DEC-001; its other technical choices stay proposed defaults.
+
+### ISSUE-348-DEC-003 — Button assignments stay in the configuration restore
+
+- ID: ISSUE-348-DEC-003
+- Recorded date: 2026-12-28
+- Status: active
+- Authority: owner answer, project session, 2026-12-28 (paraphrase)
+- Scope: the configuration restore of issue #348 only
+- Decision: button assignments stay part of the restore (only with `hardware=true` and the same chip type). The tool
+  warns that a factory reset erases presets and the configuration including Wi-Fi, triggered by releasing button 0 after
+  more than 10 seconds.
+- Affected: CFGR-06; [configuration-restore](../contract/configuration-restore.md).
