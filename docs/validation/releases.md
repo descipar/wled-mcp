@@ -633,7 +633,8 @@ addresses omitted.
 The update succeeded; no rollback was run. The rollback 0.6.0 to 0.5.1 was not exercised; its source (image
 and staged directory of 0.5.1, compose copy) was kept. The data directory had the same combined file checksum
 before and after, and the deployed configuration is unchanged (inventory file, profile `full`, all tool groups,
-which now include `backup`).
+which now include `backup`). 0.6.0 changes no inventory format: the deployed inventory uses none of the new
+keys, so 0.5.1 can read it; controller backups stored by 0.6.0 would stay on disk, unused by 0.5.1.
 
 ### Steps
 
