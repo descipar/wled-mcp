@@ -5,81 +5,116 @@ early: a minor release may contain breaking changes and then carries migration n
 this file. Fixes are made for the latest release only. See
 [versioning](docs/contract/versioning.md) and the [support policy](README.md#support).
 
-## Unreleased
+## 0.6.0 - controller backup and restore, WLED 16.1.0
+
+A minor release with no breaking change to a tool name, input schema, error code or annotation. In short:
+
+- Back up the presets, playlists and configuration of your controllers, and restore presets and selected settings.
+- `wled_set_state` handles the nightlight, the default transition and playlist advance; `wled_get_state` reports runtime
+  diagnostics and `wled_get_palettes` can return palette colours.
+- WLED 16.1.0 is now `tested`, on one controller.
+- New advisory warnings for writes that UDP sync may pass on and for deleting the boot preset.
+- Discovery is stricter and can be narrowed to the configured controllers.
+
+Read the upgrade notes and the known limits before you use a restore.
+
+### Upgrade notes
+
+- **More tools.** With the default profile `full` and all tool groups the server now serves 46 tools instead of 41
+  (about 19 600 instead of 18 000 tokens). The five new ones are `wled_create_backup`, `wled_list_backups`,
+  `wled_restore_backup_presets`, `wled_restore_backup_configuration` and `wled_delete_snapshots`. All but
+  `wled_list_backups` are marked destructive; check what your MCP host approves automatically.
+- **Explicit tool-group lists.** A server configured with `tool_groups` or `--tool-groups` serves the backup tools only
+  when the list names `backup`. `wled_delete_snapshots` belongs to the group `presets`.
+- **mDNS uses one interface.** Discovery now listens on one local private (RFC 1918) address instead of all
+  interfaces. If the operating system would send multicast from another address (for example a VPN), `mdns` reports
+  `failed` with `interface_unavailable`, or searches a network you did not mean; set `[discovery] interface`. Other
+  networks are reached through the stored discovery ranges.
+- **Private data in the data directory.** Controller backups are stored under `controller-backups/`. They contain the
+  controller configuration, which can include network names, addresses, location and usermod secrets.
+- **MCP Registry entry.** The registry entry of this release uses environment variables instead of command-line
+  arguments (see Changed). Existing client entries keep working.
+- **Downgrade.** An older server does not start with a `[discovery] interface` line or with `backup` in the tool-group
+  list, and rejects the new tool parameters; remove them first. Stored controller backups stay on disk, unused
+  ([migration notes](docs/contract/versioning.md#migration-notes)).
 
 ### Added
 
-- **Controller backups and preset restore (#347).** New tool group `backup`: `wled_create_backup` stores the
-  presets and playlists of one, several or all controllers in server files, `wled_list_backups` lists them and
-  `wled_restore_backup_presets` writes them to the same or another controller with a per-preset preview.
-  Occupied presets stay unless `overwrite=true`, which takes a snapshot first. Mock tests and partial hardware runs on two controllers, including one preset created from one controller on the
-  other; no overwrite between controllers and no replacement controller.
-  A server configured with an explicit `tool_groups` list serves these tools only when it lists `backup`. See
-  [controller-backup](docs/contract/controller-backup.md).
-- **Configuration backup and restore (#348).** `wled_create_backup` now also stores each controller's configuration in
-  its server file; a controller whose configuration cannot be read completely is reported as failed and keeps its preset
-  backup. New tool `wled_restore_backup_configuration` (profile `full`, group `backup`) restores allowlisted settings:
-  name, light defaults, boot, overlay, timers, UDP sync flags and time, and on request LED, pin and matrix settings for
-  the same chip type. Network, access point, Wi-Fi, Ethernet, security, MQTT, Hue, Alexa, realtime input, DMX, usermod
-  settings, the mDNS name, sync ports and I2C pins are never written. Dry run, prior backup, one verified write, optional reboot.
-  WLED 16.0.1 and 16.1.0 only. Mock tests and partial hardware runs (ESP32-C3, WLED 16.1.0: name, boot brightness
-  and color order; non-hardware settings of one controller onto another and recovery from the prior backup; no pin, LED
-  count, matrix or button change). See
+- **Controller backups and preset restore (#347).** New tool group `backup`: `wled_create_backup` stores the presets and
+  playlists of one, several or all controllers in files on the server, `wled_list_backups` lists them and
+  `wled_restore_backup_presets` writes them to the same or another controller, with a dry run that shows the outcome per
+  preset. Occupied presets stay unless `overwrite=true`, which takes a snapshot first. Restoring a preset applies it to
+  the lights. See [controller-backup](docs/contract/controller-backup.md).
+- **Configuration backup and restore (#348).** `wled_create_backup` also stores each controller's configuration. A
+  controller whose configuration cannot be read completely is reported as failed and keeps its preset backup. The new
+  tool `wled_restore_backup_configuration` restores allowlisted settings (name, light defaults, boot, overlay, timers,
+  UDP sync flags and time; LED, pin and matrix settings only on request and for the same chip type) on WLED 16.0.1 and
+  16.1.0. It never writes network, access point, Wi-Fi, Ethernet, security, MQTT, Hue, Alexa, realtime input, DMX or
+  usermod settings, the mDNS name, sync ports or I2C pins. It has a dry run, stores the current configuration first,
+  writes once, reads back and reboots only if asked. See
   [configuration-restore](docs/contract/configuration-restore.md).
-- **Write warnings (#335).** Advisory `warnings` only: writes that change the lights say when the controller has UDP
-  sync send enabled, so the change may also be applied to other WLED controllers, and `wled_delete_preset` says when the
-  preset is the configured boot preset. No write, request, field or outcome changes. See
-  [write-warnings](docs/contract/write-warnings.md).
-- **Delete stored snapshots (#138).** New tool `wled_delete_snapshots` (profile `full`, destructive) removes one
-  snapshot, those of one preset or all of one controller, with `dry_run`. Irreversible; server files only. See
+- **State extras (#239).** `wled_set_state` gains `nightlight` (start with duration, mode and target brightness, or
+  cancel), `default_transition_ms` and `next_playlist_step`; `wled_get_state` gains `state.nightlight`, and
+  `wled_explain_lighting` adds the nightlight's target brightness and remaining time. A `fade`, `instant` or
+  `color_fade` start whose target equals the current brightness is rejected. See
+  [state-extras](docs/contract/state-extras.md).
+- **Runtime diagnostics and palette colours (#238).** `wled_get_state` gains a `runtime` object (uptime, free memory,
+  Wi-Fi signal and channel, filesystem usage) without an extra request. `wled_get_palettes` gains `include_colors`
+  (default `false`) for bounded, cached colour stops. See [read-extras](docs/contract/read-extras.md).
+- **Write warnings (#335).** Writes that change the lights warn when UDP sync send is enabled, because the change may
+  also reach other WLED controllers, and `wled_delete_preset` warns when the preset is the boot preset. Advisory only:
+  no write, request or outcome changes. See [write-warnings](docs/contract/write-warnings.md).
+- **Delete stored snapshots (#138).** `wled_delete_snapshots` (profile `full`) removes one snapshot, those of one preset
+  or all of one controller, with a dry run. Irreversible; only files on the server. See
   [presets](docs/contract/presets.md#snapshot-deletion-wled_delete_snapshots).
-- **Runtime diagnostics and palette colours (#238).** `wled_get_state` gains a top-level `runtime` object
-  (uptime, free and minimum free heap, Wi-Fi signal, RSSI and channel, filesystem usage) built from the
-  `/json/info` it already reads; `wled_get_palettes` gains the optional `include_colors` (default `false`)
-  that adds bounded, cached colour stops from `/json/palx`. Additive; the default responses only gain
-  `runtime`. See [read-extras](docs/contract/read-extras.md).
-- **State extras (#239).** `wled_set_state` gains the optional `nightlight` object (start with duration,
-  mode and target brightness, or cancel), `default_transition_ms` (the runtime default transition) and
-  `next_playlist_step`; `wled_get_state` gains `state.nightlight` and `wled_explain_lighting` adds the
-  target brightness and remaining time to `NIGHTLIGHT_ACTIVE`. Nothing is written to configuration or
-  presets. See [state-extras](docs/contract/state-extras.md).
-- **Discovery interface key (#222).** The inventory's `[discovery]` table takes an optional `interface` (one local
-  RFC 1918 address) for mDNS; `coverage.mdns.interface` states the address used. A build before 0.6.0 rejects the
-  key.
-- **Configured-only discovery (#265).** `wled_discover_devices` gains `configured_only` (default `false`) and
-  `wled-mcp discover` gains `--configured-only`: only controllers that match the inventory are read and listed.
-- **WLED 16.1.0 tested (#334).** The firmware tier of 16.1.0 is `tested`: source review, mock tests and a hardware
-  acceptance on one RGB 1D controller; other 16.1.x releases and suffixed builds stay `unknown`. The effect catalog
-  lists 16.1.0 as reviewed and marks Sparkle+, Strobe Rainbow, Strobe Mega, Blink Rainbow, Lightning and Morse Code as
-  `flashing: frequent`. Coverage stays partial. On 16.1.0 deleting the boot preset also clears the boot setting. See
-  the [review](docs/SOURCES.md#issue-334-wled-1610-review) and the
+- **Discovery options (#222, #265).** The optional `interface` key of `[discovery]` selects the address for mDNS, and
+  the result states the address used. `wled_discover_devices` gains `configured_only` and `wled-mcp discover` gains
+  `--configured-only`, which read and list only controllers that match the inventory.
+- **WLED 16.1.0 tested (#334).** After source review, mock tests and a hardware acceptance on one RGB 1D controller.
+  Other 16.1.x releases and suffixed builds stay `unknown`. Effect search marks Sparkle+, Strobe Rainbow, Strobe Mega,
+  Blink Rainbow, Lightning and Morse Code as `flashing: frequent`; coverage stays partial. See the
+  [review](docs/SOURCES.md#issue-334-wled-1610-review) and the
   [acceptance record](docs/validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28).
 
 ### Changed
 
-- **More helpful rejections without echoing input (#223).** An HTTP 400 for a bad MCP protocol version lists the
-  supported versions; an unknown `target_map` key is named if it is a generated placeholder (`t1` to `t16`); an
-  invalid catalog key in a preset bundle is located by its position. No other input is repeated.
-- **Registry entry offers the address start (#312).** `server.json` no longer carries package arguments; it offers
-  three optional environment variables instead: `WLED_MCP_CONTROLLER_ADDRESS`, `WLED_MCP_CONFIG` and
-  `WLED_MCP_DATA_DIR`. Set either the address, or the inventory file together with the data directory; setting
-  both is refused at start, and with nothing set the server starts with an empty device list. The server and
-  existing client entries are unchanged. The registry listing changes only with the next published release.
-- **Import preparation bound (#117).** `wled_import_presets` no longer fits the recheck after the snapshots into
-  one `http.operation_timeout_seconds` window: preparation before the first POST gets two windows plus one per
-  snapshot, and the overall deadline grows by one window per snapshot, so the device lock can be held longer. A
-  timeout there now says which step stopped and that nothing was sent. See
-  [presets](docs/contract/presets.md#import-wled_import_presets).
-- mDNS discovery binds one local RFC 1918 address (the configured one, else the OS multicast source address) instead
-  of all interfaces; a host whose multicast source address is not private now reports `mdns` `failed` with
-  `interface_unavailable` (#222). See [discovery](docs/contract/discovery.md#interface-selection-mdns).
-- Inventory entries with a host name are resolved once per discovery run: a controller found at the resolved address
-  is `known` instead of `address_changed`, ranges are proposed for private results, and unresolved entries are listed
-  in `coverage.unresolved_device_ids` (#264).
-- `wled_set_state` rejects a `fade`, `instant` or `color_fade` nightlight start whose `target_brightness` equals the
-  current brightness before any write (the firmware ends such a nightlight at once); `sunrise` is not affected (#239).
-- Palette colours (#238 follow-up) keep up to 18 stops per palette (was 16) and a busy controller (HTTP
-  503) is reported as `palx_busy` with a retry hint instead of `palx_malformed`.
+- **Host names in discovery (#264).** Inventory entries with a host name are resolved once per run: a controller found
+  at that address is `known` instead of `address_changed`, ranges are proposed for private addresses, and unresolved
+  entries are listed in `coverage.unresolved_device_ids`. See [discovery](docs/contract/discovery.md).
+- **Preset import time limit (#117).** `wled_import_presets` gets more time between the snapshots and the first write,
+  growing with the number of snapshots, so it can hold the device lock longer. A timeout there says which step stopped
+  and that nothing was sent. See [presets](docs/contract/presets.md#import-wled_import_presets).
+- **Clearer rejections (#223).** An HTTP 400 for a bad MCP protocol version lists the supported versions; some
+  `target_map` and preset-bundle errors locate the faulty key. No other input is repeated.
+- **Registry entry offers the address start (#312).** `server.json` offers three optional environment variables instead
+  of package arguments: `WLED_MCP_CONTROLLER_ADDRESS`, `WLED_MCP_CONFIG` and `WLED_MCP_DATA_DIR`. Set either the
+  address, or the inventory file together with the data directory; both together are refused at start, and with nothing
+  set the server starts with an empty device list.
+- **Dependencies and documents.** The tested runtime set (`requirements-runtime.txt`) has `httpx2` and `httpcore2`
+  2.16.2, `pydantic` 2.14.4 and `pydantic-core` 2.50.5; the declared ranges are unchanged. The documents now state the
+  supported threat model for local storage (#220) and how to add the server to Codex (#244).
+
+### Known limits
+
+- **Backup and restore had only partial hardware runs**, on two ESP32-C3 controllers with WLED 16.1.0, over stdio:
+  - no restore of pin, LED count, matrix or button settings;
+  - no restore onto a replacement controller with different hardware;
+  - no preset overwrite from one controller to another;
+  - persistence after a reboot is not verified for the configuration restore from one controller to the other;
+  - no other chips, no WLED 16.0.1 and no HTTP transport for these features.
+
+  Everything else about them rests on mock tests and reading the WLED source. Details:
+  [validation](docs/validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28).
+- A wrong LED or pin setup can leave a strip dark or need physical access. A restored button setting can lead to a
+  factory reset if the button is held; the plan warns.
+- Custom ledmap and palette files are not backed up, and no tool deletes a controller backup. The oldest backups are
+  removed beyond `[backups].retain_per_device` (default 20); the copy taken before a configuration restore counts too.
+- Write warnings can appear although UDP sync passes nothing on, because it also depends on settings the state does not
+  report.
+- The WLED 16.1.0 acceptance used one RGB 1D controller; CCT, RGBW and physical 2D controllers have no hardware run.
+- The `instant`, `color_fade` and `sunrise` nightlight modes were not observed on hardware in the run of this feature.
+- Discovery hardening is tested with mocks, apart from one read-only configured-only CLI run; `wled_delete_snapshots`
+  has mock tests only.
 
 ## 0.5.1 - start without an inventory file
 

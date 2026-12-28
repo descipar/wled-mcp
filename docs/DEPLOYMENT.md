@@ -145,7 +145,7 @@ Observed with MCPHub 1.2.1 in the live check:
 
 The MCPHub build observed (Install dialog of a Registry card, under Packages, for administrators) does not produce a runnable entry from the registry listing in its form with package arguments (published before #312): it prefixes argument names that already start with `--` with another `--`, leaves `{config_path}` and `{data_dir}` unresolved and omits the runtime arguments. Other hosts may differ; this is a note about that build, not a claim that anything was fixed upstream. Before saving, edit the dialog: command `uvx`; arguments, one per field, `--isolated`, `--python`, `3.13`, `wled-mcp@<version>` (the listed version), `--transport`, `stdio`, `--config`, `<absolute path of your devices.toml inside the hub container>`, `--data-dir` and `<writable directory inside the hub container>`. Container paths, uv variables and a complete entry are in [stdio via uvx](#stdio-via-uvx-register-update-rollback-rebuild-removal). The corrected entry has not been started inside MCPHub yet.
 
-The listing of the next published release has no package arguments but three optional environment variables ([#312](https://github.com/descipar/wled-mcp/issues/312)). Fill either `WLED_MCP_CONTROLLER_ADDRESS`, or `WLED_MCP_CONFIG` together with `WLED_MCP_DATA_DIR` (container paths), and leave the rest empty. From the MCPHub source and local runs, not observed in a hub: the dialog still omits the runtime arguments, so add `--isolated`, `--python`, `3.13` before the package.
+Listings published after #312 have no package arguments but three optional environment variables ([#312](https://github.com/descipar/wled-mcp/issues/312)). Fill either `WLED_MCP_CONTROLLER_ADDRESS`, or `WLED_MCP_CONFIG` together with `WLED_MCP_DATA_DIR` (container paths), and leave the rest empty. From the MCPHub source and local runs, not observed in a hub: the dialog still omits the runtime arguments, so add `--isolated`, `--python`, `3.13` before the package.
 
 ## HTTP service: update, rollback, recreation, removal
 
@@ -239,7 +239,7 @@ interface = "<local address of this host>"
 
 Set it on a multi-homed host (a second network, a private VPN that holds the default route); other interfaces are not
 searched, use unicast ranges for other subnets. In a container the address must be one of the container, not of the host;
-an address that does not exist there shows `interface_unavailable`. A build older than 0.6.0 rejects the key at startup
+an address that does not exist there shows `interface_unavailable`. A build from before this key rejects it at startup
 (exit 2). Host names in the inventory are resolved by the OS resolver of the server's context. To read only the
 configured controllers, pass `configured_only` to the tool or `--configured-only` to `wled-mcp discover`; the mDNS query
 is still multicast to the segment ([reach](contract/discovery.md#configured-only-run)).

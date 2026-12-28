@@ -248,6 +248,55 @@ registry clients do not offer `--controller-address` (accepted for this release;
 express either-or without a second package entry). The deployment on the owner's target follows in the
 [deployment record](#deployment-record-release-051-on-the-deployed-target-2026-12-01).
 
+## Release 0.6.0 (controller backup and restore, WLED 16.1.0)
+
+A minor release: additive tools, inputs and configuration keys, no breaking schema change.
+
+### Preparation
+
+Repository changes only, on the maintainer's instruction of 2026-12-28: preparation of the release pull request. Nothing
+tagged, released, uploaded or published, nothing deployed, and no controller, LAN or hub contacted. Version `0.6.0` in
+`pyproject.toml`, `uv.lock` and both `server.json` versions; CHANGELOG section with upgrade notes and known limits;
+migration rows; README and requirement, tool-contract and contract files without the "not yet released" markers. No
+compatibility fixture for 0.6.0 was added (separate later item).
+
+Compatibility: the served tool list of `v0.5.1` and of this branch (profile `full`, all groups, mock configuration) were
+dumped and compared. 41 to 46 tools, none removed; new optional inputs `configured_only`, `include_colors`, `nightlight`,
+`default_transition_ms` and `next_playlist_step`; no change to an existing input constraint, annotation or the result
+envelope. Changes inside `data` and behavior changes were checked by reading the source diff; the upgrade notes list them.
+
+Completeness: the changelog section was compared with the commits of `v0.5.1..main` that touch `src`, `server.json` or the
+runtime constraints.
+
+Dependencies ([PUBLISHING.md](../PUBLISHING.md#dependency-and-licence-inventory-vulnerability-review)): the
+`requirements-runtime.txt` set installs 28 packages on Python 3.13 on macOS (two further platform-marked entries,
+`pywin32` for Windows and `httpx2-jsfetch` for emscripten, were not inspected). Licences from installed metadata are
+MIT/MIT-0, BSD-3-Clause, Apache-2.0, Apache-2.0 OR BSD-3-Clause and PSF-2.0; no copyleft licence, same packages and
+licence families as the recorded inventory. `uvx pip-audit -r requirements-runtime.txt --no-deps --disable-pip`: no known
+vulnerabilities on 2026-12-28.
+
+### Verified before publication (local, macOS arm64, Python 3.13, this branch)
+
+| Check | Result |
+| --- | --- |
+| `uv run --frozen pytest -n auto` | 4735 passed, 47 skipped (platform, GNU-tool and opt-in Docker skips), 12 subtests |
+| `ruff check .`, `ruff format --check .`, `ruff check src --select S --ignore S101`, `mypy` | PASS |
+| `check_agent_setup.py`, `check_lock.py`, `check_private_identifiers.py` (rule checks only, no local denylist), `check_traceability.py`, `check_coverage.py`, `sync_agents.py --check` | PASS |
+| `uv build --no-build-isolation --offline`, `twine check --strict` (7.0.0) | built, PASSED |
+| `scripts/check_distribution.py --wheel ... --sdist ...` | PASS: source distribution, wheel, clean install, setup commands, stdio, read-only profile, HTTP restart, uvx, stdio hub example; 29 exact runtime versions |
+| `actionlint .github/workflows/publish.yml`, `deploy/build_mcpb.py` | PASS; bundle dry run built (non-release evidence) |
+| `check_issue_content.py` (read-only scan of issue and pull request text on GitHub) | exit 1: 68 `framing-phrase` findings in issue and pull request text and edit history (for example #62, #90, #77); not part of CI, not caused by the repository files of this change, not reviewed here |
+
+Not run: `check_distribution.py --release-ref` (needs the tag), `check_container.py` (needs a Linux Docker host; CI runs
+it), bash-based workflow tests that skip on macOS (CI runs them), Windows, any hardware or live check.
+
+### Owner-gated steps after the merge
+
+Each on the owner's explicit instruction at that time
+([PUBLISHING.md](../PUBLISHING.md#registry-listing-after-the-pypi-release), DEC-023, DEC-030): merge; tag and GitHub
+release; approval of the `pypi` environment; checks of PyPI files, the MCPB assets and the registry publication; any
+deployment (no MCPHub reinstall, DEC-037).
+
 ## Launch report: published release 0.3.0
 
 Evidence for [#25](https://github.com/descipar/wled-mcp/issues/25) (S2-LAUNCH-01, S2-LAUNCH-02,

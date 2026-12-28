@@ -1,7 +1,6 @@
 # Write warnings: boot preset delete and UDP sync send
 
-Requirements of [#335](https://github.com/descipar/wled-mcp/issues/335). **Implemented, not yet in a wled-mcp
-release**; mock tests and a bounded hardware run
+Requirements of [#335](https://github.com/descipar/wled-mcp/issues/335). **Implemented**; mock tests and a bounded hardware run
 ([validation](../validation/hardening.md#issue-335-validation-write-warnings)). Source: proposals `2026-12-27-P2` and `2026-12-27-P3` of the
 [research report](../research/2026-12-27.md), selected by the maintainer in the project session, 2026-12-27. Items marked
 *proposed default* are technical choices that were not individually confirmed. Acceptance criteria are in the issue.
