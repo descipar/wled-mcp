@@ -98,6 +98,7 @@ and handed off/committed through the current branch and PR workflow.
 | DEC-042 | Project / roadmap | Milestone M10 is closed without its own minor release: the owner waives DEC-030 item 1 for M10. Its work (#238, #239) ships with the next minor release and stays under Unreleased in the changelog until then; the README marks it "not yet released". Applies to M10 only. | Confirmed owner statement relayed by the coordinator, 2026-12-11; see [DEC-042](#dec-042--m10-closes-without-its-own-release) |
 | DEC-043 | Workflow / Backlog run of 2026-12-27 | Standing merge approval for the Backlog run commissioned on 2026-12-27: a pull request of that run with a current-head review PASS and green CI is merged without a per-PR question. Device writes and hardware use, deployment, publication, visibility, secret and ruleset changes and open decisions keep their own gates. It includes pull requests that change code writing to devices. It ends with that run. | Owner statement, main session, 2026-12-27; see [DEC-043](#dec-043--standing-merge-approval-for-one-backlog-run) |
 | DEC-044 | Project / decision-record language | Owner answers are recorded only as English paraphrase, never quoted verbatim, in committed files, issue and PR text and comments. Supersedes DEC-017. | Confirmed owner instruction, coordinator session, 2026-12-28; see [DEC-044](#dec-044--owner-answers-are-recorded-as-english-paraphrase) |
+| DEC-045 | Project / device configuration | Configuration writes are opened only for restoring a backed-up configuration, never network, access point, Wi-Fi, Ethernet or security settings; hardware settings need a matching chip type and a request. Narrows ISSUE-13-DEC-001 and ISSUE-19-DEC-002 for this restore only. | Confirmed owner instruction, project session, 2026-12-28 (paraphrase); see [DEC-045](#dec-045--configuration-writes-for-restore-only) and [issue #348](https://github.com/descipar/wled-mcp/issues/348) |
 
 These seed entries restate decisions already present in the current project
 discussion/rules; they do not claim a separate human GitHub approval comment.
@@ -673,6 +674,24 @@ contract files, CHANGELOG and git history. Owner statements are English paraphra
   output, user interface text, product documentation and example request phrases, which are not
   owner answers. Git history is not rewritten (DEC-014).
 
+### DEC-045 — Configuration writes for restore only
+
+- Status: active project decision.
+- Source: owner selection and approval of the issue text of
+  [#348](https://github.com/descipar/wled-mcp/issues/348) in the project session, 2026-12-28 (paraphrase).
+- Scope: restoring a configuration stored by this server's backup, to the same or a replacement controller.
+- Decision: configuration writes are opened for that restore only. Restore is explicit, has a dry run of every changed
+  setting, saves the target's current configuration first and is verified by readback. Network, access point, Wi-Fi,
+  Ethernet and security settings are never written. LED, pin and matrix settings are written only for a matching chip
+  type and on the caller's request. A required reboot is reported and performed only on request.
+- Narrows, for this restore only: [ISSUE-13-DEC-001](decisions/stage-1.md#issue-13-dec-001--shouldlater-scope-for-stage-1)
+  as to the ADV-02 exclusion of timer editing, reboot and hardware pin or bus configuration; and
+  [ISSUE-19-DEC-002](decisions/stage-2.md#issue-19-dec-002--segment-features-not-exposed) as to matrix and panel
+  configuration through `/json/cfg`. Both stay in force for everything else, including Wi-Fi changes, firmware updates,
+  factory reset, filesystem uploads and typed configuration tools.
+- Not covered: any hardware run, merge, release or publication, and any other configuration write.
+- Affected: CFGR-01 to CFGR-08, [configuration-restore](contract/configuration-restore.md).
+
 ## Superseded decisions
 
 Decisions that no longer govern any current work. `scripts/check_agent_setup.py` (CI) fails when
@@ -691,6 +710,10 @@ rest. Add a row when a decision is superseded in full; the entry keeps its histo
 
 ## Issue-specific decisions (index)
 
+- Backlog: [ISSUE-347-DEC-001 and ISSUE-348-DEC-001](decisions/backup-restore.md) (backup and restore; proposed
+  technical defaults, not owner decisions; the authority for configuration writes is DEC-045).
+- Backlog: [ISSUE-300-DEC-001](decisions/m7-m8.md) (spike closed, deployed-hub check waived, design C not built for
+  now; owner decision, 2026-12-28).
 - Workflow/tooling: [ISSUE-292-DEC-001](decisions/workflow.md) (human, competitor
   researcher role and owner-selected requirements/issue handoff);
   [ISSUE-281-DEC-001](decisions/workflow.md) (coordinator technical default, superseded-decision

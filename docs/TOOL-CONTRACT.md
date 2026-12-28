@@ -693,6 +693,8 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [agent-guidance](contract/agent-guidance.md): initialization instructions, workflow prompt, field descriptions (#147).
 - [cli](contract/cli.md): `config` and `doctor` commands, exit codes, sanitized export (#16).
 - [compatibility](contract/compatibility.md): support matrix, WLED firmware tiers (#21).
+- [configuration-restore](contract/configuration-restore.md): configuration in backups and its restore-only write (DEC-045, #348); not implemented yet.
+- [controller-backup](contract/controller-backup.md): backups of several controllers and preset restore across them (#347); not implemented yet.
 - [dependencies](contract/dependencies.md): runtime dependency ranges and installation (#22).
 - [diagnostics](contract/diagnostics.md): correlation ID, call logs, `wled_get_service_status`, rotation/tenancy (#20).
 - [discovery](contract/discovery.md): discovery, enrollment and range tools, hard caps, coverage report (DEC-035, #198-#203).

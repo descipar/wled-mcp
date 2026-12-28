@@ -250,3 +250,30 @@ Read 2026-12-28 from tag `v16.0.1`, commit `29b389df1c1aaec6ff53aea742d17063b985
 | Settings PIN and OTA lock on reads | unchanged | The `GET` handlers have no new check. Behavior under a lock on 16.1.0 hardware is not determinable from source. |
 
 Not determinable from source: rendering and timing on hardware, flash writes and their glitches, the patched mDNS library, custom builds, forks and usermods.
+
+## Issue #348 WLED configuration evidence
+
+Read 2026-12-28 from tag `v16.0.1` (commit `29b389df1c1aaec6ff53aea742d17063b985906c`) and `v16.1.0` (commit
+`3104d5cc867b157d5836928af32085ca66786e32`). Source evidence only; nothing was run. The partial-write behavior below is
+the same in both; 16.1.0 also trims `id.mdns` and `id.inv`, bounds the Wi-Fi list and drops buttons with invalid pins.
+
+| Pinned fact | Consequence |
+| --- | --- |
+| `serializeConfig` ([16.0.1](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/cfg.cpp#L842), [16.1.0](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/cfg.cpp#L869)) writes `rev`, `vid`, `id`, `nw`, `ap`, `wifi`, optional `eth`, `hw`, `light`, `def`, `if`, `ol`, `timers`, `ota`, optional `dmx`, `um` last | Content of `/json/cfg`; `hw.led.matrix` exists only on a matrix |
+| Passwords appear only as lengths (`pskl`); Wi-Fi, AP, MQTT and OTA passwords, the Hue key and the settings PIN live in `wsec.json` (`serializeConfigSec`, same file). SSIDs, BSSID, addresses, linked remote MACs, broker, user, location and `um` are included | The backup is sensitive; usermod content is not controlled by WLED core |
+| The [JSON POST handler](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/wled_server.cpp#L525-L592) routes `/json/cfg` to `deserializeConfig`, rejects a locked PIN (and in 16.1.0 a cross-site origin), answers `{"success":true}` and only then flags the save | The answer is no confirmation; readback is required |
+| Most fields use `CJSON(a, b)` (`a = b \| a`) or keep a string when absent | A partial document is a merge for most keys |
+| `linked_remotes.clear()` runs for every configuration document ([16.0.1](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/cfg.cpp#L65), [16.1.0](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/cfg.cpp#L67)) | Any POST drops the ESP-NOW remote list unless it is sent |
+| `hw.led.rgbwm` absent becomes "disabled" ([16.0.1](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/cfg.cpp#L175), [16.1.0](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/cfg.cpp#L178)), `hw.led.fps` absent becomes the default ([16.0.1](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/cfg.cpp#L181), [16.1.0](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/cfg.cpp#L184)) | Must be sent on every POST |
+| `light.gc.bri` absent becomes 1.0 (off), `light.gc.col` absent becomes the gamma value (on) ([16.0.1](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/cfg.cpp#L522), [16.1.0](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/cfg.cpp#L541)) | Must be sent on every POST |
+| `hw.com` entries are [added](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/cfg.cpp#L345-L353) without a reset; only the settings form [resets the map](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/set.cpp#L275) | A POST appends; a non-empty map cannot be replaced |
+| ESP32: after `hw.if` the I2C pins are re-applied and set to -1 when `Wire.setPins` fails, which the code comments as happening once Wire is initialised ([16.0.1](https://github.com/wled/WLED/blob/29b389df1c1aaec6ff53aea742d17063b985906c/wled00/cfg.cpp#L488), [16.1.0](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/cfg.cpp#L507)) | A later POST can clear configured I2C pins; hardware evidence needed |
+| `hw.led.ins`, `hw.btn.ins`, `timers.ins` and `matrix.panels` replace their lists when present; absent lists are kept; `matrix` present sets 2D, absent does not clear it | Lists are sent whole; 2D cannot be switched off |
+| Bus, pin and range values are normalised (clamped LED count, forced current values for analog and virtual buses, unallocatable pins become -1 or the entry is dropped, clamped AP channel, serial rate, gamma and port) | Readback can differ from the request |
+| `hw.led.ins` sets `doInitBusses`; the [main loop](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/wled.cpp#L220-L229) re-creates buses, adjusts segments and saves. Otherwise the save follows the handler; `sv:false` skips it | LED changes apply live by source; persistence is asynchronous |
+| `rb` in a configuration document or in state sets `doReboot`; the loop reboots when [no bus init and save are both pending](https://github.com/wled/WLED/blob/3104d5cc867b157d5836928af32085ca66786e32/wled00/wled.cpp#L258) | Reboot is sent separately after readback; a combined request could reboot before saving |
+| I2C and SPI pins are not re-initialised for usermods by the settings path, and network services read ports and integration settings at start-up | Reboot needed for some settings; source does not give a complete list |
+| `um` is passed to each usermod's `readFromConfig`; `ota` is accepted only when unlocked or with the password | Neither is ever sent |
+
+Not settled by reading source: the effective request size limit of the web server library, truncation of the reply on
+small JSON buffers, which changes need a reboot, the I2C behavior on real builds and any usermod behavior.

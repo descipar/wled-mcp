@@ -80,11 +80,36 @@ Implemented, not yet in a wled-mcp release: write warnings WARN-01 to WARN-05 (#
 - **PRE-06 Should — Delete stored snapshots.** An explicitly requested call removes the server's stored snapshots of one configured controller: one by ID, those of one preset or all. Irreversible, server files only, no device I/O, with a dry run and an honest report of what was removed; snapshots a running call uses are not removed. Basis: proposed ([#138](https://github.com/descipar/wled-mcp/issues/138), ISSUE-138-DEC-001). Status (#138): `wled_delete_snapshots` implemented and mock-tested ([contract](contract/presets.md#snapshot-deletion-wled_delete_snapshots)).
 - **PLAY-01 Should — Playlists.** Inspect and activate existing playlist presets. Creating/editing playlists, duration/repeat rules and interaction with active playback are a later enhancement unless requested; do not interpret playlist objects as ordinary color presets when editing. Status (#9): existing playlists are listed, read and activated (members must be plain state presets); replacing a playlist is rejected; no tool creates or edits playlists. Playlist authoring is deferred to [#18](https://github.com/descipar/wled-mcp/issues/18) (ISSUE-13-DEC-001). Status (#18): `wled_restore_preset` restores playlist snapshots and `wled_save_playlist` creates or replaces a playlist of existing state presets with validated durations, transitions, repeat, end and shuffle; saving starts it (ISSUE-18-DEC-001) and is refused while a playlist runs; `wled_import_presets` imports one playlist per call with its members. Mock-tested in [validation/stage-2-core.md](validation/stage-2-core.md), hardware pending.
 
+### Backup and restore
+
+Basis: confirmed scope from the approved texts of [#347](https://github.com/descipar/wled-mcp/issues/347) and
+[#348](https://github.com/descipar/wled-mcp/issues/348) (owner selection, 2026-12-28); details in the contract files are
+proposed defaults. Status: not implemented.
+CFGR-03, CFGR-04, CFGR-06 and CFGR-07 are safety requirements; the #348 pull request raises them to Must together with
+their traceability rows, which need existing tests.
+
+- **BAK-01 Should — Back up one, several or all controllers.** One call writes a timestamped server file per selected controller with its presets and playlists; each reports its own result and one failure does not fail the rest.
+- **BAK-02 Should — Stored, listable, contained.** Backups stay on the server, can be listed, are never returned inline, lose no entry and follow the data directory's path, durability and retention rules.
+- **BAK-03 Should — Restore to a chosen controller.** A restore selects a backup, its source controller and a target, which may differ.
+- **BAK-04 Should — Preview.** A dry run lists per preset what would be created, overwritten or skipped, without writes.
+- **BAK-05 Should — Safe writes.** Overwriting needs an explicit flag and takes a snapshot first; target presets not in the backup stay; writes are verified and never replayed.
+- **BAK-06 Should — Nothing silently skipped.** Every entry that cannot be restored is listed with a reason.
+- **CFGR-01 Should — Configuration in the backup.** The backup also holds the controller configuration; it stays on the server and is not returned inline.
+- **CFGR-02 Should — Source-confirmed behavior.** Content, omissions and partial-write behavior are confirmed from WLED source before any write is built ([SOURCES.md](SOURCES.md#issue-348-wled-configuration-evidence)).
+- **CFGR-03 Should — Never network or security.** Restore never writes network, access point, Wi-Fi, Ethernet or security settings.
+- **CFGR-04 Should — No unplanned change.** A partial write preserves what the firmware would otherwise reset, or the request is refused.
+- **CFGR-05 Should — Explicit restore with preview.** Restore is explicit, to the same or a replacement controller, with a dry run showing every changed setting.
+- **CFGR-06 Should — Hardware settings.** LED, pin and matrix settings are written only if the chip type matches and the caller asks.
+- **CFGR-07 Should — Save and verify.** The target's current configuration is saved first; the result is verified by readback.
+- **CFGR-08 Should — Reboot on request.** A required reboot is reported and performed only on request. Acceptance needs a run on real hardware.
+
+Contracts: [controller-backup](contract/controller-backup.md), [configuration-restore](contract/configuration-restore.md).
+
 ### Multi-device behavior and advanced operations
 
 - **MULTI-01 Must — Independent outcomes.** Different devices can be used by separate tool calls without global serialization. Multi-device orchestration belongs initially to the agent: results are per controller, and no synchronized or all-or-nothing behavior is promised. Within one server process serialize a device's write/verify sequence; document limits across multiple server processes and other WLED API clients.
 - **ADV-01 Should — Restricted raw state patch.** Provide an advanced state patch only if typed tools leave a demonstrated gap. Accept a JSON object, not a JSON-encoded string. Restrict target to the configured controller's state API, reject unknown fields by default and recursive excessive payloads, and block hardware/network/security/firmware settings. A raw patch cannot bypass preset overwrite, backup, delete or layout replacement rules. Default disabled. A documented allowlist is required before enabling it. Status (#13, ISSUE-13-DEC-001): excluded from stage 1; `raw_state_patch = true` stays rejected at startup and no tool is registered; no owning issue.
-- **ADV-02 Later — Configuration management.** Timer editing, firmware updates, Wi-Fi changes, reboot, hardware pin/bus configuration, factory reset, filesystem uploads and arbitrary URL forwarding are outside v1. Status (#13, ISSUE-13-DEC-001): excluded, including timer editing; no new issue.
+- **ADV-02 Later — Configuration management.** Timer editing, firmware updates, Wi-Fi changes, reboot, hardware pin/bus configuration, factory reset, filesystem uploads and arbitrary URL forwarding are outside v1. Status (#13, ISSUE-13-DEC-001): excluded, including timer editing; no new issue. Narrowed by [DEC-045](DECISIONS.md#dec-045--configuration-writes-for-restore-only): restoring a backed-up configuration (#348) may write timers and hardware settings and reboot on request; typed editing and Wi-Fi and security changes stay excluded.
 
 ## 5. Nonfunctional and protocol requirements
 

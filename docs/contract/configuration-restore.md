@@ -1,0 +1,129 @@
+# Configuration backup and restore (issue #348)
+
+Contract for [issue #348](https://github.com/descipar/wled-mcp/issues/348) (CFGR-01 to CFGR-08). Not implemented yet.
+Builds on [controller-backup.md](controller-backup.md) (#347). Authority:
+[DEC-045](../DECISIONS.md#dec-045--configuration-writes-for-restore-only); technical choices are proposed defaults
+([ISSUE-348-DEC-001](../decisions/backup-restore.md)). Firmware facts:
+[SOURCES.md](../SOURCES.md#issue-348-wled-configuration-evidence). Everything here rests on source reading; none of it is
+hardware evidence.
+
+## Backup
+
+`wled_create_backup` additionally reads `GET /json/cfg` and stores the response verbatim as `configuration`. It omits
+Wi-Fi, access point, MQTT and update passwords, the Hue key and the settings PIN, but contains network names,
+addresses, broker and user names, location and usermod settings, which may themselves hold secrets. It is never
+returned by any tool and never logged.
+
+The response counts as complete only if the top-level keys `hw`, `light`, `def`, `if`, `timers` and `um` are present
+(a full JSON buffer drops trailing members silently). If the read fails or is incomplete, the presets are still saved,
+`configuration` is `null`, the controller is reported `failed` with the reason and `ok=false`.
+
+## Tool
+
+`wled_restore_backup_configuration`, class `manage`, destructive, group `backup`. Inputs: `device_id` (target),
+`backup_id`, optional `source_device_id`, `hardware=false`, `reboot=false`, `dry_run=false`. Proposed budget 1600
+characters.
+
+## What can be written
+
+Only these keys, built from an allowlist (never by removing keys from the backup):
+
+| Section | Keys | Condition |
+| --- | --- | --- |
+| identity | `id.name`, `id.sui` | always |
+| light | `light.scale-bri`, `pal-mode`, `aseg`, `gc.{val,bri,col}`, `tr.{dur,rpc,hrp}`, `nl.{mode,dur,tbri,macro}` | always |
+| boot | `def.{ps,on,bri}` | always |
+| overlay | `ol` (all serialized keys) | always |
+| timers | `timers.cntdwn.{goal,macro}`, `timers.ins` (whole list) | always |
+| sync and time | `if.sync.recv.{bri,col,fx,pal,grp,seg,sb}`, `if.sync.send.{en,dir,btn,va,hue,grp,ret}`, `if.ntp.{en,host,tz,offset,ampm,ln,lt}` | always |
+| hardware | `hw.led.{maxpwr,cct,cr,ic,cb,fps,rgbwm}`, `hw.led.ins`, `hw.led.matrix`, `hw.com`, `hw.btn.{pull,tt,ins}`, `hw.ir.{pin,type,sel}`, `hw.relay.{pin,rev,odrain}`, `hw.baud`, `hw.if.{i2c-pin,spi-pin}` | `hardware=true` and the same chip type |
+
+**Never written:** `nw`, `ap`, `wifi`, `eth`, `ota`, a PIN or any password field, `id.mdns`, `if.sync.port0`, `port1`,
+`espnow`, `if.nodes`, `if.live`, `dmx`. Also not restored (proposed default): `if.mqtt`, `if.hue`, `if.va`, `id.inv`,
+`um`, `hw.btn.mqtt`, `rev`, `vid`, `sv`, `rb`. Custom ledmap and palette files are not part of a backup.
+
+## Refusals (whole request, before any write)
+
+- Source or target firmware version other than 16.0.1 or 16.1.0 (the reviewed sources).
+- No stored configuration, or an incomplete target read.
+- Target `nw.linked_remote` is not empty: every configuration POST clears that list, and restoring it would write a
+  network setting.
+- Target has both `hw.if.i2c-pin` values set: by source, any later configuration POST on ESP32 can clear them.
+- `hardware=true` and source or target `info.arch` is missing or they differ. `esp32` does not distinguish classic
+  ESP32 module variants; the plan warns that pins must fit the board.
+- The serialized payload exceeds 8 KiB.
+
+## Plan and dry run
+
+The plan compares backup and target and returns `changes` (every setting that would change: `path`, `from`, `to`,
+`section`, `needs_reboot`) and `not_restored` (every other difference: `path` and reason `never_written`,
+`not_supported`, `hardware_not_requested`, `absent_on_target`, `cannot_replace`; no values). Arrays replaced as a whole
+(`timers.ins`, `hw.led.ins`, `hw.led.matrix.panels`, `hw.btn.ins`) are one change each.
+
+- `hw.com` is written only when the target's list is empty, because the firmware appends to it (`cannot_replace`).
+- A 2D matrix cannot be switched off by a configuration POST (`cannot_replace`).
+- Warnings: boot, nightlight, countdown, timer or button preset IDs absent on the target; sync send changes may
+  affect other controllers; segments and live transition can change; a wrong LED or pin setup can leave the strip dark
+  or need physical access.
+
+A dry run stops here: two reads of the target, no POST, no file. No difference is `ok` with nothing sent.
+
+## Write sequence
+
+Inside the target's device lock:
+
+1. Read `/json/info` and `/json/cfg`; plan.
+2. Store the target's current configuration as a backup file (`presets=null`), returned as `prior_backup_id`. Failure
+   is `BACKUP_FAILED`, nothing sent.
+3. Re-read `/json/cfg`; a change to any path in the plan or to the refusal conditions stops with `PRESET_CONFLICT`
+   (the existing concurrent-change code).
+4. Exactly one `POST /json/cfg`, never repeated. Besides the changed values it **always** carries the values that the
+   firmware would otherwise reset: `hw.led.rgbwm`, `hw.led.fps` and `light.gc.{val,bri,col}`, set to the backup value
+   where that setting is being restored and to the target's current value otherwise. No `rb`, `sv` or `pin`.
+5. The answer `{"success": true}` proves nothing. Poll `/json/cfg` until the sent values match. Report `mismatch`
+   paths and `unexpected_changes` (any other path that differs from step 3, names only). Never correct or roll back.
+
+A settings PIN lock is rejected by the device and reported; the server never sends a PIN. Timeouts follow the preset
+writes (`WRITE_OUTCOME_UNKNOWN`, `VERIFICATION_MISMATCH`, `no_replay`).
+
+Recovery is a new explicit call with `backup_id=prior_backup_id`; it is bound by the same rules, so it cannot undo an
+added color order map or a newly enabled matrix.
+
+## Reboot
+
+A change under `hw`, or to `if.sync.send.en`, is marked `needs_reboot` (conservative: the source does not settle which
+of them apply live). Without `reboot=true` the result reports `reboot_required: true`. With `reboot=true`, only after a
+verified readback and only if `reboot_required`, the server sends one `{"rb": true}` to `/json/state`, waits up to 60
+seconds for the controller to report a lower uptime and reads the configuration again. Result `reboot`: `not_needed`,
+`not_requested`, `verified`, `mismatch` or `unconfirmed`. The reboot is never sent in the configuration POST (it could
+run before the save) and never repeated.
+
+Readback before a reboot shows the running configuration, not that it was saved: `persistence` is `unverified` unless
+the reboot readback matched.
+
+## Acceptance scenarios
+
+| ID | Requirement | Scenario (mock firmware reproducing the source quirks) |
+| --- | --- | --- |
+| CFGR-T01 | CFGR-01, CFGR-02 | Backup stores the response verbatim; no result or log holds values from it; missing `um` or a failed read gives `configuration=null` and `ok=false` |
+| CFGR-T02 | CFGR-03 | For every backup and target combination, including hostile backup content, the payload holds allowlisted keys only; no network or security key |
+| CFGR-T03 | CFGR-04 | Payload always carries the compensation keys; absent-key reset, append-only color map and linked-remote clearing in the mock cause no unplanned change or a refusal |
+| CFGR-T04 | CFGR-05 | Dry run lists every changed setting, sends no POST and creates no file |
+| CFGR-T05 | CFGR-06 | Hardware keys only with `hardware=true` and equal `arch`; refusals for version, I2C, linked remote and size |
+| CFGR-T06 | CFGR-07 | Prior backup exists before the POST; backup failure sends nothing; one POST; mismatch and timeout are reported, not retried |
+| CFGR-T07 | CFGR-08 | No reboot without `reboot=true` or without need; one reboot request after verification; `unconfirmed` when the controller stays away |
+
+## Hardware evidence
+
+Required by the issue and not replaceable by mocks. One bounded, separately authorized run (at most a second for unclear
+items) on named controllers with physical access and the configuration saved outside git first:
+
+1. `/json/cfg` of the real build has the expected keys and no password fields.
+2. A non-hardware restore changes exactly the planned paths; everything else, including network settings and the gamma,
+   white mode and frame rate values, is unchanged after a reboot.
+3. A hardware restore of an LED length or color order change applies and survives a reboot.
+4. The reboot request and the uptime-based detection work.
+
+Not settled by source reading and staying unverified unless a run covers them: I2C pin clearing, clearing of linked
+remotes, color map appending, which changes need a reboot, the request size limit of the web server, ESP8266 buffer
+truncation, other chip types, usermod builds and restore onto a replacement controller.
