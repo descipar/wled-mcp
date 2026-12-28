@@ -220,8 +220,8 @@ The `backup` row and the `all groups` figures were measured with #348 on its bra
 | signals | 3 | 4038 (1154) | 3 | 4038 (1154) | 1 | 765 (219) |
 | diagnostics | 2 | 1919 (548) | 2 | 1919 (548) | 2 | 1919 (548) |
 | discovery | 3 | 3192 (912) | 1 | 1071 (306) | 1 | 1071 (306) |
-| backup | 4 | 3544 (1013) | 1 | 272 (78) | 1 | 272 (78) |
-| all groups | 46 | 68456 (19559) | 30 | 45380 (12966) | 21 | 21643 (6184) |
+| backup | 4 | 3545 (1013) | 1 | 272 (78) | 1 | 272 (78) |
+| all groups | 46 | 68457 (19559) | 30 | 45380 (12966) | 21 | 21643 (6184) |
 <!-- group-cost:end -->
 
 `core` alone is about 82 % smaller than the unfiltered `full` list (3432 against 19559 tokens);

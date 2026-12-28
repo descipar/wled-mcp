@@ -26,7 +26,7 @@ from typing import Any
 import anyio
 import httpx2 as httpx
 
-from tests.config_support import apply_config, make_config
+from tests.config_support import apply_config, drop_unused_buttons, make_config
 from tests.state_catalog_support import make_info, make_state
 
 Hook = Callable[["PresetDevice"], None]
@@ -255,6 +255,7 @@ class PresetDevice:
             raise httpx.ConnectError("synthetic reboot")
         self._down = None
         self.config = copy.deepcopy(self.saved_config)
+        drop_unused_buttons(self.config)
         self.info["uptime"] = 3
 
     def handle(self, request: httpx.Request) -> httpx.Response:

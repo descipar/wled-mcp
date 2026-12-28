@@ -23,6 +23,7 @@ from wled_mcp.config_restore import (
     check_chip,
     check_source,
     check_target,
+    has_i2c_pins,
     mismatches,
     network_outputs,
     plan,
@@ -55,6 +56,14 @@ WARN_LIVE: Final = (
 WARN_HARDWARE: Final = (
     "A wrong LED or pin setup can leave the strip dark or need physical access. The chip type "
     "check does not distinguish module variants, so check that the pins fit this board."
+)
+WARN_BUTTONS: Final = (
+    "WLED formats its file system (factory reset, all presets lost) when button 0 is held for "
+    "more than 10 seconds: check that no restored button pin is held active on this board."
+)
+WARN_I2C: Final = (
+    "The backup's I2C pins are not restored, because a configured pin blocks every later "
+    "restore; set them in the WLED interface afterwards."
 )
 WARN_NETWORK_OUTPUT: Final = "Network LED outputs send data to the addresses stored in the backup."
 WARN_UNVERIFIED: Final = (
@@ -90,6 +99,7 @@ class Progress:
 
     plan: ConfigPlan | None = None
     prior_backup_id: str | None = None
+    pruned: int = 0
     dispatched: bool = False
     reboot: str = "not_requested"
     mismatch: list[str] = field(default_factory=list)
@@ -99,6 +109,11 @@ class Progress:
 
 def _count(value: object) -> int | None:
     return value if isinstance(value, int) and is_int(value) and 0 <= value <= 1_000_000 else None
+
+
+def _uptime(value: object) -> int | None:
+    """Seconds since boot; long-running controllers report large values."""
+    return value if type(value) is int and 0 <= value < 2**63 else None
 
 
 async def _read(
@@ -115,7 +130,7 @@ async def _read_target(resources: Resources, device: Device, deadline: Deadline)
     return Target(
         identity.version,
         arch[:128] if isinstance(arch, str) else None,
-        _count(info.get("uptime")),
+        _uptime(info.get("uptime")),
         info,
         check_target(identity.version, configuration),
     )
@@ -143,6 +158,7 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
         if request.dry_run:
             return data
         data["prior_backup_id"] = progress.prior_backup_id
+        data["pruned"] = progress.pruned
         if not planned.reboot_required:
             data["reboot"] = "not_needed"
         else:
@@ -244,7 +260,8 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
             info = as_dict(
                 await _read(resources, device, Endpoint.INFO, Deadline.after(per_request))
             )
-            baseline = _count(info.get("uptime")) or baseline
+            current = _uptime(info.get("uptime"))
+            baseline = baseline if current is None else current
         except ClientFailure:
             pass  # the earlier, smaller uptime stays the stricter baseline
         assert baseline is not None
@@ -261,7 +278,7 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
                 step = Deadline(min(deadline.expires, anyio.current_time() + per_request))
                 try:
                     info = as_dict(await _read(resources, device, Endpoint.INFO, step))
-                    uptime = _count(info.get("uptime"))
+                    uptime = _uptime(info.get("uptime"))
                     if uptime is None or uptime >= baseline:
                         continue
                     value = await _read(resources, device, Endpoint.CONFIG, step)
@@ -270,7 +287,9 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
                 if not isinstance(value, dict):
                     continue
                 progress.mismatch = mismatches(planned.payload, value, target.arch)
-                progress.unexpected = unexpected_changes(before, value, planned.payload)
+                progress.unexpected = unexpected_changes(
+                    before, value, planned.payload, target.arch
+                )
                 failed = progress.mismatch or progress.unexpected
                 progress.reboot = "mismatch" if failed else "verified"
                 return
@@ -304,6 +323,8 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
                 "The controller reports no uptime, so a reboot could not be confirmed.",
                 reconciliation=_NOTHING_SENT,
             )
+        if request.hardware and has_i2c_pins(configuration):
+            progress.warnings.append(WARN_I2C)
         if planned.payload is None:
             return outcome(request, source_device_id, progress, "not_attempted", "not_requested")
         body = resources.client.encode_payload(planned.payload)
@@ -312,6 +333,8 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
         progress.warnings.append(WARN_LIVE)
         if any(change.section == "hardware" for change in planned.changes):
             progress.warnings.append(WARN_HARDWARE)
+            if "hw.btn.ins" in planned.paths:
+                progress.warnings.append(WARN_BUTTONS)
             if network_outputs(planned.payload):
                 progress.warnings.append(WARN_NETWORK_OUTPUT)
         progress.warnings.extend(await preset_warnings(device, planned, deadline))
@@ -322,7 +345,13 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
         with anyio.CancelScope(shield=True):
             saved = await anyio.to_thread.run_sync(store.save, device.id, prior_content(target))
         progress.prior_backup_id = saved.backup_id
+        progress.pruned = saved.pruned
         progress.warnings.extend(saved.warnings)
+        if saved.pruned:
+            progress.warnings.append(
+                f"Storing the current configuration removed {saved.pruned} older backup(s) of "
+                "this controller (retention limit); they may have held presets."
+            )
         await anyio.lowlevel.checkpoint()
 
         with store.holding(device.id, saved.backup_id):
@@ -382,7 +411,9 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
                     _error("WRITE_OUTCOME_UNKNOWN", "The configuration could not be read back."),
                 )
             progress.mismatch = missing
-            progress.unexpected = unexpected_changes(fresh.configuration, observed, planned.payload)
+            progress.unexpected = unexpected_changes(
+                fresh.configuration, observed, planned.payload, fresh.arch
+            )
             if missing and post_failed:
                 return outcome(
                     request,
@@ -462,7 +493,7 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
                 application="not_attempted",
                 verification="not_requested",
                 data=(
-                    {"prior_backup_id": progress.prior_backup_id}
+                    {"prior_backup_id": progress.prior_backup_id, "pruned": progress.pruned}
                     if progress.prior_backup_id
                     else {}
                 ),
@@ -540,7 +571,7 @@ def build_restore_configuration(resources: Resources, store: ControllerBackupSto
         group="backup",
         description=(
             "Overwrite settings with a controller backup: name, light, boot, timers, sync and "
-            "time; LED, pin and matrix settings only with hardware=true and the same chip type. "
+            "time; LED, pin (not I2C) and matrix settings only with hardware=true and same chip. "
             "Never writes network, AP, Wi-Fi, Ethernet, security, MQTT, Hue, Alexa, realtime, "
             "DMX or usermod settings. Use dry_run=true first: it lists every change and what is "
             "left out. Saves the current configuration first (data.prior_backup_id), writes "

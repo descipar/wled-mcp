@@ -38,7 +38,7 @@ Only these keys, built from an allowlist (never by removing keys from the backup
 | overlay | `ol` (all serialized keys) | always |
 | timers | `timers.cntdwn.{goal,macro}`, `timers.ins` (whole list) | always |
 | sync and time | `if.sync.recv.{bri,col,fx,pal,grp,seg,sb}`, `if.sync.send.{en,dir,btn,va,hue,grp,ret}`, `if.ntp.{en,host,tz,offset,ampm,ln,lt}` | always |
-| hardware | `hw.led.{maxpwr,cct,cr,ic,cb,fps,rgbwm}`, `hw.led.ins`, `hw.led.matrix`, `hw.com`, `hw.btn.{pull,tt,ins}`, `hw.ir.{pin,type,sel}`, `hw.relay.{pin,rev,odrain}`, `hw.baud`, `hw.if.{i2c-pin,spi-pin}` | `hardware=true` and the same chip type |
+| hardware | `hw.led.{maxpwr,cct,cr,ic,cb,fps,rgbwm}`, `hw.led.ins`, `hw.led.matrix`, `hw.com`, `hw.btn.{pull,tt,ins}`, `hw.ir.{pin,type,sel}`, `hw.relay.{pin,rev,odrain}`, `hw.baud`, `hw.if.spi-pin` | `hardware=true` and the same chip type |
 
 **Never written (confirmed limits, [DEC-045](../DECISIONS.md#dec-045--configuration-writes-for-restore-only)):**
 network, access point, Wi-Fi, Ethernet and security settings: `nw`, `ap`, `wifi`, `eth`, `ota`, a PIN or any password
@@ -48,26 +48,32 @@ field.
 `hw.btn.mqtt`), Hue (`if.hue`), Alexa (`if.va`, `id.inv`), realtime input (`if.live`), DMX (`dmx`), usermod settings
 (`um`), the mDNS name (`id.mdns`) and the sync ports (`if.sync.port0`, `port1`).
 
-**Also never written (technical defaults):** `if.sync.espnow`, `if.nodes`, `rev`, `vid`, `sv`, `rb`, and every key the
+**Also never written (technical defaults):** I2C pins (`hw.if.i2c-pin`: a configured pin makes every later restore
+refuse the controller, so writing them would block recovery; a dry run with `hardware=true` says so and they are set in
+the WLED interface), `if.sync.espnow`, `if.nodes`, `rev`, `vid`, `sv`, `rb`, and every key the
 allowlist does not name. Custom ledmap and palette files are not part of a backup.
 
 Every allowlisted value is also checked for its expected type and range, and list entries (`timers.ins`,
 `hw.led.ins`, `hw.led.matrix.panels`, `hw.btn.ins`, `hw.com`) are rebuilt from their known keys, so unknown keys in a
-backup never reach the device. A value that does not fit is left out and listed.
+backup never reach the device. A value that does not fit is left out and listed. An SPI pin set is written only when it
+is unused or has both MOSI and clock.
 
 ## Refusals (whole request, before any write)
 
 - Source or target firmware version other than 16.0.1 or 16.1.0 (the reviewed sources).
 - No stored configuration, or an incomplete target read.
-- Target `nw.linked_remote` is not empty: every configuration POST clears that list, and restoring it would write a
-  network setting.
+- Target `nw.linked_remote` holds anything but empty entries: every configuration POST clears that list, and restoring
+  it would write a network setting. The message names the way out (remove the remotes on the Wi-Fi settings page, add
+  them again afterwards). An empty entry, as an upgrade from 0.15 leaves it, is no remote: the firmware only matches
+  entries of 12 characters, so the write that clears it loses nothing, and it is ignored when verifying.
 - Target has any `hw.if.i2c-pin` value set: by source, any later configuration POST on ESP32 can clear them.
 - Target has an SPI pin set without both MOSI and clock: any configuration POST clears it.
 - Target lacks a value that must be sent back (`hw.led.rgbwm`, `hw.led.fps`, `light.gc.*`), `nw`, or the pin lists,
   or holds a gamma value outside the firmware's range: it cannot be preserved.
 - `hardware=true` and source or target `info.arch` is missing or they differ. `esp32` does not distinguish classic
   ESP32 module variants; the plan warns that pins must fit the board.
-- The serialized payload exceeds 8 KiB.
+- The serialized payload exceeds 8 KiB, or writing the target's current values of the changed settings back would (the
+  restore could not be undone).
 
 ## Plan and dry run
 
@@ -83,11 +89,16 @@ no key taken from a backup or device is returned. Arrays replaced as a whole
   `panels`, because a matrix without panels clears the panel list.
 - On a chip other than ESP32, a timer list longer than 16 is left out (`not_supported`): the firmware would drop
   entries.
-- A button entry without a valid pin is ignored when comparing and verifying, because the firmware drops it.
+- A button entry without a valid pin is ignored when comparing, verifying and looking for unexpected changes, because
+  the firmware drops it when it loads the list (from a write or at boot).
 - Warnings: boot, nightlight, countdown, timer or button preset IDs absent on the target; sync send changes may
   affect other controllers; any write resets the live transition and the live UDP sync send toggle to the configured
   values and segments can change; a wrong LED or pin setup can leave the strip dark or need physical access; network LED
-  outputs send to the addresses stored in the backup.
+  outputs send to the addresses stored in the backup; a restored button list warns that WLED formats its file system
+  when button 0 is held for more than 10 seconds, so no button pin may be held active on the board.
+
+`changes` returns the old and new values of the differing allowlisted settings, including location and LED output
+addresses. The stored configuration as a whole and every excluded setting are never returned.
 
 A dry run stops here: two reads of the target (a third, `/presets.json`, only when a planned change refers to a
 preset), no POST, no file. No difference is `ok` with nothing sent.
@@ -98,7 +109,9 @@ Inside the target's device lock:
 
 1. Read `/json/info` and `/json/cfg`; plan.
 2. Store the target's current configuration as a backup file (`presets=null`), returned as `prior_backup_id`. Failure
-   is `BACKUP_FAILED`, nothing sent.
+   is `BACKUP_FAILED`, nothing sent. This file counts toward the retention limit
+   like every backup: older backups of the target, including ones with presets, can be removed. The result reports the
+   number as `pruned` with a warning.
 3. Re-read `/json/cfg`; a change to any path in the plan or to the refusal conditions stops with `PRESET_CONFLICT`
    (the existing concurrent-change code).
 4. Exactly one `POST /json/cfg`, never repeated. Besides the changed values it **always** carries the values that the
@@ -113,7 +126,7 @@ HTTP 400 and 403; the server never sends a PIN. Timeouts follow the preset write
 `VERIFICATION_MISMATCH` and no reboot is sent.
 
 Recovery is a new explicit call with `backup_id=prior_backup_id`; it is bound by the same rules, so it cannot undo an
-added color order map or a newly enabled matrix.
+added color order map or a newly enabled matrix. Nothing a restore writes makes the target refuse that later call.
 
 ## Reboot
 

@@ -162,6 +162,12 @@ def _merge(target: dict[str, Any], patch: dict[str, Any]) -> None:
             target[key] = copy.deepcopy(value)
 
 
+def drop_unused_buttons(config: dict[str, Any]) -> None:
+    """Done when a button list is loaded: from a POST that carries one, or at boot."""
+    buttons = config["hw"]["btn"]
+    buttons["ins"] = [entry for entry in buttons["ins"] if entry["pin"][0] >= 0]
+
+
 def apply_config(config: dict[str, Any], document: dict[str, Any]) -> None:
     """What one ``POST /json/cfg`` does to the running configuration."""
     led_patch = document.get("hw", {}).get("led", {})
@@ -194,6 +200,7 @@ def apply_config(config: dict[str, Any], document: dict[str, Any]) -> None:
     mosi, sclk, _miso = hw["if"]["spi-pin"]
     if not (mosi >= 0 and sclk >= 0):
         hw["if"]["spi-pin"] = [-1, -1, -1]
-    hw["btn"]["ins"] = [b for b in hw["btn"]["ins"] if b["pin"][0] >= 0]
+    if "ins" in document.get("hw", {}).get("btn", {}):
+        drop_unused_buttons(config)
     if "ins" in led_patch:
         hw["led"]["total"] = sum(entry["len"] for entry in hw["led"]["ins"])

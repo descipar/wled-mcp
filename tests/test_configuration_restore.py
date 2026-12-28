@@ -615,3 +615,135 @@ async def test_cfgr_t07_reboot_without_an_uptime_is_refused_before_any_write(tmp
     del rig.devices["shelf"].info["uptime"]
     result = await restore(rig, backup_id, hardware=True, reboot=True)
     assert result.error.code == "INVALID_RESPONSE" and rig.posts() == 0
+
+
+# ------------------------------------------------------------------ review findings
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("uptime", [1_000_001, 2_600_000, 10**10])
+async def test_cfgr_t07_reboot_works_after_a_long_uptime(tmp_path, uptime):
+    rig = rig_of(tmp_path, target=fake(uptime=uptime))
+    result = await restore(rig, await prepared(rig), hardware=True, reboot=True)
+    assert result.ok, result.error
+    assert result.data["reboot"] == "verified" and rig.devices["shelf"].reboot_requests == 1
+
+
+@pytest.mark.anyio
+async def test_cfgr_t05_i2c_pins_are_never_written_so_recovery_stays_possible(tmp_path):
+    source = changed()
+    source["hw"]["if"]["i2c-pin"] = [21, 22]
+    rig = rig_of(tmp_path, source=fake(source))
+    result = await restore(rig, await prepared(rig), hardware=True)
+    assert result.ok, result.error
+    shelf = rig.devices["shelf"]
+    assert "i2c-pin" not in json.dumps(shelf.config_posts)
+    assert shelf.config["hw"]["if"]["i2c-pin"] == [-1, -1]
+    assert reasons(result)["hw.if.i2c-pin"] == "never_written"
+    assert any("I2C pins are not restored" in warning for warning in result.warnings)
+    undo = await restore(
+        rig, result.data["prior_backup_id"], source_device_id="shelf", hardware=True
+    )
+    assert undo.ok, undo.error
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("pins", "sent"), [([-1, -1, 19], False), ([23, 18, -1], True)])
+async def test_cfgr_t05_only_a_usable_spi_set_is_written(tmp_path, pins, sent):
+    source = make_config()
+    source["hw"]["if"]["spi-pin"] = pins
+    rig = rig_of(tmp_path, source=fake(source), target=fake())
+    result = await restore(rig, await prepared(rig), hardware=True)
+    assert result.ok, result.error
+    assert ("hw.if.spi-pin" in paths(result)) is sent
+    if sent:
+        undo = await restore(
+            rig, result.data["prior_backup_id"], source_device_id="shelf", hardware=True
+        )
+        assert undo.ok, undo.error
+
+
+@pytest.mark.anyio
+async def test_cfgr_t05_restore_that_could_not_be_undone_is_refused(tmp_path):
+    target = make_config()
+    timer = {"en": 1, "hour": 1, "min": 0, "macro": 1, "dow": 127}
+    date = {"mon": 1, "day": 1}
+    target["timers"]["ins"] = [dict(timer, start=date, end=date) for _ in range(64)]
+    target["hw"]["led"]["ins"] = [bus(i, 1, text="t" * 64) for i in range(20)]
+    rig = rig_of(tmp_path, source=fake(), target=fake(target))
+    result = await restore(rig, await prepared(rig), hardware=True)
+    assert result.error.code == "VALIDATION_ERROR" and "undone" in result.error.message
+    assert rig.posts() == 0 and rig.files("shelf") == []
+
+
+@pytest.mark.anyio
+async def test_cfgr_t05_empty_linked_remote_entries_are_no_remote(tmp_path):
+    target = make_config()
+    target["nw"]["linked_remote"] = [""]
+    rig = rig_of(tmp_path, target=fake(target))
+    result = await restore(rig, await prepared(rig), hardware=True, reboot=True)
+    assert result.ok, result.error
+    assert result.data["unexpected_changes"] == [] and result.data["reboot"] == "verified"
+    assert rig.devices["shelf"].config["nw"]["linked_remote"] == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("remotes", [["", "00005e005301"], ["short"], ""])
+async def test_cfgr_t05_other_linked_remote_values_refuse_with_a_workaround(tmp_path, remotes):
+    target = make_config()
+    target["nw"]["linked_remote"] = remotes
+    rig = rig_of(tmp_path, target=fake(target))
+    result = await restore(rig, await prepared(rig))
+    assert result.error.code == "UNSUPPORTED_CAPABILITY" and rig.posts() == 0
+    assert "Wi-Fi settings page" in result.error.message
+
+
+@pytest.mark.anyio
+async def test_cfgr_t06_pruned_backups_are_reported(tmp_path):
+    rig = rig_of(tmp_path, retain=1)
+    older = await rig.backup("shelf")
+    result = await restore(rig, await prepared(rig))
+    assert result.ok, result.error
+    assert result.data["pruned"] == 1 and f"{older}.json" not in rig.files("shelf")
+    assert any("removed 1 older backup" in warning for warning in result.warnings)
+
+
+@pytest.mark.anyio
+async def test_cfgr_t07_unused_button_entry_dropped_at_boot_is_no_mismatch(tmp_path):
+    target = make_config()
+    target["hw"]["btn"]["ins"] = [{"type": 0, "pin": [-1], "macros": [0, 0, 0]}]
+    source = changed()
+    source["hw"]["btn"]["ins"] = []
+    rig = rig_of(tmp_path, source=fake(source), target=fake(target))
+    result = await restore(rig, await prepared(rig), hardware=True, reboot=True)
+    assert result.ok, result.error
+    assert result.data["reboot"] == "verified" and result.data["unexpected_changes"] == []
+    assert rig.devices["shelf"].config["hw"]["btn"]["ins"] == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("arch", "planned"),
+    [("ESP32-S3", True), ("ESP32-C3", True), ("ESP32-S2", True), ("esp8266", False)],
+)
+async def test_cfgr_t03_timer_limit_follows_the_chip(tmp_path, arch, planned):
+    source = make_config()
+    timer = {"en": 1, "hour": 1, "min": 0, "macro": 1, "dow": 127}
+    source["timers"]["ins"] = [dict(timer, min=index) for index in range(17)]
+    source_fake, target_fake = fake(source), fake()
+    source_fake.info["arch"] = target_fake.info["arch"] = arch
+    rig = rig_of(tmp_path, source=source_fake, target=target_fake)
+    result = await restore(rig, await prepared(rig), dry_run=True)
+    assert ("timers.ins" in paths(result)) is planned
+
+
+@pytest.mark.anyio
+async def test_cfgr_t05_restored_buttons_warn_about_the_factory_reset(tmp_path):
+    source = make_config()
+    source["hw"]["btn"]["ins"] = [{"type": 2, "pin": [4], "macros": [0, 0, 0]}]
+    rig = rig_of(tmp_path, source=fake(source), target=fake())
+    backup_id = await prepared(rig)
+    result = await restore(rig, backup_id, hardware=True, dry_run=True)
+    assert any("factory reset" in warning for warning in result.warnings)
+    plain = await restore(rig, backup_id, dry_run=True)
+    assert not any("factory reset" in warning for warning in plain.warnings)

@@ -124,6 +124,17 @@ _WORD: Final = _int(0, 65535)
 _PIN: Final = _int(-1, 255)
 _PRESET: Final = _int(0, 255)
 
+
+def _spi_pins(value: object) -> object:
+    """[mosi, sclk, miso]: unused, or with both MOSI and clock (else a later POST clears it)."""
+    pins = _list(_PIN, 3, 3)(value)
+    if not isinstance(pins, list):
+        return MISSING
+    unused = all(pin < 0 for pin in pins)
+    return pins if unused or (pins[0] >= 0 and pins[1] >= 0) else MISSING
+
+
+_I2C_PINS: Final = _list(_PIN, 2, 2)
 _DATE: Final = _entry({"mon": _BYTE, "day": _BYTE})
 _TIMER: Final = _entry(
     {
@@ -302,12 +313,7 @@ ALLOWLIST: Final[tuple[Setting, ...]] = tuple(
         *_group("hardware", "hw.ir", {"pin": _PIN, "type": _BYTE, "sel": _flag}, True),
         *_group("hardware", "hw.relay", {"pin": _PIN, "rev": _flag, "odrain": _flag}, True),
         Setting("hw.baud", "hardware", _int(96, 15000), True),
-        *_group(
-            "hardware",
-            "hw.if",
-            {"i2c-pin": _list(_PIN, 2, 2), "spi-pin": _list(_PIN, 3, 3)},
-            True,
-        ),
+        Setting("hw.if.spi-pin", "hardware", _spi_pins, True),
     ]
 )
 _BY_PATH: Final = {setting.path: setting for setting in ALLOWLIST}
@@ -322,8 +328,10 @@ COMPENSATION: Final = (
     "light.gc.col",
 )
 
-# Never written: confirmed limits (DEC-045) and the confirmed exclusions of
-# ISSUE-348-DEC-002. Reported by these fixed names only, never by a key below them.
+# Never written: confirmed limits (DEC-045), the confirmed exclusions of ISSUE-348-DEC-002
+# and technical defaults. I2C pins are left out because a configured pin makes every later
+# restore refuse the controller, which would block recovery.
+# Reported by these fixed names only, never by a key below them.
 NEVER_WRITTEN: Final = (
     "nw",
     "ap",
@@ -343,6 +351,7 @@ NEVER_WRITTEN: Final = (
     "if.sync.port1",
     "if.sync.espnow",
     "hw.btn.mqtt",
+    "hw.if.i2c-pin",
 )
 _OTHER_NAMES: Final = ("rev", "vid", "sv", "rb", "hw.led.total", "hw.btn.max", "hw.led.matrix")
 
@@ -467,14 +476,19 @@ def check_target(version: str, configuration: object) -> Json:
             # gc values outside the firmware's range cannot be sent back unchanged.
             raise incomplete
     remotes = get(configuration, "nw.linked_remote")
-    if remotes is not MISSING and remotes != []:
+    # An empty entry (left by an upgrade) is no remote: the firmware only matches entries of
+    # 12 characters, so clearing it loses nothing.
+    if remotes is not MISSING and (
+        not isinstance(remotes, list) or any(entry != "" for entry in remotes)
+    ):
         raise _refuse(
             "UNSUPPORTED_CAPABILITY",
             "The controller has linked ESP-NOW remotes, which any configuration write "
-            "clears; restore is not possible.",
+            "clears. To restore, remove them on the WLED Wi-Fi settings page and add them "
+            "again afterwards.",
         )
-    i2c = value_of(configuration, _BY_PATH["hw.if.i2c-pin"], None)
-    spi = value_of(configuration, _BY_PATH["hw.if.spi-pin"], None)
+    i2c = _I2C_PINS(get(configuration, "hw.if.i2c-pin"))
+    spi = _list(_PIN, 3, 3)(get(configuration, "hw.if.spi-pin"))
     if not isinstance(i2c, list) or not isinstance(spi, list):
         raise incomplete
     if any(pin >= 0 for pin in i2c):
@@ -609,6 +623,15 @@ def _reason(path: str, source: Json, target: Json, hardware: bool) -> str:
     return "not_supported"
 
 
+def _size(payload: Json) -> int:
+    return len(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+
+
+def has_i2c_pins(configuration: Json) -> bool:
+    pins = _I2C_PINS(get(configuration, "hw.if.i2c-pin"))
+    return isinstance(pins, list) and any(pin >= 0 for pin in pins)
+
+
 def plan(source: Json, target: Json, *, hardware: bool, arch: str | None) -> ConfigPlan:
     """Compare backup and target and build the allowlisted payload.
 
@@ -634,8 +657,7 @@ def plan(source: Json, target: Json, *, hardware: bool, arch: str | None) -> Con
             continue  # the firmware appends; a list in use cannot be replaced
         if (
             setting.path == "timers.ins"
-            and arch != "esp32"
-            and not (arch or "").startswith("esp32")
+            and not (arch or "").lower().startswith("esp32")  # also "ESP32-S3", "ESP32-C3"
             and isinstance(wanted, list)
             and len(wanted) > ESP8266_MAX_TIMERS
         ):
@@ -680,10 +702,21 @@ def plan(source: Json, target: Json, *, hardware: bool, arch: str | None) -> Con
         if planned & set(_MATRIX):
             for path in _MATRIX:
                 _put(payload, path, values[path])
-        if len(json.dumps(payload, separators=(",", ":")).encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        if _size(payload) > MAX_PAYLOAD_BYTES:
             raise _refuse(
                 "VALIDATION_ERROR",
                 f"The configuration write would exceed {MAX_PAYLOAD_BYTES} bytes.",
+            )
+        # The same limit applies to writing the previous values back.
+        reverse: Json = dict(json.loads(json.dumps(payload)))
+        for change in changes:
+            if change.previous is not None:
+                _put(reverse, change.path, change.previous)
+        if _size(reverse) > MAX_PAYLOAD_BYTES:
+            raise _refuse(
+                "VALIDATION_ERROR",
+                "Writing the controller's current values back would exceed "
+                f"{MAX_PAYLOAD_BYTES} bytes, so this restore could not be undone.",
             )
     return ConfigPlan(
         changes,
@@ -730,11 +763,25 @@ def mismatches(payload: Json, observed: object, arch: str | None) -> list[str]:
     return found
 
 
-def unexpected_changes(before: Json, after: object, payload: Json) -> list[str]:
+def _comparable(configuration: object, arch: str | None) -> object:
+    """Without the entries the firmware drops by itself: unused buttons, empty remotes."""
+    if not isinstance(configuration, dict):
+        return configuration
+    result = dict(configuration)
+    hw, nw = result.get("hw"), result.get("nw")
+    if isinstance(hw, dict) and isinstance(hw.get("btn"), dict) and "ins" in hw["btn"]:
+        result["hw"] = {**hw, "btn": {**hw["btn"], "ins": _buttons(hw["btn"]["ins"], arch)}}
+    if isinstance(nw, dict) and isinstance(nw.get("linked_remote"), list):
+        remotes = [entry for entry in nw["linked_remote"] if entry != ""]
+        result["nw"] = {**nw, "linked_remote": remotes}
+    return result
+
+
+def unexpected_changes(before: Json, after: object, payload: Json, arch: str | None) -> list[str]:
     """Fixed names of everything outside the payload that differs from ``before``."""
     sent = {path for path, _value in _leaves(payload)}
     found: set[str] = set()
-    for path in differences(before, after):
+    for path in differences(_comparable(before, arch), _comparable(after, arch)):
         if path in sent or any(item.startswith(f"{path}.") for item in sent):
             continue
         if path == "hw.led.total" and "hw.led.ins" in sent:

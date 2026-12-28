@@ -29,9 +29,9 @@ device behaves that way.
 | CFGR-T02 | mocked | hostile and changed backups, with and without hardware: allowlisted keys only, excluded settings unchanged and reported by fixed names |
 | CFGR-T03 | mocked | compensation values, color order map, whole matrix, unexpected change fails, timer limit |
 | CFGR-T04 | mocked | dry run with reads only and no file; missing preset references; no difference sends nothing |
-| CFGR-T05 | mocked | hardware opt-in and chip type; version, I2C, SPI, linked remote, incomplete read, size, ceiling and ID refusals |
-| CFGR-T06 | mocked | prior backup before the one write; storage failure, concurrent change, timeout, PIN lock, mismatch and unreadable readback without retry |
-| CFGR-T07 | mocked | reboot only on request and need, verified, lost configuration, controller that stays away, missing uptime |
+| CFGR-T05 | mocked | hardware opt-in and chip type; version, I2C, SPI, linked remote (empty entries ignored), incomplete read, size, irreversible size, ceiling and ID refusals; I2C never written; button factory-reset warning |
+| CFGR-T06 | mocked | prior backup before the one write; pruned count, storage failure, concurrent change, timeout, PIN lock, mismatch and unreadable readback without retry |
+| CFGR-T07 | mocked | reboot only on request and need, verified, lost configuration, controller that stays away, missing and large uptime, button dropped at boot |
 
 Not run: the hardware run of the [contract](../contract/configuration-restore.md#hardware-evidence) (needs separate
 authorization). Nothing shows that a real build returns the expected keys, applies or saves a write, or reboots.

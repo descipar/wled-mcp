@@ -20,7 +20,7 @@ this file. Fixes are made for the latest release only. See
   backup. New tool `wled_restore_backup_configuration` (profile `full`, group `backup`) restores allowlisted settings:
   name, light defaults, boot, overlay, timers, UDP sync flags and time, and on request LED, pin and matrix settings for
   the same chip type. Network, access point, Wi-Fi, Ethernet, security, MQTT, Hue, Alexa, realtime input, DMX, usermod
-  settings, the mDNS name and sync ports are never written. Dry run, prior backup, one verified write, optional reboot.
+  settings, the mDNS name, sync ports and I2C pins are never written. Dry run, prior backup, one verified write, optional reboot.
   WLED 16.0.1 and 16.1.0 only. Mock tests only, no hardware run. See
   [configuration-restore](docs/contract/configuration-restore.md).
 - **Write warnings (#335).** Advisory `warnings` only: writes that change the lights say when the controller has UDP
