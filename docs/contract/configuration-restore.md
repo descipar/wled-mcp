@@ -1,7 +1,6 @@
 # Configuration backup and restore (issue #348)
 
-Contract for [issue #348](https://github.com/descipar/wled-mcp/issues/348) (CFGR-01 to CFGR-08). Implemented, not yet released;
-mock tests ([validation](../validation/backup-restore.md#issue-348-configuration-backup-and-restore-2026-12-28)) and
+Contract for [issue #348](https://github.com/descipar/wled-mcp/issues/348) (CFGR-01 to CFGR-08). Implemented; mock tests ([validation](../validation/backup-restore.md#issue-348-configuration-backup-and-restore-2026-12-28)) and
 partial hardware runs on two controllers ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 Builds on [controller-backup.md](controller-backup.md) (#347). Authority:
 [DEC-045](../DECISIONS.md#dec-045--configuration-writes-for-restore-only); technical choices are proposed defaults

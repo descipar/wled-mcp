@@ -239,7 +239,7 @@ interface = "<local address of this host>"
 
 Set it on a multi-homed host (a second network, a private VPN that holds the default route); other interfaces are not
 searched, use unicast ranges for other subnets. In a container the address must be one of the container, not of the host;
-an address that does not exist there shows `interface_unavailable`. A build older than 0.6.0 rejects the key at startup
+an address that does not exist there shows `interface_unavailable`. A build from before this key rejects it at startup
 (exit 2). Host names in the inventory are resolved by the OS resolver of the server's context. To read only the
 configured controllers, pass `configured_only` to the tool or `--configured-only` to `wled-mcp discover`; the mDNS query
 is still multicast to the segment ([reach](contract/discovery.md#configured-only-run)).

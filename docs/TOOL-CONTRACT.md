@@ -602,7 +602,7 @@ clients must ignore unknown fields and a later additive field does not invalidat
 `read_retryable`, `write_retryable=false`, and `reconciliation`. [Examples](../examples/contracts/README.md) include
 valid plans, conflicts and uncertain writes with observable postconditions.
 
-Two advisory warnings never change a write (not yet released, [write-warnings](contract/write-warnings.md), #335):
+Two advisory warnings never change a write ([write-warnings](contract/write-warnings.md), #335):
 writes that change the lights say when UDP sync send may also change other controllers, and `wled_delete_preset` says
 when the preset is the configured boot preset.
 
@@ -701,15 +701,15 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [agent-guidance](contract/agent-guidance.md): initialization instructions, workflow prompt, field descriptions (#147).
 - [cli](contract/cli.md): `config` and `doctor` commands, exit codes, sanitized export (#16).
 - [compatibility](contract/compatibility.md): support matrix, WLED firmware tiers (#21).
-- [configuration-restore](contract/configuration-restore.md): configuration in backups and its restore-only write (DEC-045, #348); not yet released.
-- [controller-backup](contract/controller-backup.md): backups of several controllers and preset restore across them (#347); not yet released.
+- [configuration-restore](contract/configuration-restore.md): configuration in backups and its restore-only write (DEC-045, #348).
+- [controller-backup](contract/controller-backup.md): backups of several controllers and preset restore across them (#347).
 - [dependencies](contract/dependencies.md): runtime dependency ranges and installation (#22).
 - [diagnostics](contract/diagnostics.md): correlation ID, call logs, `wled_get_service_status`, rotation/tenancy (#20).
 - [discovery](contract/discovery.md): discovery, enrollment and range tools, hard caps, coverage report (DEC-035, #198-#203).
 - [effect-metadata](contract/effect-metadata.md): fxdata parsing and effect catalog filters (#148).
 - [effect-search](contract/effect-search.md): `wled_search_effects` and its property catalog (#31).
 - [explain](contract/explain.md): `wled_explain_lighting`, evidence allowlist, cause codes (#30).
-- [firmware-review](contract/firmware-review.md): WLED 16.1.0 compatibility review, `tested` tier and flashing coverage, not yet in a wled-mcp release (#334).
+- [firmware-review](contract/firmware-review.md): WLED 16.1.0 compatibility review, `tested` tier and flashing coverage (#334).
 - [zones](contract/zones.md): named lighting zones and the existing-segments policy (#27).
 - [groups-scenes](contract/groups-scenes.md): device groups, scenes, plan, apply and sharing (#17).
 - [per-endpoint-tool-sets](contract/per-endpoint-tool-sets.md): accepted target design, not implemented and not scheduled in M9 (#237).

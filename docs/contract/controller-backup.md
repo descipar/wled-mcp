@@ -1,8 +1,7 @@
 # Controller backup and preset restore (issue #347)
 
-Contract for [issue #347](https://github.com/descipar/wled-mcp/issues/347) (BAK-01 to BAK-06). Implemented, not yet released; mock tests and one partial
-hardware run ([validation](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28))
-([validation](../validation/backup-restore.md)).
+Contract for [issue #347](https://github.com/descipar/wled-mcp/issues/347) (BAK-01 to BAK-06). Implemented; mock tests and one partial
+hardware run ([validation](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
 Configuration content and its restore are [configuration-restore.md](configuration-restore.md) (#348). Decisions:
 [ISSUE-347-DEC-001](../decisions/backup-restore.md) (proposed technical defaults). Everything in
 [presets.md](presets.md) about write routes, verification, live effect, snapshots, locking and the result envelope

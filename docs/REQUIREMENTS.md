@@ -49,9 +49,9 @@ Resource requirements MCPRES-01 to MCPRES-08 (#258): [contract/resources.md](con
 
 Address-only start and session enrollment ADDR-01 to ADDR-16 (#307): [contract/address-start.md](contract/address-start.md).
 
-Implemented, not yet in a wled-mcp release: WLED 16.1.0 review FWREV-01 to FWREV-05 and flashing coverage FLASH-01 to FLASH-04, with 16.1.0 `tested` on one controller (#334): [contract/firmware-review.md](contract/firmware-review.md).
+Implemented: WLED 16.1.0 review FWREV-01 to FWREV-05 and flashing coverage FLASH-01 to FLASH-04, with 16.1.0 `tested` on one controller (#334): [contract/firmware-review.md](contract/firmware-review.md).
 
-Implemented, not yet in a wled-mcp release: write warnings WARN-01 to WARN-05 (#335): [contract/write-warnings.md](contract/write-warnings.md).
+Implemented: write warnings WARN-01 to WARN-05 (#335): [contract/write-warnings.md](contract/write-warnings.md).
 
 - **DEV-01 Must — Named inventory.** Controllers come from the TOML inventory file (unique stable device IDs, human names and explicit base URLs), from one operator-fixed startup address, or from client-confirmed session enrollment ([ADDR-01 to ADDR-16](contract/address-start.md), #307). Every device-targeted tool requires `device_id`; no implicit default-device writes and no per-call host. The rules below apply to every source: reject duplicate IDs, invalid entries, URL credentials, query strings/fragments and unsupported URL schemes at startup. Only HTTP(S) controller roots are allowed. DNS host labels may contain interior `_`; a host whose last label is numeric must be a canonical dotted-quad IPv4 address (non-canonical numeric hosts such as `1.2.3` or `999.1.1.1` are rejected); a startup error names a rejected entry by its list position and field without echoing values (for the startup address the option or variable is named instead).
 - **DEV-02 Must — Explicit availability.** List configured devices without network access by default. Optional bounded reachability probes return independent per-device outcomes. One offline device must not prevent listing or accessing others.
@@ -84,9 +84,9 @@ Implemented, not yet in a wled-mcp release: write warnings WARN-01 to WARN-05 (#
 
 Basis: confirmed scope from the approved texts of [#347](https://github.com/descipar/wled-mcp/issues/347) and
 [#348](https://github.com/descipar/wled-mcp/issues/348) (owner selection, 2026-12-28); details in the contract files are
-proposed defaults. Status: BAK-01 to BAK-06 (#347) implemented and mock-tested, not yet released
+proposed defaults. Status: BAK-01 to BAK-06 (#347) implemented and mock-tested
 and in part run on hardware (including one preset
-created from one controller on another); CFGR-01 to CFGR-08 (#348) implemented and mock-tested, not yet released, with partial
+created from one controller on another); CFGR-01 to CFGR-08 (#348) implemented and mock-tested, with partial
 hardware evidence on two controllers ([validation](validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)
 lists what was not covered). CFGR-03, CFGR-04, CFGR-06 and CFGR-07 are safety requirements (Must).
 

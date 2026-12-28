@@ -137,14 +137,14 @@ Change list:
 
 - `2026-11-09`: initial catalog of 12 effects for WLED 16.0.1.
 - `2026-11-09.1`: review fix; provenance of the Sine, Noise 3 and Blends visibility entries.
-- `2026-12-28`: WLED 16.1.0 reviewed (not yet in a wled-mcp release); `flashing` entries `frequent` for Sparkle+,
+- `2026-12-28`: WLED 16.1.0 reviewed; `flashing` entries `frequent` for Sparkle+,
   Strobe Rainbow, Strobe Mega, Blink Rainbow, Lightning and Morse Code (#334).
 
 ## Flashing coverage
 
 `flashing` is no photosensitivity or safety guarantee. Coverage is partial: an effect without an entry
-or without a `flashing` value is unknown, not known to be free of flashing. New entries (#334, not yet in a
-wled-mcp release) take the worst case over speed and intensity and only the `flashing` property.
+or without a `flashing` value is unknown, not known to be free of flashing. New entries (#334)
+take the worst case over speed and intensity and only the `flashing` property.
 
 Screened and left without a value (WLED 16.1.0 source):
 

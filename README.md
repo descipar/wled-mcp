@@ -26,14 +26,14 @@ on WLED 16.0.1 and 16.1.0. No support is promised
   `wled_set_discovery_ranges` and `wled_add_device` find and add controllers on request; the writes
   touch only the inventory file ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/discovery.md)).
 - State, catalogs and effect search: normalized state and capabilities, each device's own effect
-  and palette catalogs, effects filtered by firmware metadata or searched by curated properties ([partial `flashing` coverage, no photosensitivity guarantee](https://github.com/descipar/wled-mcp/blob/main/docs/contract/effect-search.md#flashing-coverage)); runtime diagnostics and opt-in palette colours (not yet released).
+  and palette catalogs, effects filtered by firmware metadata or searched by curated properties ([partial `flashing` coverage, no photosensitivity guarantee](https://github.com/descipar/wled-mcp/blob/main/docs/contract/effect-search.md#flashing-coverage)); runtime diagnostics and opt-in palette colours.
 - Typed changes: power, brightness, a patch of selected segments or a replacement of the complete
-  layout, with effects and palettes by name or ID checked against the device's catalog first; nightlight, default transition and playlist advance (not yet released).
+  layout, with effects and palettes by name or ID checked against the device's catalog first; nightlight, default transition and playlist advance.
 - Zones and rooms: a zone file maps a physical region to devices and LED ranges (changes outside
   it are refused); a stored group can be a room that `wled_apply_room` addresses
   as a whole ([rooms](https://github.com/descipar/wled-mcp/blob/main/docs/contract/rooms.md)).
 - Presets, groups and scenes: persistent presets with snapshots, restore, bundles and playlists; named groups and
-  multi-device scenes with a dry-run plan; multi-controller preset backup and restore ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/controller-backup.md)) and restore of backed-up settings, never network or security ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/configuration-restore.md); not yet released).
+  multi-device scenes with a dry-run plan; multi-controller preset backup and restore ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/controller-backup.md)) and restore of backed-up settings, never network or security ([contract](https://github.com/descipar/wled-mcp/blob/main/docs/contract/configuration-restore.md)).
 - Observe and explain (read-only): sampled live LED colours, an explanation of why a change may not
   show, and a static SVG layout preview. None proves a cause or colour accuracy.
 - Temporary signals: a colour on chosen segments for a bounded time, then restored only if nobody
@@ -132,7 +132,7 @@ What the checks cover; the evidence and the firmware tiers are in
 | WLED below 16.0.0, including 0.15.x | unsupported |
 
 Unsupported or unrecognized firmware is served with a warning and never refused; `wled_get_state` reports the tier in `diagnostics.firmware_support`.
-16.1.0 is `tested` on one RGB 1D controller (not yet in a wled-mcp release).
+16.1.0 is `tested` on one RGB 1D controller.
 
 ## Limitations
 
