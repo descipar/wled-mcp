@@ -40,6 +40,7 @@ from wled_mcp.patches import (
     matches_segments,
     matches_set_state,
 )
+from wled_mcp.write_warnings import SYNC_SEND_WARNING, sync_send_enabled
 
 MAX_ACTIVE = 8
 MAX_TARGET_SEGMENTS = 16
@@ -125,6 +126,7 @@ class SignalPlan:
     unowned: dict[str, JsonValue]
     public: dict[str, JsonValue]
     warnings: tuple[str, ...]
+    sync: bool
     segments: SegmentsPlan
     master: MasterPlan | None
 
@@ -361,6 +363,9 @@ def build_signal_plan(
             "A preset marker is active; any state write clears it and the restore does not "
             "re-activate the preset."
         )
+    sync = sync_send_enabled(raw_state)
+    if sync:
+        warnings.append(SYNC_SEND_WARNING)
     public: dict[str, JsonValue] = {
         "payload": payload,
         "segments_plan": segments.public,
@@ -378,6 +383,7 @@ def build_signal_plan(
         unowned={"master_brightness": state_view.get("brightness"), "segments": unowned_segments},
         public=public,
         warnings=tuple(warnings),
+        sync=sync,
         segments=segments,
         master=master,
     )

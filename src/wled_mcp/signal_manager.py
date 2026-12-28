@@ -52,6 +52,7 @@ from wled_mcp.signals import (
     build_signal_plan,
     compare,
 )
+from wled_mcp.write_warnings import sync_send_enabled
 
 if TYPE_CHECKING:
     from wled_mcp.resources import OperationContext, Resources
@@ -82,6 +83,8 @@ class SignalRecord:
     ended_by: Literal["expired", "cancelled", "shutdown"] | None = None
     ended_at: datetime | None = None
     restoration: dict[str, JsonValue] | None = None
+    # UDP sync send on the read of the last restore that planned a write (#335).
+    restore_sync: bool = False
     # Set once the record is terminal; cancel awaits it, never a second restore.
     done: anyio.Event = field(default_factory=anyio.Event)
     # Wakes the timer wait (cancel, shutdown) and a pending retry pause (shutdown).
@@ -576,6 +579,7 @@ class SignalManager:
             plans["plan"] = build_restore_plan(
                 record.plan.owned, record.device_id, view, capabilities, info, state
             )
+            record.restore_sync = sync_send_enabled(state)
             return plans["plan"].payload
 
         def matches(state: JsonValue) -> bool:

@@ -9,6 +9,10 @@ this file. Fixes are made for the latest release only. See
 
 ### Added
 
+- **Write warnings (#335).** Advisory `warnings` only: writes that change the lights say when the controller has UDP
+  sync send enabled, so the change may also be applied to other WLED controllers, and `wled_delete_preset` says when the
+  preset is the configured boot preset. No write, request, field or outcome changes. See
+  [write-warnings](docs/contract/write-warnings.md).
 - **Delete stored snapshots (#138).** New tool `wled_delete_snapshots` (profile `full`, destructive) removes one
   snapshot, those of one preset or all of one controller, with `dry_run`. Irreversible; server files only. See
   [presets](docs/contract/presets.md#snapshot-deletion-wled_delete_snapshots).

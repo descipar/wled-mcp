@@ -81,6 +81,7 @@ from wled_mcp.scenes import (
     scene_summary,
 )
 from wled_mcp.server import Operation
+from wled_mcp.write_warnings import SYNC_SEND_WARNING, sync_send_enabled
 
 LOGGER = logging.getLogger("wled_mcp.scene_tools")
 
@@ -355,6 +356,8 @@ class DevicePlan:
     segments: dict[str, JsonValue] | None = None
     resolved: list[JsonValue] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # UDP sync send on the preflight read (#335); shown only for a device that would be written.
+    sync: bool = False
     # Extra entry data from a target's ``bind`` (a zone's resolution or its problem).
     extra: dict[str, JsonValue] = field(default_factory=dict)
 
@@ -465,6 +468,7 @@ async def plan_device(
                 read_warnings,
             ) = await _read_state_and_info(context)
             plan.reachable = True
+            plan.sync = sync_send_enabled(raw_state)
             plan.warnings.extend(read_warnings)
             bound = target
             if target.bind is not None:
@@ -532,6 +536,15 @@ def _noun(text: str, label: str) -> str:
     return text.replace("A scene", f"A {label}")
 
 
+def _planned_entry(plan: DevicePlan, would_write: Sequence[str]) -> dict[str, JsonValue]:
+    """The device's plan entry, with the sync warning if this plan sends it a write."""
+    item = plan.entry()
+    sends = plan.master is not None or plan.segments is not None
+    if plan.sync and sends and plan.target.device_id in would_write:
+        item["warnings"] = [*plan.warnings, SYNC_SEND_WARNING]
+    return item
+
+
 def plan_outcome(
     name: str,
     scene: Labeled,
@@ -564,7 +577,7 @@ def plan_outcome(
         },
         "would_write": list(would_write),
         "skipped": [plan.target.device_id for plan in failing] if not blocked else [],
-        "targets": [plan.entry() for plan in plans],
+        "targets": [_planned_entry(plan, would_write) for plan in plans],
         "notes": [*notes],
         **(extra or {}),
     }
@@ -609,6 +622,8 @@ class StepReport:
     verification: Verification
     error: DomainError | None
     data: dict[str, JsonValue] = field(default_factory=dict)
+    # UDP sync send on this step's own read (#335); not part of the step entry.
+    sync: bool = False
 
     @property
     def verified(self) -> bool:
@@ -679,6 +694,7 @@ def _report(
     step: Literal["master", "segments"],
     outcome: Outcome,
     build: Callable[[], dict[str, JsonValue]],
+    sync: bool,
 ) -> StepReport:
     """The step's result is the engine's outcome, unchanged.
 
@@ -691,7 +707,7 @@ def _report(
     except Exception as error:
         LOGGER.warning("scene apply report failure class=%s", type(error).__name__)
         data = {}
-    return StepReport(step, outcome.application, outcome.verification, outcome.error, data)
+    return StepReport(step, outcome.application, outcome.verification, outcome.error, data, sync)
 
 
 def _refused_step(step: Literal["master", "segments"], message: str) -> StepReport:
@@ -708,13 +724,15 @@ async def _write_master(resources: Resources, target: ExpandedTarget, name: str)
     """Master state of one device: replan under the lock, one POST, one readback."""
     assert target.master is not None
     box: dict[str, MasterPlan] = {}
+    sync: list[bool] = []
     try:
         request = SetStateRequest.model_validate({"device_id": target.device_id, **target.master})
     except ValidationError:
         return _refused_step("master", "The master state is not valid.")
 
     async def prepare(context: OperationContext) -> dict[str, JsonValue]:
-        state_view, _capabilities, _info, _state, _warnings = await _read_state_and_info(context)
+        state_view, _capabilities, _info, state, _warnings = await _read_state_and_info(context)
+        sync.append(sync_send_enabled(state))
         box["plan"] = build_set_state_plan(request, state_view)
         return box["plan"].payload
 
@@ -723,7 +741,7 @@ async def _write_master(resources: Resources, target: ExpandedTarget, name: str)
         return plan is not None and matches_set_state(plan, state)
 
     outcome = await resources.write_verified(target.device_id, name, prepare, matches)
-    return _report("master", outcome, lambda: _step_data(box.get("plan"), {}))
+    return _report("master", outcome, lambda: _step_data(box.get("plan"), {}), any(sync))
 
 
 async def _write_segments(resources: Resources, target: ExpandedTarget, name: str) -> StepReport:
@@ -731,12 +749,14 @@ async def _write_segments(resources: Resources, target: ExpandedTarget, name: st
     boxed: dict[str, Any] = {}
     resolved: list[JsonValue] = []
     warnings: list[str] = []
+    sync: list[bool] = []
 
     async def prepare(context: OperationContext) -> dict[str, JsonValue]:
         state_view, capabilities, raw_info, raw_state, read_warnings = await _read_state_and_info(
             context
         )
         warnings.extend(read_warnings)
+        sync.append(sync_send_enabled(raw_state))
         bound = target
         if target.bind is not None:
             try:
@@ -772,7 +792,7 @@ async def _write_segments(resources: Resources, target: ExpandedTarget, name: st
             extra["problem"] = boxed["problem"]
         return _step_data(boxed.get("plan"), extra)
 
-    return _report("segments", outcome, build)
+    return _report("segments", outcome, build, any(sync))
 
 
 async def apply_device(resources: Resources, plan: DevicePlan, name: str) -> DeviceApply:
@@ -830,6 +850,10 @@ async def apply_device(resources: Resources, plan: DevicePlan, name: str) -> Dev
             )
         elif not result.steps:
             result.take(_refused_step("master", "Applying failed for this device."))
+    finally:
+        # Once per device, and only for a step that sent something (#335).
+        if any(step.sync and step.application != "not_attempted" for step in result.steps):
+            result.warnings.append(SYNC_SEND_WARNING)
     return result
 
 

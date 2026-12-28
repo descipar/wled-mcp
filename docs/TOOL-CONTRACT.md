@@ -594,6 +594,10 @@ clients must ignore unknown fields and a later additive field does not invalidat
 `read_retryable`, `write_retryable=false`, and `reconciliation`. [Examples](../examples/contracts/README.md) include
 valid plans, conflicts and uncertain writes with observable postconditions.
 
+Two advisory warnings never change a write (not yet released, [write-warnings](contract/write-warnings.md), #335):
+writes that change the lights say when UDP sync send may also change other controllers, and `wled_delete_preset` says
+when the preset is the configured boot preset.
+
 | Observation | application | verification | ok |
 | --- | --- | --- | --- |
 | Successful read / valid dry-run | not_attempted | not_requested | true |
@@ -712,4 +716,4 @@ outside this baseline. Ownership: #14 implements HTTP/access/lifecycle; #10 veri
 - [signals](contract/signals.md): temporary signals, owned fields, conflict rule, shutdown behavior (#28).
 - [state-extras](contract/state-extras.md): nightlight, default transition and playlist advance in `wled_set_state` (#239).
 - [versioning](contract/versioning.md): version source, build identity, contract and schema evolution, migration notes (#21, #70).
-- [write-warnings](contract/write-warnings.md): boot preset delete and UDP sync send warnings, planned, not implemented (#335).
+- [write-warnings](contract/write-warnings.md): boot preset delete and UDP sync send warnings (#335).

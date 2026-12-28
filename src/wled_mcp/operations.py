@@ -79,6 +79,12 @@ from wled_mcp.scene_tools import build_scene_operations, open_group_store
 from wled_mcp.server import Operation
 from wled_mcp.signal_tools import build_signal_operations
 from wled_mcp.status_tool import build_status_operation
+from wled_mcp.write_warnings import (
+    BOOT_PRESET_WARNING,
+    SYNC_SEND_WARNING,
+    is_boot_preset,
+    sync_send_enabled,
+)
 from wled_mcp.zone_tools import build_zone_operations
 
 
@@ -399,6 +405,17 @@ def _dry_run_outcome(
     )
 
 
+def _sync_warnings(raw_state: JsonValue) -> list[str]:
+    return [SYNC_SEND_WARNING] if sync_send_enabled(raw_state) else []
+
+
+def _with_sync_warning(outcome: Outcome, sync: bool) -> Outcome:
+    """Add the sync warning unless nothing was sent (#335)."""
+    if not sync or outcome.application == "not_attempted":
+        return outcome
+    return outcome.model_copy(update={"warnings": [*outcome.warnings, SYNC_SEND_WARNING]})
+
+
 def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
     """Master and segment patch tools. Both share the per-device write/verify lock."""
 
@@ -418,7 +435,7 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                         state_view,
                         _capabilities,
                         _info,
-                        _raw_state,
+                        raw_state,
                         warnings,
                     ) = await _read_state_and_info(context)
                 plan = build_set_state_plan(request, state_view)
@@ -432,15 +449,17 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                     "payload": plan.payload,
                     "postconditions": plan.postconditions,
                 },
-                [*warnings, *plan.warnings],
+                [*warnings, *plan.warnings, *_sync_warnings(raw_state)],
             )
 
         plan_box: dict[str, MasterPlan] = {}
+        sync: list[bool] = []
 
         async def prepare(context: OperationContext) -> dict[str, JsonValue]:
-            state_view, _capabilities, _info, _raw_state, _warnings = await _read_state_and_info(
+            state_view, _capabilities, _info, raw_state, _warnings = await _read_state_and_info(
                 context
             )
+            sync.append(sync_send_enabled(raw_state))
             plan_box["plan"] = build_set_state_plan(request, state_view)
             return plan_box["plan"].payload
 
@@ -449,7 +468,9 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
             return plan is not None and matches_set_state(plan, state)
 
         outcome = await resources.write_verified(device_id, name, prepare, matches)
-        return _enrich_outcome_with_plan(outcome, plan_box.get("plan"))
+        return _with_sync_warning(
+            _enrich_outcome_with_plan(outcome, plan_box.get("plan")), any(sync)
+        )
 
     async def patch_segments(arguments: dict[str, Any]) -> Outcome:
         name = "wled_patch_segments"
@@ -489,15 +510,17 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                     "payload": plan.payload,
                     "postconditions": plan.postconditions,
                 },
-                [*warnings, *plan.warnings],
+                [*warnings, *plan.warnings, *_sync_warnings(raw_state)],
             )
 
         plan_box: dict[str, SegmentsPlan] = {}
+        sync: list[bool] = []
 
         async def prepare(context: OperationContext) -> dict[str, JsonValue]:
             state_view, capabilities, raw_info, raw_state, _warnings = await _read_state_and_info(
                 context
             )
+            sync.append(sync_send_enabled(raw_state))
             resolved = await _resolve_segment_names(resources, context, request, name_failure)
             plan_box["plan"] = build_segment_patch_plan(
                 resolved, state_view, capabilities, raw_info, raw_state
@@ -509,8 +532,11 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
             return plan is not None and matches_segments(plan.expectations, state)
 
         outcome = await resources.write_verified(device_id, name, prepare, matches)
-        return _with_name_failure(
-            _enrich_segments_outcome(outcome, plan_box.get("plan")), name_failure
+        return _with_sync_warning(
+            _with_name_failure(
+                _enrich_segments_outcome(outcome, plan_box.get("plan")), name_failure
+            ),
+            any(sync),
         )
 
     async def replace_layout(arguments: dict[str, Any]) -> Outcome:
@@ -547,11 +573,12 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                 name,
                 device_id,
                 {"plan": plan.public, "postconditions": plan.postconditions},
-                [*warnings, *plan.warnings],
+                [*warnings, *plan.warnings, *([] if plan.noop else _sync_warnings(raw_state))],
             )
 
         plan_box: dict[str, LayoutPlan] = {}
         read_warnings: list[str] = []
+        sync: list[bool] = []
 
         async def prepare(context: OperationContext) -> SequencePlan:
             state_view, capabilities, raw_info, raw_state, warnings = await _read_state_and_info(
@@ -562,6 +589,7 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                 resolved, state_view, capabilities, raw_info, raw_state
             )
             read_warnings.extend(warnings)
+            sync.append(sync_send_enabled(raw_state))
             return plan_box["plan"].sequence
 
         outcome = _with_name_failure(
@@ -571,7 +599,7 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
         if planned is None or (not outcome.ok and outcome.application == "not_attempted"):
             return outcome
         plan = planned
-        return outcome.model_copy(
+        planned_outcome = outcome.model_copy(
             update={
                 "data": {
                     **outcome.data,
@@ -581,6 +609,7 @@ def _build_write_operations(resources: Resources) -> tuple[Operation, ...]:
                 "warnings": [*read_warnings, *plan.warnings],
             }
         )
+        return _with_sync_warning(planned_outcome, any(sync))
 
     return (
         Operation(
@@ -767,6 +796,7 @@ def _build_preset_operations(resources: Resources) -> tuple[Operation, ...]:
         before_ps: int | None
         before_pl: int | None
         warnings: list[str]
+        sync: bool
 
     async def plan_activation(
         context: OperationContext, request: ActivatePresetRequest
@@ -811,7 +841,9 @@ def _build_preset_operations(resources: Resources) -> tuple[Operation, ...]:
                 warnings.append(PLAYLIST_RUNNING_WARNING)
         elif before_ps == request.preset_id:
             warnings.append(ACTIVATION_NOOP_WARNING)
-        return ActivationPlan(kind, members, before_ps, before_pl, warnings)
+        return ActivationPlan(
+            kind, members, before_ps, before_pl, warnings, sync_send_enabled(state)
+        )
 
     def activation_verdict(
         request: ActivatePresetRequest, plan: ActivationPlan, value: JsonValue
@@ -863,7 +895,7 @@ def _build_preset_operations(resources: Resources) -> tuple[Operation, ...]:
                         else "state.ps equals the preset ID"
                     ],
                 },
-                plan.warnings,
+                [*plan.warnings, *([SYNC_SEND_WARNING] if plan.sync else [])],
             )
         box: dict[str, ActivationPlan] = {}
 
@@ -882,9 +914,10 @@ def _build_preset_operations(resources: Resources) -> tuple[Operation, ...]:
 
         outcome = await resources.write_polled(device_id, name, prepare)
         planned = box.get("plan")
-        if planned is None or not planned.warnings:
+        if planned is None:
             return outcome
-        return outcome.model_copy(update={"warnings": [*planned.warnings, *outcome.warnings]})
+        outcome = outcome.model_copy(update={"warnings": [*planned.warnings, *outcome.warnings]})
+        return _with_sync_warning(outcome, planned.sync)
 
     # ------------------------------------------------------------------ save
 
@@ -1113,6 +1146,8 @@ def _build_preset_operations(resources: Resources) -> tuple[Operation, ...]:
             warnings.append(f"Playlist(s) {users[:20]} reference this preset; they are not edited.")
         if as_dict(state_raw).get("ps") == request.preset_id:
             warnings.append("The preset is the currently active preset marker (state.ps).")
+        if is_boot_preset(info_raw, request.preset_id):
+            warnings.append(BOOT_PRESET_WARNING)
         pre_store = store
         if not dry_run:
             await context.backup_preset(request.preset_id, current, firmware)

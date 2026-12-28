@@ -30,6 +30,7 @@ from wled_mcp.signals import (
     SignalRefusal,
     SignalSpec,
 )
+from wled_mcp.write_warnings import SYNC_SEND_WARNING
 
 START = "wled_start_signal"
 STATUS = "wled_get_signal_status"
@@ -305,7 +306,8 @@ def build_signal_operations(resources: Resources) -> tuple[Operation, ...]:
                     "warnings": [
                         "The write may have been applied. No timer was started and nothing will "
                         "be restored automatically; read the state and use the captured values "
-                        "to restore explicitly if needed."
+                        "to restore explicitly if needed.",
+                        *([SYNC_SEND_WARNING] if plan.sync else []),
                     ],
                 }
             )
@@ -403,7 +405,19 @@ def build_signal_operations(resources: Resources) -> tuple[Operation, ...]:
             record, already_ended = await signals.cancel(arguments["operation_id"])
         except SignalRefusal as failure:
             return _refusal(CANCEL, None, failure)
-        return _cancel_outcome(record, already_ended)
+        outcome = _cancel_outcome(record, already_ended)
+        # Only a restore this call triggered: an expiry restore has no caller (#335).
+        restoration = record.restoration or {}
+        if (
+            not already_ended
+            and record.ended_by == "cancelled"
+            and record.restore_sync
+            and restoration.get("write_attempted")
+        ):
+            outcome = outcome.model_copy(
+                update={"warnings": [*outcome.warnings, SYNC_SEND_WARNING]}
+            )
+        return outcome
 
     return (
         Operation(

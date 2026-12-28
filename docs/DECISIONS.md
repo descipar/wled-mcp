@@ -791,10 +791,14 @@ delegated decision (not a human decision). Details are in the linked files.
   2026-11-30) and [ISSUE-307-DEC-002](decisions/m7-m8.md) (its design details, owner-confirmed).
 - Backlog: [ISSUE-287-DEC-001](decisions/m7-m8.md) (discovery interface selection, host-name entries and
   configured-only run; coordinator defaults, not an owner decision).
+- Backlog: [ISSUE-265-DEC-001](decisions/m7-m8.md) (one read-only configured-only live run; owner
+  authorization, spent).
 - Backlog: [ISSUE-138-DEC-001](decisions/m7-m8.md) (deletion of stored preset snapshots; coordinator
   defaults, not an owner decision).
 - Backlog: [ISSUE-117-DEC-001](decisions/hardening.md) (time bounds of the bundle import before the first
   write; coordinator defaults, not an owner decision).
+- Backlog: [ISSUE-335-DEC-001](decisions/hardening.md) (hardware test of the write warnings; owner
+  authorization, spent).
 - Backlog: [ISSUE-223-DEC-001](decisions/hardening.md) (which caller input a rejection may name; owner
   answer, 2026-12-27, design points are coordinator defaults).
 - Backlog: [ISSUE-220-DEC-001](decisions/hardening.md) (supported local storage threat model, documentation only;
