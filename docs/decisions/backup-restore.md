@@ -2,8 +2,8 @@
 
 Read with [DECISIONS.md](../DECISIONS.md). The issue scopes are owner-approved (project session, 2026-12-28, paraphrase:
 both are selected, to be implemented before the next release, #347 first, one pull request each). The DEC-001 entries
-below are proposed technical defaults; ISSUE-348-DEC-002 and ISSUE-348-DEC-003 are
-owner decisions.
+below are proposed technical defaults; ISSUE-348-DEC-002, ISSUE-348-DEC-003 and
+ISSUE-348-DEC-004 are owner decisions.
 
 ## Issue #347 decisions
 

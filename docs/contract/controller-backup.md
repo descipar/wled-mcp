@@ -136,5 +136,6 @@ a selected target including one create, one overwrite (snapshot checked) and one
 restored afterwards. Mocks do not show that WLED stores the written entries. Restore across different LED counts or
 firmware versions stays unverified unless the run includes it.
 
-The run of 2026-12-28 covered these steps on one controller, but no cross-controller write
+The run of 2026-12-28 backed up two controllers and ran the preset writes of these steps on one of them; no write from
+one controller to another was demonstrated
 ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).
