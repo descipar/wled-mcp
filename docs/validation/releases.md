@@ -304,8 +304,8 @@ Each step on the owner's explicit instruction
 
 - Release PR #352: independent review PASS on head `90dc3377ca52547e9fe7b2eb8078bc6a8e6037c9`, CI green,
   squash-merged as `2982c7352a3dd7ceaae1e43494ca98fa0ef48b02`; the checks on that `main` commit succeeded.
-- Annotated tag `v0.6.0` on that commit and GitHub release `v0.6.0` (title only, with the changelog section as
-  body; not a draft or pre-release).
+- Annotated tag `v0.6.0` on that commit and GitHub release `v0.6.0` (title `v0.6.0`, body: the changelog
+  section without its heading, links made absolute; not a draft or pre-release).
 - `publish.yml` run 52369014663: all jobs succeeded (build and smoke test, MCPB build, PyPI publish after the
   owner's approval of the `pypi` deployment, bundle attachment). SHA-256 computed from the build artifact and
   equal to the files on PyPI: `wled_mcp-0.6.0-py3-none-any.whl`
