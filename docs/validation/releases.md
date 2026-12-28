@@ -297,6 +297,34 @@ Each on the owner's explicit instruction at that time
 release; approval of the `pypi` environment; checks of PyPI files, the MCPB assets and the registry publication; any
 deployment (no MCPHub reinstall, DEC-037).
 
+### Release and registry publication 2026-12-28
+
+Each step on the owner's explicit instruction
+([DEC-023](../DECISIONS.md#dec-023--staged-first-public-release)); recorded by the main session.
+
+- Release PR #352: independent review PASS on head `90dc3377ca52547e9fe7b2eb8078bc6a8e6037c9`, CI green,
+  squash-merged as `2982c7352a3dd7ceaae1e43494ca98fa0ef48b02`; the checks on that `main` commit succeeded.
+- Annotated tag `v0.6.0` on that commit and GitHub release `v0.6.0` (title only, with the changelog section as
+  body; not a draft or pre-release).
+- `publish.yml` run 52369014663: all jobs succeeded (build and smoke test, MCPB build, PyPI publish after the
+  owner's approval of the `pypi` deployment, bundle attachment). SHA-256 computed from the build artifact and
+  equal to the files on PyPI: `wled_mcp-0.6.0-py3-none-any.whl`
+  `6eef4f7965cd1ae930294234ba9c5c6e77c16fb4f503a909605a0e686348fbe2`; `wled_mcp-0.6.0.tar.gz`
+  `ae7a0354b7b37372ea1a420972ae9a6bcf4d66af47eb519c2196bfb0a824eb29`.
+- PyPI serves version 0.6.0, not yanked, with the `mcp-name: io.github.descipar/wled-mcp` marker.
+  `uvx --no-cache --isolated --python 3.13 --from wled-mcp==0.6.0 wled-mcp --version` printed `wled-mcp 0.6.0`.
+- MCPB: `wled-mcp-0.6.0.mcpb` SHA-256 `8dcbc2b2c718fa053e0abf81284dad2c39a83b0706cd3654134acf2f3babee2e` with
+  its `.sha256` on the release; the downloaded file passes that check.
+- Registry: `mcp-publisher` 1.8.42 (`mcp-publisher_darwin_arm64.tar.gz` SHA-256
+  `4d5e0af8e36d3ebdb9326032520726fa8870ed4e988235a068f694e5b76f6ce4` equal to the release's checksum file; the
+  Sigstore bundle was not verified, `cosign` is not installed), run from a scratch directory with the
+  `server.json` of the tag. After the owner's device-code login the publish succeeded; the registry lists 0.6.0
+  as active and latest (published 2026-12-28 19:35 UTC). The listed package entry equals `server.json` apart from
+  the omitted `false` defaults and offers the three optional environment variables, including the controller
+  address ([#312](https://github.com/descipar/wled-mcp/issues/312)). The publisher login was removed afterwards.
+- Not run: Claude Desktop with the bundle, a registry client composing the command from the new entry, any
+  deployment.
+
 ## Launch report: published release 0.3.0
 
 Evidence for [#25](https://github.com/descipar/wled-mcp/issues/25) (S2-LAUNCH-01, S2-LAUNCH-02,
