@@ -136,6 +136,7 @@ a selected target including one create, one overwrite (snapshot checked) and one
 restored afterwards. Mocks do not show that WLED stores the written entries. Restore across different LED counts or
 firmware versions stays unverified unless the run includes it.
 
-The run of 2026-12-28 backed up two controllers and ran the preset writes of these steps on one of them; no write from
-one controller to another was demonstrated
+The run of 2026-12-28 backed up two controllers and ran the preset writes of these steps on one of them. A follow-up run
+created one state preset of the 14-LED controller on the 133-LED one. Overwrite from one controller to another and
+restore onto a replacement controller were not run
 ([record](../validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)).

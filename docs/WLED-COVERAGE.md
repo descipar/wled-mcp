@@ -19,7 +19,7 @@ three tiers: tested (hardware evidence), expected (source-reviewed and mock-test
 unknown (no claim). Hardware evidence exists for one RGB controller on WLED 16.0.1
 ([VALIDATION.md](VALIDATION.md#issue-12-hardware-acceptance-2026-11-06)) and 16.1.0
 ([record and limits](validation/hardening.md#issue-334-hardware-acceptance-of-wled-1610-2026-12-28));
-backup and restore also had one partial run on two ESP32-C3 controllers with WLED 16.1.0
+backup and restore also had partial runs on two ESP32-C3 controllers with WLED 16.1.0
 ([record and limits](validation/backup-restore.md#hardware-acceptance-of-347-and-348-2026-12-28)). No claim covers other
 devices or versions.
 

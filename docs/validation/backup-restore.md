@@ -46,7 +46,7 @@ at commit `d8eb525` over stdio MCP, profile `full`. Controllers A (133 LEDs) and
 | Step | Result |
 | --- | --- |
 | Backup of A and B | succeeded |
-| A's one preset onto B, dry run and real call | `not_restorable` (segment stop 133 exceeds 14 LEDs); no write, so a cross-controller write was **not** demonstrated |
+| A's one preset onto B, dry run and real call | `not_restorable` (segment stop 133 exceeds 14 LEDs); no write; a cross-controller write followed in the [follow-up run](#follow-up-run-restore-from-one-controller-to-the-other) |
 | B, temporary presets: backup, then one preset deleted and one changed; dry run | without `overwrite`: create 1, skip 1; with `overwrite`: create 1, overwrite 1 |
 | Real restore | both applied and verified, one snapshot taken; repeated dry run: skip 2 |
 | Playlist: backup with two states and a playlist, playlist deleted, restore | planned create 1, skip 2; applied and verified; the playlist started and finished |
@@ -72,6 +72,19 @@ values are present. Secrets appear only as integer length fields (`ap.pskl`, `nw
 document, so a stored backup is still sensitive. Keys named `pin` are GPIO numbers. Usermod settings were not examined
 for secrets.
 
-Not covered: pin, LED count, matrix or button changes; I2C and linked-remote refusals; restore onto a different or
-replacement controller; recovery with `prior_backup_id`; reboot after a very long uptime (about three days here); HTTP
-transport; WLED 16.0.1; ESP8266 and other chips; effect or palette mapping; a visual check.
+### Follow-up run: restore from one controller to the other
+
+Separately authorized ([ISSUE-347-DEC-002](../decisions/backup-restore.md), spent), preset writes only, performed by the
+coordinator with the server at commit `ecdd0c3`.
+
+| Step | Result |
+| --- | --- |
+| Temporary state preset saved on B (14 LEDs) in a slot free on both; backup of B | done |
+| Restore of B's backup onto A (133 LEDs), dry run | create 1 |
+| Real restore | applied and verified; the preset appeared on A in the same slot and its 14-LED segment was applied to A; `cct` warning as before |
+| Cleanup | temporary preset deleted on both, lighting state restored; state, configuration and presets of both equal to the values before the run |
+
+Not covered by either run: pin, LED count, matrix or button changes; I2C and linked-remote refusals; preset overwrite
+from one controller to another; configuration restore onto another controller; restore onto a replacement controller;
+recovery with `prior_backup_id`; reboot after a very long uptime (about three days here); HTTP transport; WLED 16.0.1;
+ESP8266 and other chips; effect or palette mapping; a visual check.

@@ -12,8 +12,8 @@ this file. Fixes are made for the latest release only. See
 - **Controller backups and preset restore (#347).** New tool group `backup`: `wled_create_backup` stores the
   presets and playlists of one, several or all controllers in server files, `wled_list_backups` lists them and
   `wled_restore_backup_presets` writes them to the same or another controller with a per-preset preview.
-  Occupied presets stay unless `overwrite=true`, which takes a snapshot first. Mock tests and one hardware run on two controllers; no write from one controller to another
-  was demonstrated there.
+  Occupied presets stay unless `overwrite=true`, which takes a snapshot first. Mock tests and partial hardware runs on two controllers, including one preset created from one controller on the
+  other; no overwrite between controllers and no replacement controller.
   A server configured with an explicit `tool_groups` list serves these tools only when it lists `backup`. See
   [controller-backup](docs/contract/controller-backup.md).
 - **Configuration backup and restore (#348).** `wled_create_backup` now also stores each controller's configuration in

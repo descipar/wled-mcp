@@ -138,7 +138,7 @@ Unsupported or unrecognized firmware is served with a warning and never refused;
 
 Automated tests use mocks and synthetic loopback devices. Hardware acceptance is partial:
 core features ran on one RGB controller with WLED 16.0.1 and 16.1.0, and an offline controller was checked
-once ([evidence](https://github.com/descipar/wled-mcp/blob/main/docs/validation/hardware-checks.md)). Backup and restore had one partial run on two ESP32-C3 controllers (16.1.0). Multi-device scenes, tool profiles
+once ([evidence](https://github.com/descipar/wled-mcp/blob/main/docs/validation/hardware-checks.md)). Backup and restore had partial runs on two ESP32-C3 controllers (16.1.0). Multi-device scenes, tool profiles
 and CCT, RGBW or physical 2D controllers have no hardware run, and zones, signals and the layout preview ran on one
 controller only; details are in [docs/VALIDATION.md](https://github.com/descipar/wled-mcp/blob/main/docs/VALIDATION.md#known-limitations).
 

@@ -3,7 +3,7 @@
 Read with [DECISIONS.md](../DECISIONS.md). The issue scopes are owner-approved (project session, 2026-12-28, paraphrase:
 both are selected, to be implemented before the next release, #347 first, one pull request each). The DEC-001 entries
 below are proposed technical defaults; ISSUE-348-DEC-002, ISSUE-348-DEC-003 and
-ISSUE-348-DEC-004 are owner decisions.
+ISSUE-348-DEC-004 and ISSUE-347-DEC-002 are owner decisions.
 
 ## Issue #347 decisions
 
@@ -20,6 +20,17 @@ ISSUE-348-DEC-004 are owner decisions.
   entries, writes at most 50 entries and one playlist per call and lists the rest. Details:
   [controller-backup](../contract/controller-backup.md).
 - Affected: BAK-01 to BAK-06. Supersedes: none. The bulk bundle import rules stay unchanged.
+
+### ISSUE-347-DEC-002 — One follow-up run for a restore between controllers
+
+- ID: ISSUE-347-DEC-002
+- Recorded date: 2026-12-28
+- Status: spent (the one run is done)
+- Authority: owner authorization, project session, 2026-12-28 (paraphrase)
+- Scope: one follow-up hardware run for #347 on the two designated controllers
+- Decision: preset writes only, on both controllers, to show a restore from one to the other. It grants no further device
+  writes.
+- Affected: [validation](../validation/backup-restore.md#follow-up-run-restore-from-one-controller-to-the-other).
 
 ## Issue #348 decisions
 
